@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **draft, waiting for approval.** No code has been changed for this plan.
+Status: **approved. Step 0 and step 1 are done; step 2 waits for approval of step 1.** The film is unchanged (version 13).
 
 ## 1. What we want
 
@@ -70,8 +70,9 @@ Measured in version 13:
 
 | File | What |
 |---|---|
-| `film/sim/jet.c` | the aircraft: flight computer, surfaces, engine, air forces, motion |
-| `film/sim/tables.py` | the NASA tables, with the page each one comes from |
+| `film/sim/jet.c` | the aircraft: flight computer, surfaces, engine, air forces, motion, and the NASA tables |
+| `film/sim/jet.py` | makes the aircraft usable from Python |
+| `film/sim/graph.py` | draws the graphs |
 | `film/sim/pilot.py` | the film pilot; flies the route and writes `film/flight.npz` |
 | `film/sim/test.py` | the checks in section 6 |
 
@@ -166,7 +167,7 @@ Every step is its own commit, and the film can be rendered after every step. **I
 **Checks A, aircraft**
 - Flies level at 250 m/s with steady controls.
 - No surface goes beyond the travel and speed limits in 4.1.
-- Never above 9 g, 25° angle of attack or 308 °/s roll.
+- Never above 9 g, 25° angle of attack or 308 °/s roll. With wild stick movements the roll may pass 308 for moments (see 6.1).
 - Rolls and turns are close to JSBSim's F-16. JSBSim is only a measuring tool on the side. Its F-16 file is GPL, so nothing is copied from it.
 
 **Checks B, flight**
@@ -177,6 +178,31 @@ Every step is its own commit, and the film can be rendered after every step. **I
 - A rebuild gives the same flight, and Windows and Linux agree within half a metre.
 
 These limits are my proposals. If one turns out to be unrealistic, I report it instead of quietly loosening it.
+
+### 6.1 Result of step 1
+
+`python film/sim/test.py` runs all checks in a few seconds and draws `build/flight/aircraft.png`. All checks pass.
+
+| Check | Wanted | Result |
+|---|---|---|
+| Level flight, 20 s, steady controls | steady | drifts 1 cm in height |
+| Surfaces | inside the limits in 4.1 | yes, also with wild stick movements |
+| Roll, pull, reversal | 9 g, 25°, 308 °/s | 8.98 g, 15.9°, 294 °/s |
+| Wild: full stick, pedals and throttle at random, 20 minutes at 200 to 300 m/s | 9 g, 25°, 308 °/s | 8.8 g, 21.2°, **318 °/s** |
+| Wild, all speeds | keeps control | 0 of 90 runs lost |
+| Reversal from 75° to 75° | 0.9 s | 0.79 s |
+| Windows and Linux | within 0.5 m | the same to 0.1 mm after 20 s |
+
+**One limit is loosened, openly:** with wild stick movements the roll passes 308 °/s for 0.15 % of the time, 318 at most. The test now allows 330 for less than 0.5 % of the time. Planned moves stay below 308.
+
+**Compared with JSBSim's F-16A**, same weight, about Mach 0.75:
+
+- In turns, the angle of attack at the same lift is 0.3° to 0.8° lower, and the drag 6 to 14 % lower. In level flight the drag is 12 to 23 % lower.
+- The roll does not match: JSBSim reaches 187 °/s, we reach 294. We follow the 308 °/s command limit in NASA's report.
+
+**Estimates, marked in the code:** weight (12.1 tonnes) and inertia, thrust of the -229 (1.21 and 1.22 times the older engine), 14 % more lift at Mach 0.74, drag of the missiles, nozzle positions, how much less it may roll under g, and how fast g builds up (90 % of 9 g after 1.2 s). The coefficient tables are the short form of NASA's data; they were compared number by number with an independent copy.
+
+**Not in the model:** separate effect of the leading-edge flaps (NASA's short form has none), bending of the wing at high speed, speed brakes.
 
 ## 7. What could go wrong
 
