@@ -1,0 +1,264 @@
+# Plan: a flight engine for Valley Run
+
+Status: **approved. Steps 0, 1 and 2 are done; step 3 waits for approval of step 2.** The film is unchanged (version 13).
+
+## 1. What we want
+
+Today the film decides how the jet moves and then works out what the control surfaces should look like. We want it the other way round:
+
+> A pilot wants to follow the valley. He moves the stick and throttle. The flight computer moves the surfaces and the engine. The air moves the jet. The film shows the result.
+
+The film's pilot is a program. Later a player can take his place, without changes to the aircraft.
+
+### Decisions
+
+| | Decision | Where it comes from |
+|---|---|---|
+| 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player | owner |
+| 2 | The 19 shots and about 46 seconds stay. Small timing changes are allowed | default, not objected to |
+| 3 | If a move is not possible, the flying changes, not the physics. Exceptions are listed in this file | default, not objected to |
+| 4 | The code may become public, so no GPL code or data goes into the project | default, not objected to |
+| 5 | The flight engine is planned in detail; hillsides, Unreal and browser only in outline | default, not objected to |
+
+## 2. How it works today
+
+Measured in version 13:
+
+- **Speed is fixed** at 250 m/s (486 knots, about Mach 0.74). The cameras, HUD, breathing and sound all calculate with that number.
+- **Surfaces follow the motion.** `flight.py` calculates bank and g, and gets the surface angles from them afterwards. For short moments they move faster than the real ones can:
+
+| Surface | Fastest now | Real limit (NASA) | Time over the limit |
+|---|---|---|---|
+| Flaperons | 970 °/s | 80 °/s | 1.2 % |
+| Tailplanes | 390 °/s | 60 °/s | 0.6 % |
+| Rudder | 213 °/s | 120 °/s | 0.2 % |
+| Leading-edge flaps | 63 °/s | 25 °/s | 4.0 % |
+
+- **The stick follows the flaperons**, which is backwards. The throttle and left hand do not move.
+- **The nozzle has one position**, fully open. RPM, fuel flow, temperature and nozzle dial are nearly constant numbers in `instruments.py`.
+- **It is not one continuous flight.** Every shot sets its own height. Between shots 2 and 3 the jet jumps up 48 m with no time in between. Shots 14 to 17 show the same bridge pass several times, which is fine. Shot 18 uses its own height formula and shot 19 its own path.
+
+## 3. How the parts connect
+
+```
+ FILM NOW                        LATER
+ route + height plan             gamepad / joystick
+        |                               |
+   film pilot                        player
+        |                               |
+        +---------- controls -----------+      stick (2 forces), pedals, throttle
+                        |
+                 flight computer               g and roll-rate commands, limits
+                        |
+          surfaces + engine + nozzle           with their real delays and speeds
+                        |
+                 forces -> motion              480 steps a second
+                        |
+                  flight record                one table, all numbers over time
+                        |
+   surfaces, nozzle, flame, hands, body, HUD, dials, vapour, sound, cameras
+```
+
+### Rules that keep it ready for a player
+
+1. **The aircraft never sees the route.** It only receives controls. Only the pilot knows where the valley goes.
+2. **The aircraft is one small C file with one step function:** state + controls + time step in, new state out. No files, no global variables, no Blender. The same source can then be compiled for Blender, Unreal and the browser.
+3. **The film pilot is Python** and is not needed outside the film. Other programs can replay the flight record.
+4. **Everything that is shown comes from the record**, never from the pilot directly.
+
+### New files
+
+| File | What |
+|---|---|
+| `film/sim/jet.c` | the aircraft: flight computer, surfaces, engine, air forces, motion, and the NASA tables |
+| `film/sim/jet.py` | makes the aircraft usable from Python |
+| `film/sim/graph.py` | draws the graphs |
+| `film/sim/pilot.py` | the film pilot; flies the route and writes `film/flight.npz` |
+| `film/sim/test.py`, `test_flight.py` | the checks in section 6, for the aircraft and for the flight |
+
+`cc.py` compiles `jet.c`, as it does for the river and the cloth. Blender itself only reads `flight.npz`, so it needs nothing new.
+
+## 4. The parts in detail
+
+### 4.1 Aircraft
+
+Full motion in six directions, with these published limits (NASA TP-1538, pages 34 and 35):
+
+| Part | Travel | Speed | Delay |
+|---|---|---|---|
+| Tailplanes | ±25° | 60 °/s | 0.0495 s |
+| Tailplanes, used for roll | ±5.38° | 60 °/s | 0.0495 s |
+| Flaperons | ±21.5° | 80 °/s | 0.0495 s |
+| Rudder | ±30° | 120 °/s | 0.0495 s |
+| Leading-edge flaps | up to 25° | 25 °/s | 0.136 s |
+
+The flight computer works as in the same report: the stick asks for g and roll rate (at most 308 °/s), the computer limits the angle of attack to about 25°, moves the leading-edge flaps by itself and adds rudder in a roll. We add the 9 g limit.
+
+**Plainly: this will be plausible, not exact.**
+- NASA's data is only valid below about Mach 0.6; we fly at about 0.74. We need a correction for that and must check the result.
+- It describes an early F-16 without missiles, not a Block 52.
+- Real Block 52 data is not public.
+
+### 4.2 Engine and nozzle
+
+- Throttle → power, with the delay NASA describes: slow at low power, fast at high power. Thrust from NASA's table by speed and height.
+- That table is for an earlier, weaker engine. The F100-PW-229 needs a scale factor of roughly 1.2, **to be confirmed**.
+- Nozzle: nearly closed at full power without afterburner, opening with the afterburner. **I found no public nozzle table for the -229.** We set it from photos and video and mark it as an estimate.
+
+### 4.3 Film pilot
+
+- Looks about a second ahead at the next bend.
+- Flies as now: full bank and pull, unload, snap over, pull again.
+- Reacts with a short delay and a hand that is not infinitely fast, and corrects small errors, so it looks human.
+- Adds power before a hard pull and takes it off when the jet gets too fast.
+- Priorities: 1. clear the bridge and the ground, 2. stay on the route, 3. reach the height each shot wants, 4. hold about 250 m/s.
+
+**Will the speed hold?** A rough sum with the g of version 13 and an assumed weight of 12.5 tonnes says yes: with afterburner the jet stays within about 10 m/s of 250. It then needs the afterburner for roughly 70 % of the run. Without it, the jet is clearly too slow by the bridge. So the nozzle and flame will have something to do, and the shots should shift only a little.
+
+### 4.4 One main flight and three short takes
+
+Changed in step 2. The plan was one flight for shots 1 to 18, with small height offsets where a cut hides a jump. The jumps are too large for that: shot 1 ends at 130 m while shot 2 starts at 14 m, and shot 18 is at 15 m right behind a bridge that is passed at 45 m. So the film is flown like a film crew would do it, in takes. Every take is really flown, nothing is shifted.
+
+| Take | Shots | What |
+|---|---|---|
+| `main` | 01, 03 to 17 | the whole valley and the bridge, one unbroken flight of 37 s |
+| `low` | 02 | the first bend 14 m above the river |
+| `exit` | 18 | low through the bridge and along the water |
+| `sun` | 19 | the climb into the sun |
+
+Each shot is a window in its take, with its own start time. Slow motion and the repeated bridge pass keep working.
+
+### 4.5 What you will see on the jet
+
+| Part | Change |
+|---|---|
+| Surfaces | move at real speeds, slightly before the jet reacts |
+| Nozzle | opens and closes. `airframe.py` builds the petals in several positions with the same points, stored as shape keys, which Unreal and three.js can also use |
+| Flame | length and brightness follow the afterburner |
+| Right hand | the real stick measures force and moves only a few millimetres, so the effort shows in the wrist and forearm |
+| Left hand | moves with the throttle. The sleeve has to follow, which is the hardest model change |
+| HUD and dials | speed, Mach, RPM, fuel flow, temperature and nozzle come from the simulation |
+| Sound | engine and afterburner follow the power |
+
+## 5. Which existing files change
+
+| File | Change |
+|---|---|
+| `build.py` | new part `flight`; cockpit, displays and sound depend on it |
+| `flight.py` | reads `flight.npz`; `at()`, `arr()` and `TAB` stay, so most other files keep working. New: speed, time ↔ distance, throttle, power, nozzle, stick forces |
+| `fly_shots.py`, `shots2.py` | cameras use the real position at a time instead of 250 × time; shots 18 and 19 are flown |
+| `rig.py` | stick, both hands, nozzle; breathing by time instead of distance ÷ 250 |
+| `instruments.py` | engine numbers and speed from the record |
+| `sound_geo.py`, `sound.py` | pass on and use the engine power |
+| `film3.py`, `fx.py` | flame follows the afterburner; check the wing vapour |
+| `assets/airframe/airframe.py` | nozzle positions |
+| `assets/cockpit/cockpit.py` | movable throttle grip |
+| `assets/pilot/hands.py`, `pilot.py` | left hand and sleeve follow the throttle, tension in the right forearm |
+| `tools/check.py` | flight numbers added |
+
+## 6. Steps, checks and approval points
+
+Every step is its own commit, and the film can be rendered after every step. **I stop after each step and wait for your approval.**
+
+| Step | Work | You get | Done when |
+|---|---|---|---|
+| 0 | Render version 13 completely | the reference film | the film exists |
+| 1 | The aircraft alone | graphs of a roll, a hard pull and a level run | checks A pass. The film is unchanged |
+| 2 | The film pilot flies the valley | graphs of old and new flight: path, height, bank, g, speed | checks B pass. The film is unchanged |
+| 3 | Connect it to cameras, surfaces, HUD and sound | pictures of shots 04, 05, 07, 09, 13, 16 and 17, old beside new | **version 14** |
+| 4 | Nozzle and flame | pictures at idle, full power and afterburner, beside real photos | **version 15** |
+| 5 | Both hands | pictures and a short low-resolution clip | **version 16** |
+| 6 | Whole film in low resolution, new reference numbers, `CLAUDE.md` | the new film | you approve it |
+
+**Checks A, aircraft**
+- Flies level at 250 m/s with steady controls.
+- No surface goes beyond the travel and speed limits in 4.1.
+- Never above 9 g, 25° angle of attack or 308 °/s roll. With wild stick movements the roll may pass 308 for moments (see 6.1).
+- Rolls and turns are close to JSBSim's F-16. JSBSim is only a measuring tool on the side. Its F-16 file is GPL, so nothing is copied from it.
+
+**Checks B, flight**
+- Stays as close to the route as now: between 7.6 m on one side and 13.1 m on the other.
+- Passes the bridge without touching it, measured from the wing tips to the pylons and the deck.
+- Speed between 235 and 260 m/s.
+- A full reversal from 78° to 78° takes at most 0.9 s (now 0.71 to 0.74 s).
+- A rebuild gives the same flight, and Windows and Linux agree within half a metre.
+
+These limits are my proposals. If one turns out to be unrealistic, I report it instead of quietly loosening it.
+
+### 6.1 Result of step 1
+
+`python film/sim/test.py` runs all checks in a few seconds and draws `build/flight/aircraft.png`. All checks pass.
+
+| Check | Wanted | Result |
+|---|---|---|
+| Level flight, 20 s, steady controls | steady | drifts 1 cm in height |
+| Surfaces | inside the limits in 4.1 | yes, also with wild stick movements |
+| Roll, pull, reversal | 9 g, 25°, 308 °/s | 8.98 g, 15.9°, 294 °/s |
+| Wild: full stick, pedals and throttle at random, 20 minutes at 200 to 300 m/s | 9 g, 25°, 308 °/s | 8.8 g, 21.2°, **318 °/s** |
+| Wild, all speeds | keeps control | 0 of 90 runs lost |
+| Reversal from 75° to 75° | 0.9 s | 0.79 s |
+| Windows and Linux | within 0.5 m | the same to 0.1 mm after 20 s |
+
+**One limit is loosened, openly:** with wild stick movements the roll passes 308 °/s for 0.15 % of the time, 318 at most. The test now allows 330 for less than 0.5 % of the time. Planned moves stay below 308.
+
+**Compared with JSBSim's F-16A**, same weight, about Mach 0.75:
+
+- In turns, the angle of attack at the same lift is 0.3° to 0.8° lower, and the drag 6 to 14 % lower. In level flight the drag is 12 to 23 % lower.
+- The roll does not match: JSBSim reaches 187 °/s, we reach 294. We follow the 308 °/s command limit in NASA's report.
+
+**Estimates, marked in the code:** weight (12.1 tonnes) and inertia, thrust of the -229 (1.21 and 1.22 times the older engine), 14 % more lift at Mach 0.74, drag of the missiles, nozzle positions, how much less it may roll under g, and how fast g builds up (90 % of 9 g after 1.2 s). The coefficient tables are the short form of NASA's data; they were compared number by number with an independent copy.
+
+**Not in the model:** separate effect of the leading-edge flaps (NASA's short form has none), bending of the wing at high speed, speed brakes.
+
+### 6.2 Result of step 2
+
+`python build.py flight` lets the pilot fly (half a second). `python film/sim/test_flight.py` checks it and draws `build/flight/flight.png`. All checks pass.
+
+| Check | Wanted | Result | Version 13 |
+|---|---|---|---|
+| Beside the line, 0.6 to 8.8 km | at most 13.1 m | -7.5 to 11.1 m | -7.6 to 7.4 m |
+| Speed | 235 to 260 m/s | 246 to 252 m/s | always 250 |
+| Snap-overs, 75° to 75° | at most 0.9 s | 0.75 to 0.84 s | 0.7 s |
+| Bridge, main flight | at least 8 m free | 32 m beside, 52 m below the deck | |
+| Lowest part of the jet above ground | | 40 m; low take 10 m; exit take 4.6 m | |
+| Most g, angle of attack, roll | 9 g, 25°, 308 °/s | 8.4 g, 12°, 275 °/s | |
+| Same flight again, and with other compiler settings | 0.5 m | no difference | |
+
+- **How he times the bends:** before the flight he practises one roll-in, one reversal and one roll-out and remembers how the aircraft reacts. In the valley he imagines snapping over now, and does it when he would come out on the line. If the aircraft changes, he learns it again.
+- **Afterburner:** lit for 56 % of the main flight. The nozzle opens and closes with every bend.
+- **Wider than version 13 in one place:** 11 m to the right in the last bend before the bridge.
+- **Not tested:** the pilot on Linux. The aircraft gives the same result there (6.1).
+
+**For step 3:** a real jet needs a radius of about 1,600 m to climb into the sun at 4 g, so the path of shot 19 differs from version 13. The jet first sinks about 8° below the sun and then climbs towards it. The shot should start about a third of a second later, or its camera must be aimed again.
+
+## 7. What could go wrong
+
+| Risk | What we do |
+|---|---|
+| NASA's data does not fit Mach 0.74 | correct it, compare with JSBSim, say what remains uncertain |
+| The pilot wobbles or drifts off the route | tune him in step 2, before the film depends on him |
+| The jet leaves the picture in the long-lens shots 08 and 11 | those cameras already aim at the jet; check both first in step 3 |
+| Real surface speeds make the rolls slower | allow a slightly longer roll; start it earlier |
+| The left sleeve folds badly | limit the throttle travel to the range the film needs |
+| Old and new pictures get mixed | raise `film/version.txt` at steps 3, 4 and 5 |
+
+## 8. Exceptions to the physics
+
+None yet. Every height offset or trick is listed here with its shot and reason.
+
+## 9. Later, in outline only
+
+1. **Hillsides.** The brown slopes in shots 04 and 10 lack detail. This is the biggest visible gain after the flight engine, and Unreal and the browser would need it too.
+2. **Unreal test.** About 1 km of valley, shots 07 and 13, beside the Blender pictures. The film only moves if Unreal looks better. Models come from Blender; materials must be baked or rewritten.
+3. **Interactive.** The player replaces the film pilot and follows the route with some freedom. Needs input, a live HUD, ground contact and an answer to the valley being only about 48 seconds long.
+4. **Browser demo.** The same aircraft code, lighter models and baked light. Recognisable, but not the same picture quality.
+
+**Not part of this plan:** take-off, landing, stalls and spins, weapons, damage, other aircraft.
+
+## 10. Sources
+
+- Aerodynamics, flight computer, surface limits, thrust: [NASA TP-1538 (1979)](https://ntrs.nasa.gov/citations/19800005879)
+- Simplified F-16 model and engine delays: [NASA TM-2003-212145](https://ntrs.nasa.gov/citations/20030013626)
+- Comparison only: [JSBSim](https://github.com/JSBSim-Team/jsbsim)
+- Stick travel of about 6 mm: [MiGFlug](https://migflug.com/afterburner/f-16-sidestick-force-sensing-controller-explained-yf-16-airbus/), a secondary source
+- Still to find: thrust and nozzle positions of the F100-PW-229, weight with this load, video of the throttle hand

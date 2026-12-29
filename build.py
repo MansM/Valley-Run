@@ -16,6 +16,7 @@ FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'flig
 # name: (what it is, needs, scripts it depends on, commands (folder, arguments), results). All paths are inside film/
 STEPS = {
  'terrain':  ('where every boulder in the river lies', [], CORE, [('.', ['-c', 'import terrain3 as T; T.boulders()'])], ['boulders.npz']),
+ 'flight':   ('the flight: the pilot flies the valley', [], CORE+['sim/jet.c', 'sim/jet.py', 'sim/pilot.py'], [('.', ['sim/pilot.py'])], ['flight.npz']),
  'rocks':    ('boulders, cobbles and five ground textures', ['terrain'], CORE+['assets/rocks/*.py', 'assets/rocks/rk.c'], [('assets/rocks', ['rocks.py', 'all'])], ['assets/rocks/River rocks.blend', 'assets/rocks/tex/meta.json', 'assets/rocks/tex/forest_floor_hgt.png']),
  'trees':    ('nine kinds of trees and undergrowth', [], ['scene.py', 'assets/trees/*.py'], [('assets/trees', ['twigs.py']), ('assets/trees', ['trees.py', 'save'])], ['assets/trees/Valley trees.blend']),
  'river':    ('the simulated water', ['terrain'], CORE+['assets/river/*.py', 'assets/river/swe.c'], [('assets/river', ['simulate.py', 'coarse']), ('assets/river', ['simulate.py', 'fine']), ('assets/river', ['simulate.py', 'demo']), ('assets/river', ['demo.py', 'build', 'River.blend'])], ['assets/river/river_full.npz', 'assets/river/River.blend']),
