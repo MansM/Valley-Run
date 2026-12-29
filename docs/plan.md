@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Step 0 and step 1 are done; step 2 waits for approval of step 1.** The film is unchanged (version 13).
+Status: **approved. Steps 0, 1 and 2 are done; step 3 waits for approval of step 2.** The film is unchanged (version 13).
 
 ## 1. What we want
 
@@ -74,7 +74,7 @@ Measured in version 13:
 | `film/sim/jet.py` | makes the aircraft usable from Python |
 | `film/sim/graph.py` | draws the graphs |
 | `film/sim/pilot.py` | the film pilot; flies the route and writes `film/flight.npz` |
-| `film/sim/test.py` | the checks in section 6 |
+| `film/sim/test.py`, `test_flight.py` | the checks in section 6, for the aircraft and for the flight |
 
 `cc.py` compiles `jet.c`, as it does for the river and the cloth. Blender itself only reads `flight.npz`, so it needs nothing new.
 
@@ -115,12 +115,18 @@ The flight computer works as in the same report: the stick asks for g and roll r
 
 **Will the speed hold?** A rough sum with the g of version 13 and an assumed weight of 12.5 tonnes says yes: with afterburner the jet stays within about 10 m/s of 250. It then needs the afterburner for roughly 70 % of the run. Without it, the jet is clearly too slow by the bridge. So the nozzle and flame will have something to do, and the shots should shift only a little.
 
-### 4.4 One continuous flight
+### 4.4 One main flight and three short takes
 
-- One run from the start to the end of shot 18. Each shot is a window in it, with its own start time. Slow motion and the repeated bridge pass keep working.
-- The heights of the shots become one height plan that the pilot can fly.
-- Where a cut hides a jump that cannot be flown, such as shot 2 to 3, that shot may get a fixed height offset. These are listed in section 8.
-- Shot 19 becomes a second, short flight along today's path.
+Changed in step 2. The plan was one flight for shots 1 to 18, with small height offsets where a cut hides a jump. The jumps are too large for that: shot 1 ends at 130 m while shot 2 starts at 14 m, and shot 18 is at 15 m right behind a bridge that is passed at 45 m. So the film is flown like a film crew would do it, in takes. Every take is really flown, nothing is shifted.
+
+| Take | Shots | What |
+|---|---|---|
+| `main` | 01, 03 to 17 | the whole valley and the bridge, one unbroken flight of 37 s |
+| `low` | 02 | the first bend 14 m above the river |
+| `exit` | 18 | low through the bridge and along the water |
+| `sun` | 19 | the climb into the sun |
+
+Each shot is a window in its take, with its own start time. Slow motion and the repeated bridge pass keep working.
 
 ### 4.5 What you will see on the jet
 
@@ -203,6 +209,27 @@ These limits are my proposals. If one turns out to be unrealistic, I report it i
 **Estimates, marked in the code:** weight (12.1 tonnes) and inertia, thrust of the -229 (1.21 and 1.22 times the older engine), 14 % more lift at Mach 0.74, drag of the missiles, nozzle positions, how much less it may roll under g, and how fast g builds up (90 % of 9 g after 1.2 s). The coefficient tables are the short form of NASA's data; they were compared number by number with an independent copy.
 
 **Not in the model:** separate effect of the leading-edge flaps (NASA's short form has none), bending of the wing at high speed, speed brakes.
+
+### 6.2 Result of step 2
+
+`python build.py flight` lets the pilot fly (half a second). `python film/sim/test_flight.py` checks it and draws `build/flight/flight.png`. All checks pass.
+
+| Check | Wanted | Result | Version 13 |
+|---|---|---|---|
+| Beside the line, 0.6 to 8.8 km | at most 13.1 m | -7.5 to 11.1 m | -7.6 to 7.4 m |
+| Speed | 235 to 260 m/s | 246 to 252 m/s | always 250 |
+| Snap-overs, 75° to 75° | at most 0.9 s | 0.75 to 0.84 s | 0.7 s |
+| Bridge, main flight | at least 8 m free | 32 m beside, 52 m below the deck | |
+| Lowest part of the jet above ground | | 40 m; low take 10 m; exit take 4.6 m | |
+| Most g, angle of attack, roll | 9 g, 25°, 308 °/s | 8.4 g, 12°, 275 °/s | |
+| Same flight again, and with other compiler settings | 0.5 m | no difference | |
+
+- **How he times the bends:** before the flight he practises one roll-in, one reversal and one roll-out and remembers how the aircraft reacts. In the valley he imagines snapping over now, and does it when he would come out on the line. If the aircraft changes, he learns it again.
+- **Afterburner:** lit for 56 % of the main flight. The nozzle opens and closes with every bend.
+- **Wider than version 13 in one place:** 11 m to the right in the last bend before the bridge.
+- **Not tested:** the pilot on Linux. The aircraft gives the same result there (6.1).
+
+**For step 3:** a real jet needs a radius of about 1,600 m to climb into the sun at 4 g, so the path of shot 19 differs from version 13. The jet first sinks about 8° below the sun and then climbs towards it. The shot should start about a third of a second later, or its camera must be aimed again.
 
 ## 7. What could go wrong
 

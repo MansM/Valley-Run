@@ -21,12 +21,12 @@
 #define B_ 9.144
 #define C_ 3.45
 #define HENG 216.9               /* spin of the engine, kg m2/s [TP] */
-typedef struct { double pitch, roll, yaw, throttle; } JetControls;      /* stick force aft / right and right pedal, -1..1 of the most that counts; throttle 0..1, afterburner above .77 */
+typedef struct { double pitch, roll, yaw, throttle, gust_right, gust_up; } JetControls;      /* stick force aft / right and right pedal, -1..1 of the most that counts; throttle 0..1, afterburner above .77; moving air in m/s, in jet axes */
 typedef struct { double mass, ixx, iyy, izz, ixz, xcg, mil, max, cd_extra, g_max, g_min, p_max, msl0; } JetParams;
 typedef struct {
   double pos[3], quat[4], vel[3], om[3];                                /* world position; w x y z, jet axes -> world; m/s forward right down; rad/s roll pitch yaw */
   double tail, dtail, flap, rud, lef, lefx;                             /* surfaces, degrees, signs of the tables: flap + = rolls LEFT, rud + = nose LEFT */
-  double power, nozzle, gi, pi, gcmd, pcmd, time;                       /* engine 0..100 (50 = full without afterburner), nozzle 0..1, memory of the flight computer */
+  double power, nozzle, gi, pi, gcmd, pcmd, time, gust[2];              /* engine 0..100 (50 = full without afterburner), nozzle 0..1, memory of the flight computer, moving air right and up */
 } JetState;
 typedef struct {
   double time, speed, mach, alpha, beta, g, gy, gx, p, q, r, bank, pitch, heading, climb, vz;
@@ -88,7 +88,7 @@ static void turn(const double *q, const double *v, double *o) {                 
 /* ------------------------------------------------------------------ forces and motion for given surfaces */
 typedef struct { double V, al, be, qb, m, T, fx, fy, fz, X; } Air;                 /* f = everything but weight, in N, forward right down; X = drag */
 static void forces(const JetParams *P, const JetState *s, Air *A, double *mo) {
-  double u = s->vel[0], v = s->vel[1], w = s->vel[2], p = s->om[0], q = s->om[1], r = s->om[2], rho, a, V = sqrt(u*u+v*v+w*w); if (V < 30) V = 30;
+  double u = s->vel[0], v = s->vel[1]-s->gust[0], w = s->vel[2]+s->gust[1], p = s->om[0], q = s->om[1], r = s->om[2], rho, a, V = sqrt(u*u+v*v+w*w); if (V < 30) V = 30;
   air(P->msl0+s->pos[2], &rho, &a); double al = atan2(w, u)*R2D, be = asin(lim(v/V, -1, 1))*R2D, m = V/a, qb = .5*rho*V*V, c = al/5+2, el = s->tail, da = s->flap/20, dr = s->rud/30, ab = fabs(be), sg = be < 0 ? -1 : 1, bs = be/10+3, D[9]; int i;
   for (i = 0; i < 9; i++) D[i] = tab(DAMP[i], 1, 12, 0, c);
   double cq = C_/(2*V), b2 = B_/(2*V), kz = mach_lift(m, al), cx = T2(CX, el/12+2, c)+D[0]*q*cq-P->cd_extra;
@@ -149,7 +149,7 @@ EXPORT void jet_out(const JetParams *P, const JetState *s, JetOut *o) {
   o->bank = atan2(-r[2], t[2])*R2D; o->pitch = asin(lim(f[2], -1, 1))*R2D; o->heading = atan2(-w[0], w[1])*R2D; o->climb = asin(lim(w[2]/A.V, -1, 1))*R2D; o->vz = w[2];
   o->tail = s->tail; o->dtail = -s->dtail; o->flaperon = -s->flap; o->rudder = -s->rud; o->lef = s->lef; o->power = s->power; o->burner = ramp(s->power, 50, 100); o->nozzle = s->nozzle; o->thrust = A.T; o->drag = A.X; o->g_command = s->gcmd; o->roll_command = s->pcmd; }
 EXPORT void jet_step(const JetParams *P, JetState *s, const JetControls *c, double dt, JetOut *o) {
-  computer(P, s, c, dt); engine(s, c->throttle, dt); JetState t = *s, b = *s; double k1[13], k2[13], k3[13], k4[13], d[13], n; int i;
+  s->gust[0] = c->gust_right; s->gust[1] = c->gust_up; computer(P, s, c, dt); engine(s, c->throttle, dt); JetState t = *s, b = *s; double k1[13], k2[13], k3[13], k4[13], d[13], n; int i;
   rates(P, &b, k1); add(&t, &b, k1, dt/2); rates(P, &t, k2); add(&t, &b, k2, dt/2); rates(P, &t, k3); add(&t, &b, k3, dt); rates(P, &t, k4); for (i = 0; i < 13; i++) d[i] = (k1[i]+2*k2[i]+2*k3[i]+k4[i])/6; add(s, &b, d, dt);
   n = sqrt(s->quat[0]*s->quat[0]+s->quat[1]*s->quat[1]+s->quat[2]*s->quat[2]+s->quat[3]*s->quat[3]); for (i = 0; i < 4; i++) s->quat[i] /= n; s->time += dt; if (o) jet_out(P, s, o); }
 /* straight and level at this speed (m/s), height (m) and heading (degrees left of +Y). Gives back the throttle that holds the speed */
