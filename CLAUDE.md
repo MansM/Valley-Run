@@ -12,7 +12,7 @@ python build.py list             # state of every part: missing / changed / read
 python build.py check            # compares all parts with the numbers of version 13
 ```
 Windows: use `py -3.13 build.py setup`. After that any Python can start `build.py`; it uses `.venv` by itself. No C compiler is needed: `ziglang` from requirements.txt is used (on Linux and macOS only if there is no gcc or clang; `VR_CC=zig` forces it).
-The complete build was tested on Linux, not yet on Windows. If something fails there, suspect file paths, text encoding or `cc.py` first, and fix it for both systems.
+The complete build was tested on Linux. On Windows 11 every part was built and `build.py check` matched version 13, but over several runs, not yet in one go from a fresh clone. What failed there: `free()` on `_aligned_malloc` memory, deleting a file that is still open, and worker processes that get the `sys.path` bpy has changed. Fix such things for both systems.
 The whole build takes about 40 minutes on two slow cores; nothing in it needs a GPU. Run it in the background and follow the output.
 Logs are in `build/logs/<part>.log`. If a step fails, read the end of that log, fix the cause, run the same command again. Finished parts are kept.
 

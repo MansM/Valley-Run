@@ -24,6 +24,6 @@ Start `claude` in this folder. It reads `CLAUDE.md`, which explains the structur
 ## Good to know
 - Finished models, simulations and renders are not in git (`.gitignore`), because the scripts make them. To skip the build, copy the finished files into the same places under `film/`; `build.py list` then shows them as "found".
 - The river is a turbulent simulation, so its foam and ripples differ in detail from version 13. The water level, depth and speed match, and so do the other parts.
-- Tested on Linux: a fresh clone was built completely, `build.py check` found no differences, and two film pictures in the full valley matched version 13. On Windows only this is certain: all packages exist and the C parts compile. The complete build has not been run there yet.
+- Tested on Linux: a fresh clone was built completely, `build.py check` found no differences, and two film pictures in the full valley matched version 13. On Windows 11 every part was built and `build.py check` found no differences, but over several runs, not yet in one go from a fresh clone. The full valley has not been rendered there yet.
 - Not included: the storyboard pages, the labelled route map and the reference photos.
 - The fonts in `film/fonts` and `film/assets/cockpit/fonts` are free fonts by others; their licences are next to them. The scripts have no licence yet. Add one if you make the repository public.

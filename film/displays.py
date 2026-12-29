@@ -6,7 +6,8 @@ def one(a):
     if nm in ('04', '09', '13'): live.panel(st, IN.ROUTE).save(f'{OUT}/live_{f:04d}.jpg', quality=84)
     return f
 if __name__ == '__main__':
-    import instruments as IN; os.makedirs(OUT, exist_ok=True); J = [(nm, i) for nm in IN.LIVE for i in range(round(IN.SHOTS[nm][1]*24))]
+    P = sys.path[:]; import instruments as IN; sys.path[:] = P      # bpy adds its own folders; Windows hands this list to the workers, and they would then load the wrong bpy
+    os.makedirs(OUT, exist_ok=True); J = [(nm, i) for nm in IN.LIVE for i in range(round(IN.SHOTS[nm][1]*24))]
     with ProcessPoolExecutor(max(1, min(6, os.cpu_count() or 2))) as ex:
         for k, f in enumerate(ex.map(one, J, chunksize=8)):
             if k % 24 == 23: print('frame', f, f'{k+1}/{len(J)}', flush=True)

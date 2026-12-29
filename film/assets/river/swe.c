@@ -17,6 +17,9 @@ static double omp_get_wtime(void){ return (double)clock()/CLOCKS_PER_SEC; }
 #ifdef _WIN32
 #include <malloc.h>
 #define aligned_alloc(a,n) _aligned_malloc((n),(a))
+#define aligned_free _aligned_free      /* plain free() on this memory corrupts the heap on Windows */
+#else
+#define aligned_free free
 #endif
 #define G 9.81f
 #define HD 1e-3f
@@ -125,7 +128,7 @@ static void stage(F dt){ prim();
         K0[q]=mi(kk,6.f);A0[q]=aa;B0[q]=bb; }
       { double s=0; for(int j=2;j<NJ-2;j++) s+=hi->m[j]; rowQ[i]=s; if(i==NI-3) outQ=s; }
       Row* x=lo;lo=hi;hi=x; }
-    free(buf); }
+    aligned_free(buf); }
 }
 #define SW(a,b) {F*t_=a;a=b;b=t_;}
 static void rd(FILE*f,F*p){ if(fread(p,4,N,f)!=(size_t)N){fprintf(stderr,"short read\n");exit(1);} }
