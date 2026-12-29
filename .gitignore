@@ -1,0 +1,24 @@
+# made by build.py and the renders; everything here can be made again
+.venv/
+build/
+renders/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+*.so
+*.dll
+*.exe
+*.lib
+*.pdb
+film/live4k/
+film/*.npz
+film/assets/*/tex/
+film/assets/*/cache/
+film/assets/*/work/
+film/assets/*/wip/
+film/assets/*/r/
+film/assets/*/st/
+film/assets/*/t/
+film/assets/*/*.npz
+film/assets/river/validation.*

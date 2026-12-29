@@ -1,0 +1,91 @@
+# Valley Run
+
+A 46-second photorealistic Blender film (19 shots, 1,104 frames, 24 fps, 2.39:1): a single-seat US Air Force F-16C Block 52 flies low and fast through a curving river valley and between the pylons of a bridge.
+**Every model, texture, simulation, camera move and sound is made by the scripts in this repository.** There are no downloaded models or photo textures. Nothing that can be built is stored in git.
+
+## Commands
+```
+python build.py setup            # once: .venv with bpy (Blender as a Python module) and the other packages. Needs Python 3.13
+python build.py                  # builds what is missing or whose scripts changed
+python build.py pilot            # one part and what it needs        --force = again, even if unchanged
+python build.py list             # state of every part: missing / changed / ready / found (copied in, not built here)
+python build.py check            # compares all parts with the numbers of version 13
+```
+Windows: use `py -3.13 build.py setup`. After that any Python can start `build.py`; it uses `.venv` by itself. No C compiler is needed: `ziglang` from requirements.txt is used (on Linux and macOS only if there is no gcc or clang; `VR_CC=zig` forces it).
+The complete build was tested on Linux, not yet on Windows. If something fails there, suspect file paths, text encoding or `cc.py` first, and fix it for both systems.
+The whole build takes about 40 minutes on two slow cores; nothing in it needs a GPU. Run it in the background and follow the output.
+Logs are in `build/logs/<part>.log`. If a step fails, read the end of that log, fix the cause, run the same command again. Finished parts are kept.
+
+Quick picture without the valley (always look at one after changing the jet, cockpit or pilot):
+```
+<venv python> tools/jet_shot.py 05 1.6                                                      # film camera of shot 05, 1.6 s into the shot
+<venv python> tools/jet_shot.py 17 .4 --cam -1.55,2.74,.93 --at 0,2.51,.85 --lens 112 --hide canopy    # own camera, helmet from the side
+```
+`<venv python>` is `.venv\Scripts\python.exe` on Windows and `.venv/bin/python` elsewhere. Pictures land in `build/shots/`.
+
+Render the film (needs Blender 5.3 or newer with a GPU, not only the Python module):
+- Windows: `Render low res film.bat` (1280 wide) or `Render 4K film.bat` (3840 wide). They look for Blender in the usual Steam folders and ask for `blender.exe` if it isn't there.
+- Anywhere: `blender --background --factory-startup --python film/win_run.py -- render_film.py film 1280 64` (`test` instead of `film` = six pictures and a time estimate).
+- Pictures already made are kept, so a stopped render goes on where it was. On an RTX 5090: about 35 minutes for 1280, about 3 h 15 min for 4K.
+- Results: `renders/`. One picture folder per size and version. **Raise the number in `film/version.txt` after every change that is visible in the film**, otherwise old and new pictures end up in one video.
+
+## Layout
+| where | what |
+|---|---|
+| `build.py` | the parts, their order, their inputs and results (table `STEPS`) |
+| `film/` | everything that makes the film; run scripts with this as the working folder |
+| `film/scene.py`, `route.py`, `scene2.py`, `terrain3.py` | helpers, course of the river, shape of the valley, boulders |
+| `film/flight.py` | flight simulation: bank, g, roll rate, nose angle. HUD, dials, control surfaces, pilot and sound all read from it |
+| `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word |
+| `film/film3.py` | puts the valley, forest, rocks, water, haze and aircraft together; `FILES` lists the model files |
+| `film/rig.py`, `fx.py`, `near.py` | moving parts and pilot; spray, trails, water; shift to the zero point |
+| `film/instruments.py`, `displays.py` | HUD and instrument values, and their pictures for every frame (`live4k/`) |
+| `film/fly.py`, `render_film.py`, `win_run.py` | renders one stretch of the film; runs the whole film; starts a script inside Blender |
+| `film/sound_geo.py`, `sound.py` | rough stereo sound from the real distances and speeds |
+| `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
+| `film/assets/<part>/` | model scripts: `airframe`, `cockpit`, `pilot`, `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
+| `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with version 13 |
+
+Order when everything is built: terrain → rocks, river; trees; airframe; cockpit → displays; pilot; bridge; sound. `build.py` handles it.
+
+Inside the parts:
+- **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save`. After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
+- **cockpit**: `ck_tex.py` → `cockpit.py build` → `fit_front.py`. `cockpit.py` uses `airframe.py` and `pilot/sdf.py`. `seat_aces.py` is the ejection seat, `live.py` draws HUD and displays.
+- **river**: `simulate.py coarse`, `fine`, `demo` (shallow-water solver `swe.c`) → `demo.py build`. The film uses `river_full.npz` and the water material in `River.blend`. Details: `film/assets/river/README.md`.
+- **rocks**: `rocks.py all`. **trees**: `twigs.py` (renders twigs to a texture sheet) → `trees.py save`.
+
+## Rules
+- Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
+- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, and material names like `F-16 HUD symbols` and `F-16 Live`. Search for a name before you rename it.
+- No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder).
+- Random numbers always come from a fixed seed, so a rebuild gives the same model.
+- Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
+- Scripts that run inside Blender (`film/*.py` used by `fly.py`) may only use numpy, bpy and what is in `shim/`. Pillow and scikit-image are for the build only.
+- The code is dense on purpose (long lines, short names). Change it in small steps and check with a picture.
+- No real logos, unit badges or names on the jet and pilot. Real photos are reference only, never textures.
+- If you add a script or a data file, add it to `STEPS` in `build.py`, or changes to it won't be noticed.
+
+## Checking your work
+1. `python build.py check`. Water differs a little on every computer, because the flow is turbulent; the other numbers should match within 1 % unless you changed them on purpose. After an approved change, `tools/check.py --write` makes a new reference.
+2. Look at `tools/jet_shot.py` pictures of shots 04, 05 and 17 (pilot and cockpit), 09 and 13 (HUD), 07 and 16 (outside).
+3. Then the `test` render: six pictures in the full valley. Some faults show only there. Bright sky alone hides reflections in the canopy.
+
+## Things that went wrong before
+- **Scratchy dark lines in fine shadows**: the jet flies kilometres from the zero point and Blender rounds positions there. `near.py` moves the whole world in every shot. Materials that use the world position get the shift added back; new materials do too, automatically.
+- **Orange reflection in the canopy**: a bright name tape mirrored in the glass. Keep the inner glass reflection low.
+- **HUD**: the symbols are drawn at infinity (`rig.py`), so they only line up from the pilot's eye. That is right.
+- **Two versions in one film**: raise `film/version.txt`.
+- **River level too low**: a change of level needs hours to travel down 12 km of river, so a short simulation is not steady. `simulate.py` corrects the level in rounds and stops if the discharge is not the same everywhere.
+- **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
+
+## Open points (version 13)
+1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
+2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
+3. **Last shot, 41.5 to 43 s**: the tip of a tree sticks into the lower right corner.
+4. **HUD at 23 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
+5. **Sound** is a rough version. Wanted: real F-16 recordings, a real pilot voice with the G-strain breathing, possibly 5.1.
+
+## How the owner likes to work
+- Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.
+- Compare with real photos or documents of the F-16C Block 52. Say plainly what is still different.
+- Always keep a version that can be rendered.

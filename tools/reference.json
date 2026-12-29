@@ -1,0 +1,83 @@
+{
+ "airframe": {
+  "objects": 55,
+  "triangles": 529322,
+  "materials": 47,
+  "collections": 5,
+  "size_x": 10.0366,
+  "size_y": 20.8767,
+  "size_z": 4.5733
+ },
+ "cockpit": {
+  "objects": 55,
+  "triangles": 603545,
+  "materials": 24,
+  "collections": 3,
+  "size_x": 0.8269,
+  "size_y": 2.622,
+  "size_z": 1.2244
+ },
+ "pilot": {
+  "objects": 82,
+  "triangles": 915547,
+  "materials": 42,
+  "collections": 2,
+  "size_x": 0.787,
+  "size_y": 1.381,
+  "size_z": 1.1587
+ },
+ "rocks": {
+  "objects": 208,
+  "triangles": 4427616,
+  "materials": 12,
+  "collections": 61,
+  "size_x": 525.0237,
+  "size_y": 624.1329,
+  "size_z": 18.638
+ },
+ "trees": {
+  "objects": 40,
+  "triangles": 752340,
+  "materials": 7,
+  "collections": 41,
+  "size_x": 180.0,
+  "size_y": 180.0,
+  "size_z": 27.4502
+ },
+ "bridge": {
+  "objects": 75,
+  "triangles": 7520,
+  "materials": 7,
+  "collections": 1,
+  "size_x": 840.08,
+  "size_y": 19.0,
+  "size_z": 196.7002
+ },
+ "river demo": {
+  "objects": 10,
+  "triangles": 1246186,
+  "materials": 5,
+  "collections": 5,
+  "size_x": 2358.0554,
+  "size_y": 2942.9155,
+  "size_z": 770.709
+ },
+ "river": {
+  "vertices": 812493,
+  "level_m": -0.0206,
+  "depth_m": 1.1816,
+  "speed_m_s": 1.3099,
+  "fast_m_s": 4.0082,
+  "foam": 0.0341
+ },
+ "other": {
+  "boulders": 1610,
+  "boulder_radius_sum": 1158.0702,
+  "displays": 432,
+  "cliff_rock_brightness": 110.1953,
+  "forest_floor_brightness": 72.3176,
+  "gravel_bar_brightness": 123.817,
+  "riverbed_brightness": 91.2819,
+  "scree_brightness": 109.529
+ }
+}
