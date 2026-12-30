@@ -59,6 +59,7 @@ BAKE = ['game/models/bake.py']; LAND = ['game/world/land.py', 'film/scene.py', '
 STEPS = {
  'bake cockpit': ('cockpit of the film, textures for Unreal', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'cockpit')], [EXP+'cockpit/parts.json']),
  'bake panel': ('front panel of the cockpit, sharp enough to read', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'panel')], [EXP+'panel/parts.json']),
+ 'bake sides': ('both sides of the cockpit, sharp enough to read', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'sides')], [EXP+'sides/parts.json']),
  'bake seat': ('ejection seat', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'seat')], [EXP+'seat/parts.json']),
  'bake pilot': ('pilot', [], BAKE+[FA+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'pilot/parts.json']),
  'bake airframe': ('outside of the jet and landing gear', [], BAKE+['game/models/jet_parts.py', 'game/models/gear.py', FA+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'airframe/parts.json', EXP+'gear/parts.json']),
@@ -69,7 +70,7 @@ STEPS = {
  'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
  'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
  'code': ('C++ code with film/sim/jet.c', [], ['game/Source/ValleyRun/*', 'film/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
- 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json', CON+'Jet/panel/Panel.uasset']),
+ 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json', CON+'Jet/panel/Panel.uasset']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
  'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),

@@ -40,4 +40,7 @@ def run(leg, box, bad):
             if v < near[k][0]: near[k] = (v, t)
     for k, n in (('door', 'wheel and door'), ('skin', 'wheel and belly'), ('well', 'wheel and walls of the bay'), ('strut', 'struts and door'), ('hole', 'struts and belly')): v, t = near[k]; ok = v > 0; print(f'{"ok  " if ok else "FAIL"}  {leg:6} {n:28} closest {1000*v:4.0f} mm, at {100*t:.0f} % of the way down'); ok or bad.append(k)
     w, ax, *_ = pose(leg, 0.); low = np.array([ax[2]]); print(f'      {leg:6} folded: wheel at {w.round(2)}, hub {"up" if ax[2] > 0 else "down"}, {math.degrees(math.acos(min(1, abs(ax[2])))):.0f} degrees from lying flat')
-if __name__ == '__main__': bad = []; run('Right', (.02, 1.5, -2.9, .2, -1.3, -.56), bad); run('Nose', (-.6, .6, -.2, 2.2, -1.2, -.88), bad); print('All checks passed.' if not bad else f'{len(bad)} checks failed'); sys.exit(bool(bad))
+def duct(bad):
+    """the raised floor over the nose wheel must not close the air duct"""
+    P = dense(mesh(os.path.join(E, 'gear', J['Duct floor']['file']+'.glb')), .012)+V(J['Duct floor']['loc']); k = abs(P[:, 0]) < .25; hi = float(P[k][:, 2].max()); f = float(P[k & (P[:, 1] > P[:, 1].max()-.05)][:, 2].max()); ok = hi < -.58 and f < -.78; print(f'{"ok  " if ok else "FAIL"}  floor of the air duct: {100*(f+.86):.0f} cm high at its front edge, {100*(hi+.86):.0f} cm at its highest'); ok or bad.append('duct')
+if __name__ == '__main__': bad = []; duct(bad); run('Right', (.02, 1.5, -2.9, .2, -1.3, -.45), bad); run('Nose', (-.6, .6, -.2, 2.2, -1.2, -.88), bad); print('All checks passed.' if not bad else f'{len(bad)} checks failed'); sys.exit(bool(bad))

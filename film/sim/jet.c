@@ -119,8 +119,8 @@ static void rates(const JetParams *P, const JetState *s, JetGear *G, double *d) 
 static void add(JetState *s, const JetState *o, const double *d, double h) { int i; for (i = 0; i < 3; i++) { s->pos[i] = o->pos[i]+h*d[i]; s->vel[i] = o->vel[i]+h*d[7+i]; s->om[i] = o->om[i]+h*d[10+i]; } for (i = 0; i < 4; i++) s->quat[i] = o->quat[i]+h*d[3+i]; }
 
 /* ------------------------------------------------------------------ wheels on the ground */
-#define CGY -1.80                /* the centre of gravity in the model of the jet: this far behind its zero point, so that a ninth of the weight stands on the nose wheel (ESTIMATE) */
-static const double LEG[3][3] = {{0, 1.75, -1.95}, {-1.185, -2.25, -2.0}, {1.185, -2.25, -2.0}};       /* lowest point of the wheels with the legs hanging free, in the model. Wheelbase 4.0 m, track 2.37 m, published; height from the published 5.09 m of the standing jet */
+#define CGY -2.05                /* the centre of gravity in the model of the jet: this far behind its zero point, so that a ninth of the weight stands on the nose wheel (ESTIMATE) */
+static const double LEG[3][3] = {{0, 1.50, -1.95}, {-1.185, -2.50, -2.0}, {1.185, -2.50, -2.0}};       /* lowest point of the wheels with the legs hanging free, in the model. Wheelbase 4.0 m, track 2.37 m, published; height from the published 5.09 m of the standing jet */
 static const double SPRING[3] = {112e3, 300e3, 300e3}, DAMPER[3] = {9e3, 34e3, 34e3}, RAD_[3] = {.2286, .3524, .3524};    /* N a metre, N a metre a second (ESTIMATES); tyres 18 x 5.7 and 27.75 x 8.75 inches, published */
 static void ground(const JetParams *P, const JetState *s, JetGear *G, Air *A, double *mo) {
   int i, k; double qi[4] = {s->quat[0], -s->quat[1], -s->quat[2], -s->quat[3]}, up[3], z[3] = {0, 0, 1}; turn(s->quat, z, up); (void)P;

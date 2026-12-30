@@ -5,12 +5,14 @@ Metres and jet axes as in the film (+X right wing, +Y nose, +Z up)."""
 import bpy, json, math, os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); FA = os.path.join(ROOT, 'film', 'assets'); OUT = os.path.join(ROOT, 'game', 'export')
 LIVE = ('Live ias', 'Live alt', 'Live oil', 'Live noz', 'Live rpm', 'Live ftit', 'Live fuel a', 'Live fuel b', 'Live main ball', 'Live standby ball', 'Live compass card')
-GLASS = {'F-16 HUD glass': 'HudGlass', 'F-16 HUD lens': 'Glass', 'F-16 Instrument glass': 'DialGlass', 'F-16 HUD exit lens': 'Glass', 'F-16 HUD symbols': 'HudSymbols', 'F-16 Live': 'Live', 'F-16 RWR': 'Rwr', 'F-16 Decal': 'Decal', 'F16 Canopy glass': 'Canopy', 'Pilot visor JHMCS': 'Visor', 'Gear light': 'GearGreen', 'Gear lever lamp': 'GearRed'}       # these keep a material of their own
+GLASS = {'F-16 HUD glass': 'HudGlass', 'F-16 HUD lens': 'Glass', 'F-16 Instrument glass': 'DialGlass', 'F-16 HUD exit lens': 'Glass', 'F-16 HUD symbols': 'HudSymbols', 'F-16 Live': 'Live', 'F-16 RWR': 'Rwr', 'F-16 Decal': 'Decal', 'F16 Canopy glass': 'Canopy', 'Pilot visor JHMCS': 'Visor', 'Gear light': 'GearGreen', 'Gear lever lamp': 'GearRed', 'F16 Navigation green': 'NavGreen', 'F16 Navigation red': 'NavRed', 'F16 Formation strip': 'NavStrip'}       # these keep a material of their own
 PANEL = ('Main panel structure', 'MFD', 'Threat', 'Data entry', 'Standby', 'Misc arm', 'Engine gauges', 'Up-front', 'Centre pedestal', 'Eyebrow', 'Indexers', 'Left auxiliary', 'Right auxiliary')+LIVE          # what the player looks at all the time: a texture of its own, about 6 pixels a millimetre
 # file, collections, texture size, parts that move, how much sharper than the average (by start of the name)
+SIDES = ('Left console', 'Right console', 'Throttle', 'Side stick', 'Side wall', 'Canopy controls', 'Canopy handles', 'Arm rest', 'Utility light', 'Magnetic')          # both sides of the cockpit, a texture of their own as well
 GROUPS = {
- 'cockpit': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, ('Side stick', 'Throttle grip', 'HUD_Glass', 'HUD_Symbols'), {'Left console panels': 2.2, 'Right console panels': 2.2, 'Throttle': 1.7, 'Side stick': 1.7, 'Glareshield': 1.2, 'Cockpit tub': .7, 'Aft bulk': .4, 'Magnetic': .4, 'Rudder': .7}),
+ 'cockpit': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, ('HUD_Glass', 'HUD_Symbols'), {'Left console panels': 2.2, 'Right console panels': 2.2, 'Throttle': 1.7, 'Side stick': 1.7, 'Glareshield': 1.2, 'Cockpit tub': .7, 'Aft bulk': .4, 'Magnetic': .4, 'Rudder': .7}),
  'panel': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, LIVE, {'Main panel': .5, 'Eyebrow': .8, 'Centre pedestal': .9}),
+ 'sides': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, ('Side stick', 'Throttle grip'), {'Left console panels': 1.8, 'Right console panels': 1.8, 'Left console structure': .7, 'Right console structure': .7, 'Throttle': 1.3, 'Magnetic': .4}),
  'seat': ('cockpit/F-16 cockpit.blend', ['F16_Seat'], 4096, (), {'Seat rails': .5}),
  'pilot': ('pilot/Fighter pilot.blend', ['F16_Pilot'], 8192, ('Left hand', 'Right hand'), {'Left hand': 1.9, 'Right hand': 1.9, 'Flight suit': 1., 'Visor': .3, 'Eye': 2., 'Name tape': 1.5, 'Shoulder': 1.5}),
  'airframe': ('airframe/F-16C Block 52 airframe.blend', ['F16_Airframe', 'F16_Canopy', 'F16_Missiles'], 8192, None, {'Nozzle': .8, 'Augmentor': .6, 'Fan': .5, 'Intake': .8}),
@@ -71,23 +73,28 @@ def unwrap(ob, sharp):
     """a new UV map over all parts together, more room for what is seen close by"""
     vl = bpy.context.view_layer; bpy.ops.object.select_all(action='DESELECT')
     for o in ob: o.select_set(True); u = o.data.uv_layers.new(name='Bake', do_init=False); o.data.uv_layers.active = u
-    vl.objects.active = ob[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0., area_weight=0., correct_aspect=True, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT'); log('unwrapped')
+    # Blender fits the map to the proportions of any picture in the active material. The paint of the jet uses long narrow ones, which drew every pixel out 29 : 1. So an empty material while the map is made (game/test/test_textures.py checks the result)
+    plain = bpy.data.materials.new('_plain'); worn = [(s, s.material) for o in ob for s in o.material_slots]
+    for s, _ in worn: s.material = plain
+    vl.objects.active = ob[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0., area_weight=0., correct_aspect=False, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT'); log('unwrapped')
     for o in ob:
         k = next((v for q, v in sharp.items() if o.name.startswith(q)), 1.); u = o.data.uv_layers['Bake'].uv; a = np.empty(len(u)*2, np.float32); u.foreach_get('vector', a)
         s = np.full(len(o.data.polygons), k, np.float32)
-        for i, m in enumerate(o.material_slots):                                       # faces with a live or glass material need no room of their own
-            if m.material and m.material.name in GLASS and GLASS[m.material.name] != 'Decal': x = np.empty(len(o.data.polygons), np.int32); o.data.polygons.foreach_get('material_index', x); s[x == i] = .02
+        for i, m in enumerate([m for s, m in worn if s.id_data == o]):                 # faces with a live or glass material need no room of their own
+            if m and m.name in GLASS and GLASS[m.name] != 'Decal': x = np.empty(len(o.data.polygons), np.int32); o.data.polygons.foreach_get('material_index', x); s[x == i] = .02
         n = np.empty(len(o.data.polygons), np.int32); o.data.polygons.foreach_get('loop_total', n); a = a.reshape(-1, 2)*np.repeat(s, n)[:, None]; u.foreach_set('vector', a.ravel())
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=.0006, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); log('packed')
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=.0006, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); [setattr(s, 'material', m) for s, m in worn]; log('packed')
 def bake(group, ob, size, sharp):
     d = os.path.join(OUT, group); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; log('device', gpu()); sc.cycles.device = 'GPU'; sc.cycles.samples = 4; sc.cycles.use_denoising = False; sc.render.bake.margin = 6; sc.render.bake.use_clear = False; sc.render.bake.normal_g = 'NEG_Y'
     global SURFACE; mats = {s.material for o in ob for s in o.material_slots if s.material}; SURFACE = {m.name: (lambda l: l[0].from_node if l else None)(principled(m)[0].inputs['Surface'].links) for m in mats}
     for o in ob:
         if not o.material_slots or any(s.material is None for s in o.material_slots): log('no material:', o.name)
     unwrap(ob, sharp); got = {}
-    if os.environ.get('VR_NOBAKE'): return log('no baking asked for')
+    if os.environ.get('VR_NOBAKE') in ('1', group): return log('no baking asked for', group)          # 1 = nothing, airframe = only the landing gear; the shapes are always written
     for what, nm, colour, sz in (('Base Color', 'bc', True, size), ('Normal', 'n', False, size), ('ORM', 'orm', False, size//2), ('Emission', 'e', True, size//4)):
-        if what == 'Emission' and not any(p and (p.inputs['Emission Strength'].links or p.inputs['Emission Strength'].default_value > 0) for _, p in map(principled, mats)): continue
+        if what == 'Emission' and not any(p and (p.inputs['Emission Strength'].links or p.inputs['Emission Strength'].default_value > 0) for _, p in map(principled, [m for m in mats if m.name not in GLASS])):          # nothing in this texture glows by itself
+            if os.path.exists(p := os.path.join(d, f'{group}_e.png')): os.remove(p)
+            continue
         i = picture(f'{group}_{nm}', sz, colour, (.5, .5, 1, 1) if what == 'Normal' else (0, 0, 0, 1)); reroute(mats, what, i); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in ob]; bpy.context.view_layer.objects.active = ob[0]
         bpy.ops.object.bake(type='NORMAL' if what == 'Normal' else 'EMIT', margin=6, use_clear=False, uv_layer='Bake', normal_space='TANGENT', normal_g='NEG_Y'); got[nm] = i; log('baked', what, sz)
     for k, i in got.items(): save(i, os.path.join(d, f'{group}_{k}.png'))
@@ -126,7 +133,8 @@ def part(name, ob, group, info, where=None):
     info[name] = dict(file=file, group=group, loc=[round(v, 6) for v in l], quat=[round(v, 7) for v in q], keys=keys, materials=[m.name[3:] if m else None for m in o.data.materials], triangles=sum(len(p.vertices)-2 for p in o.data.polygons)); log('part', name, info[name]['triangles'], keys or '')
 def load(group):
     f, cols, size, move, sharp = GROUPS[group]; bpy.ops.wm.open_mainfile(filepath=os.path.join(FA, f)); ob = [o for c in cols for o in bpy.data.collections[c].all_objects if o.type == 'MESH']
-    if group in ('cockpit', 'panel'): ob = [o for o in ob if o.name.startswith(PANEL) == (group == 'panel')]
+    if group == 'sides': ob = [o for o in ob if o.name.startswith(SIDES)]
+    if group in ('cockpit', 'panel'): ob = [o for o in ob if o.name.startswith(PANEL) == (group == 'panel')]          # the sides stay in the texture of the cockpit, but main() leaves them out of the model
     for o in ob: o.hide_set(False); o.hide_viewport = o.hide_select = o.hide_render = False
     for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name.startswith('Studio')
     for o in ob:
@@ -167,6 +175,6 @@ def main(group, size=None):
             if o: part(n, [o], group, info)
             else: log('MISSING', n)
         for n, ax in more.items(): part(n, [bpy.data.objects[n]], group, info); info[n]['axis'] = ax
-        part({'cockpit': 'Cockpit', 'seat': 'Seat', 'panel': 'Panel'}[group], [o for o in ob if o.name not in move and o.name not in more], group, info)
+        part({'cockpit': 'Cockpit', 'seat': 'Seat', 'panel': 'Panel', 'sides': 'Sides'}[group], [o for o in ob if o.name not in move and o.name not in more and not (group == 'cockpit' and o.name.startswith(SIDES))], group, info)
     json.dump(info, open(os.path.join(OUT, group, 'parts.json'), 'w'), indent=1); log('done', group)
 if __name__ == '__main__': main(*sys.argv[sys.argv.index('--')+1:])

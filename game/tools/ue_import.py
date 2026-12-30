@@ -73,12 +73,18 @@ def specials():
     t = m('TextureSampleParameter2D', {'UVs': uv}, parameter_name='Picture', texture=U.load_asset('/Engine/EngineResources/Black'), sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR)
     g = m.code('float2 q = step(0, UV)*step(UV, 1); return float3(.03, 1., .14)*S*q.x*q.y*Bright;', 3, UV=uv, S=(t, 'R'), Bright=m('ScalarParameter', parameter_name='Bright', default_value=9.)); R['HudSymbols'] = m.out(glow=g)
     m = Mat(d+'/M_Live', shading_model=SH.MSM_UNLIT if False else SH.MSM_DEFAULT_LIT); m.usage('NANITE'); c = m('TextureCoordinate', coordinate_index=1); t = m('TextureSampleParameter2D', {'UVs': c}, parameter_name='Picture', texture=U.load_asset('/Engine/EngineResources/Black'), sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Live'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .009, 1)), rough=.28, glow=m('Multiply', {'A': (t, 'RGB'), 'B': m('ScalarParameter', parameter_name='Bright', default_value=4.)}))
-    def glass(n, tint, refl, power, rough=.04, col=(1, 1, 1)):
+    def glass(n, tint, refl, power, rough=.04, col=(1, 1, 1), mirror=False):
+        """mirror: opacity is how much the glass reflects at this angle, and what it adds is a pure mirror picture; otherwise Unreal weakens the reflection twice"""
         m = Mat(f'{d}/M_{n}', blend_mode=B.BLEND_TRANSLUCENT, shading_model=SH.MSM_DEFAULT_LIT, translucency_lighting_mode=TL.TLM_SURFACE_PER_PIXEL_LIGHTING, two_sided=False); m.usage('SKELETAL_MESH')
-        fr = m('Fresnel', exponent=power, base_reflect_fraction=refl); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[c*.02 for c in col], 1)), metal=0., spec=.5, rough=rough, opacity=m('Add', {'A': fr, 'B': m('Constant', r=tint)}))
-    glass('Canopy', .035, .02, 4.5, .03, (1.2, 1., .6)); glass('Glass', .03, .03, 4.); glass('DialGlass', .0, .025, 4.); glass('HudGlass', .02, .015, 4.5, .02, (.6, 1.2, .8))
+        fr = m('Fresnel', exponent=power, base_reflect_fraction=refl); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*([c*.9 for c in col] if mirror else [c*.02 for c in col]), 1)), metal=1. if mirror else 0., spec=.5, rough=rough, opacity=m('Add', {'A': fr, 'B': m('Constant', r=tint)}))
+    glass('Canopy', .0, .055, 4.5, .03, (1., .96, .84), True); glass('Glass', .03, .03, 4.); glass('DialGlass', .0, .025, 4.); glass('HudGlass', .02, .015, 4.5, .02, (.6, 1.2, .8))
     m = Mat(d+'/M_Visor', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); fr = m('Fresnel', exponent=3., base_reflect_fraction=.3); R['Visor'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.30, .15, .035, 1)), metal=1., rough=.09)
     for n, c in (('GearGreen', (.02, 1., .16)), ('GearRed', (1., .04, .02))): m = Mat(f'{d}/M_{n}'); m.usage('NANITE'); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[q*.10 for q in c], 1)), rough=.3, glow=m('Multiply', {'A': m('Constant3Vector', constant=U.LinearColor(*c, 1)), 'B': m('ScalarParameter', parameter_name='Glow', default_value=0.)}))
+    # position lights and strips of the jet: materials of their own, because in the common texture their light spilled over onto the fan and the nozzle
+    for n, c in (('NavGreen', (.03, .75, .22)), ('NavRed', (.85, .035, .02)), ('NavStrip', (.0625, .07, .04125))): m = Mat(f'{d}/M_{n}'); m.usage('NANITE'); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[q*.3 for q in c], 1)), rough=.15, glow=m('Constant3Vector', constant=U.LinearColor(*[q*1.3 for q in c], 1)))
+    m = Mat(f'{d}/M_Collar', two_sided=True); m.usage('NANITE'); R['Collar'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.17, .18, .115, 1)), rough=.92)
+    # landing lights: a beam, so they are very bright seen from the front and much weaker from the side
+    m = Mat(f'{d}/M_GearWhite'); m.usage('NANITE'); R['GearWhite'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.6, .62, .64, 1)), rough=.08, glow=m.code('float c = saturate(dot(V, N)); return float3(1., .95, .86)*G*(.12+pow(c, 10.));', 3, V=m('CameraVectorWS'), N=m('PixelNormalWS'), G=m('ScalarParameter', parameter_name='Glow', default_value=0.)))
     m = Mat(d+'/M_Rwr', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); p = os.path.join(FILM, 'assets', 'cockpit', 'tex', 'rwr.png')
     if os.path.exists(p): t = texture(p, '/Game/Jet/live', 'colour'); q = m('TextureSample', {'UVs': m('TextureCoordinate', coordinate_index=1)}, texture=t, sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Rwr'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .008, 1)), rough=.28, glow=m('Multiply', {'A': (q, 'RGB'), 'B': m('Constant', r=2.5)}))
     # afterburner: the layers, colours and formulas of the film (flame(), glow() and materials() in film/assets/airframe/airframe.py). Light only, added to what is behind it. t = along a layer, 0 at its beginning; s = metres behind the nozzle lip
@@ -92,7 +98,7 @@ def specials():
     # name: colours along t, strength, edge (c0), base, flicker, shock cells, calmer end-on, spokes, stretch
     looks = {'combustion': (((0, (.35, .12, .03)), (.03, (.95, .44, .13)), (.055, (1., .50, .15)), (.075, (.62, .24, .06)), (.16, (.20, .07, .02)), (.5, (.07, .022, .010)), (1, (0, 0, 0))), .95, 0, 1., .75, 0, 0, 24, (13., 1.5, 13.)),
         'sheath': (((0, (.05, .08, .22)), (.05, (.26, .38, 1.)), (.20, (.34, .38, .80)), (.42, (.42, .25, .30)), (.65, (.38, .16, .09)), (1, (0, 0, 0))), .28, .26, .035, .75, 0, .3, 0, (6.5, .8, 6.5)), 'flame': (((0, (0, 0, 0)), (.05, (.10, .06, .10)), (.12, (.82, .40, .24)), (.35, (.98, .42, .18)), (.65, (.62, .20, .08)), (1, (0, 0, 0))), .30, .42, .12, .75, .85, .4, 0, (6.5, .8, 6.5)),
-        'core': (((0, (0, 0, 0)), (.07, (.14, .11, .18)), (.18, (.44, .34, .52)), (.5, (.58, .28, .20)), (1, (0, 0, 0))), .16, .5, .20, .5, .5, .5, 0, (6.5, .8, 6.5)), 'diamond': (((0, (0, 0, 0)), (.12, (.10, .05, .03)), (.34, (.52, .27, .13)), (.50, (1., .60, .32)), (.60, (.62, .31, .14)), (.85, (.16, .07, .03)), (1, (0, 0, 0))), .80, -2.9, 0, .55, 0, .75, 0, (6.5, .8, 6.5)), 'nozzleheat': None}
+        'core': (((0, (0, 0, 0)), (.07, (.14, .11, .18)), (.18, (.44, .34, .52)), (.5, (.58, .28, .20)), (1, (0, 0, 0))), .16, .5, .20, .5, .5, .5, 0, (6.5, .8, 6.5)), 'diamond': (((0, (0, 0, 0)), (.12, (.10, .05, .03)), (.34, (.52, .27, .13)), (.50, (1., .60, .32)), (.60, (.62, .31, .14)), (.85, (.16, .07, .03)), (1, (0, 0, 0))), .48, -2.9, 0, .55, 0, .75, 0, (6.5, .8, 6.5)), 'nozzleheat': None}
     for n, q in looks.items():
         m = Mat(f'{d}/M_Flame_{n}', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=True); m.usage('SKELETAL_MESH', 'MORPH_TARGETS'); TS = U.MaterialPositionTransformSource; lp = m('TransformPosition', {'': m('WorldPosition')}, transform_source_type=TS.TRANSFORMPOSSOURCE_WORLD, transform_type=TS.TRANSFORMPOSSOURCE_LOCAL); vl = m('Transform', {'': m('CameraVectorWS')}, transform_source_type=U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
         kw = dict(UV=m('TextureCoordinate'), V=m('CameraVectorWS'), N=m('PixelNormalWS'), VL=vl, L=lp, T=m('Time'), B=m('ScalarParameter', parameter_name='Burn', default_value=0.), G=m('ScalarParameter', parameter_name='Bright', default_value=2.4)); head = N3+f'float t = 1-UV.y; float3 P = float3(L.x, -L.y, L.z)*.01; float s = -P.y-({lip:.4f}); float c = saturate(abs(dot(V, N))); float an = atan2(P.x, P.z); '
@@ -137,14 +143,14 @@ def pick(slot, mats, group):
 def data():
     os.makedirs(os.path.join(DATA, 'Fonts'), exist_ok=True)
     for f in ('B612Mono-Regular.ttf', 'B612Mono-Bold.ttf', 'BarlowCondensed-SemiBold.ttf', 'OFL B612Mono.txt', 'OFL Barlow.txt'): shutil.copy(os.path.join(FILM, 'assets', 'cockpit', 'fonts', f), os.path.join(DATA, 'Fonts', f))
-    for g in ('airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot'):
+    for g in ('airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot'):
         p = os.path.join(EXP, g, 'parts.json')
         if os.path.exists(p): shutil.copy(p, os.path.join(DATA, g+'.json'))
     for n, k in (('mfd_stores', 'colour'), ('valley_map', 'colour')):
         p = os.path.join(EXP, 'world', n+'.png'); p = p if os.path.exists(p) else os.path.join(FILM, 'assets', 'cockpit', 'tex', n+'.png')
         if os.path.exists(p): texture(p, '/Game/Jet/live', k)
 def main():
-    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Jet/special') else {n[2:]: EA.load_asset('/Game/Jet/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Jet/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
+    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Jet/special') else {n[2:]: EA.load_asset('/Game/Jet/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Jet/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
     for g in groups:
         if not os.path.exists(os.path.join(EXP, g, 'parts.json')): log('nothing exported for', g); continue
         m, _ = baked(g); log(g, 'textures'); models(g, {**mats, g: m, 'Decal': m})

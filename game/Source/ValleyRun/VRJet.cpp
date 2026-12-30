@@ -33,7 +33,9 @@ AVRJet::AVRJet()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); RootComponent = Root; Model = CreateDefaultSubobject<USceneComponent>(TEXT("Model")); Model->SetupAttachment(Root);
 	Model->SetRelativeLocationAndRotation(FVector(-Jet.Cg()*100, 0, 0), FRotator(0, 90, 0));            // the jet turns about its centre of gravity, 1.8 m behind the zero point of the model
 	Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye")); Eye->SetupAttachment(Root); Eye->SetFieldOfView(Fov); Chase = CreateDefaultSubobject<UCameraComponent>(TEXT("Chase")); Chase->SetupAttachment(Root); Chase->SetUsingAbsoluteLocation(true); Chase->SetUsingAbsoluteRotation(true); Chase->SetFieldOfView(62); Chase->SetAutoActivate(false);
-	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); Glow->SetupAttachment(Model); Glow->SetRelativeLocation(VR::Model(0, -8.8, 0)); Glow->SetLightColor(FLinearColor(1.f, .52f, .22f)); Glow->SetAttenuationRadius(3000); Glow->SetIntensity(0); Glow->SetCastShadows(false);
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); Glow->SetupAttachment(Model); Glow->SetRelativeLocation(VR::Model(0, -8.8, 0)); Glow->SetLightColor(FLinearColor(1.f, .52f, .22f)); Glow->SetAttenuationRadius(3000); Glow->SetIntensity(0); Glow->SetCastShadows(true);          // without shadows it shines through the whole engine and lights the fan and the cockpit
+	// daylight that the sky, the canopy and the pilot throw down between seat and wall; Unreal loses it in such narrow gaps, and the consoles sank into black. Only for panel, consoles and walls (second light channel); pilot and seat would glow in it
+	for (int I = 0; I < 2; I++) { UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Cockpit daylight %d"), I)); L->SetupAttachment(Model); L->SetRelativeLocation(VR::Model(I ? .10 : -.10, 2.50, .80)); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(.55f); L->SetSourceRadius(14); L->SetAttenuationRadius(130); L->SetSpecularScale(.15f); L->SetLightColor(FLinearColor(.78f, .88f, 1.f)); L->SetCastShadows(false); L->LightingChannels.bChannel0 = false; L->LightingChannels.bChannel1 = true; }
 	for (int I = 0; I < 2; I++) { USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(*FString::Printf(TEXT("Landing light %d"), I)); L->SetupAttachment(Model); L->SetRelativeLocationAndRotation(VR::Model(I ? .06 : -.06, 1.98, -1.10), FRotator(-4, -90, 0)); L->SetInnerConeAngle(6); L->SetOuterConeAngle(17); L->SetAttenuationRadius(40000); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0); L->SetLightColor(FLinearColor(1.f, .93f, .82f)); L->SetCastShadows(false); Lamps.Add(L); }
 }
 
@@ -47,10 +49,11 @@ static TArray<double> Nums(const TSharedPtr<FJsonObject>& O, const TCHAR* K) { T
 void AVRJet::ReadParts()
 {
 	Live = NewObject<ULive>(this); Live->Setup(this); int N = 0, Lost = 0;
-	for (const TCHAR* Group : {TEXT("airframe"), TEXT("gear"), TEXT("panel"), TEXT("cockpit"), TEXT("seat"), TEXT("pilot")})
+	for (const TCHAR* Group : {TEXT("airframe"), TEXT("gear"), TEXT("panel"), TEXT("sides"), TEXT("cockpit"), TEXT("seat"), TEXT("pilot")})
 	{
 		const TSharedPtr<FJsonObject> O = Json(FString(Group)+TEXT(".json")); if (!O) continue;
 		if (O->HasField(TEXT("_rail"))) { const TArray<double> R = Nums(O, TEXT("_rail")); for (int I = 0; I < 6 && I < R.Num(); I++) HandRail[I] = R[I]; }
+		{ const TArray<double> R = Nums(O, TEXT("_lamps")); for (int I = 0; I+2 < R.Num(); I += 3) LampAt.Add(VR::Model(R[I], R[I+1], R[I+2])); }
 		const TSharedPtr<FJsonObject>* Lg; if (O->TryGetObjectField(TEXT("_legs"), Lg)) for (int I = 0; I < 3; I++)
 		{
 			const TSharedPtr<FJsonObject>* Q; if (!(*Lg)->TryGetObjectField(I == 0 ? TEXT("Nose") : I == 1 ? TEXT("Left") : TEXT("Right"), Q)) continue; FLeg& L = Legs[I]; auto At = [&](const TCHAR* K, FVector& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 3) V = VR::Model(R[0], R[1], R[2]); }; auto Rt = [&](const TCHAR* K, FQuat& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 4) V = VR::Model(R[0], R[1], R[2], R[3]); };
@@ -65,7 +68,7 @@ void AVRJet::ReadParts()
 			if (UStaticMesh* S = Cast<UStaticMesh>(A)) { P.Still = NewObject<UStaticMeshComponent>(this, Id); P.Still->SetStaticMesh(S); C = P.Still; }
 			else if (USkeletalMesh* K = Cast<USkeletalMesh>(A)) { P.Soft = NewObject<USkeletalMeshComponent>(this, Id); P.Soft->SetSkeletalMeshAsset(K); auto Bare = [](const FString& T) { FString R; for (TCHAR Ch : T) if (FChar::IsAlnum(Ch)) R.AppendChar(FChar::ToLower(Ch)); return R; }; for (auto& Kn : P.Keys) for (UMorphTarget* Mt : K->GetMorphTargets()) if (Mt && Bare(Mt->GetName()) == Bare(Kn.Key.ToString())) Kn.Value = Mt->GetFName(); P.Soft->SetForcedLOD(1); P.Soft->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; P.Soft->SetBoundsScale(3); C = P.Soft; }
 			else { UE_LOG(LogTemp, Warning, TEXT("VR: no model %s"), *Path); Lost++; continue; }
-			C->SetupAttachment(Model); C->SetMobility(EComponentMobility::Movable); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetRelativeLocationAndRotation(VR::Model(P.Loc.X, P.Loc.Y, P.Loc.Z), P.Rest); C->RegisterComponent(); N++;
+			C->SetupAttachment(Model); C->SetMobility(EComponentMobility::Movable); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); if (!FCString::Strcmp(Group, TEXT("panel")) || !FCString::Strcmp(Group, TEXT("sides")) || !FCString::Strcmp(Group, TEXT("cockpit"))) C->SetLightingChannels(true, true, false); C->SetRelativeLocationAndRotation(VR::Model(P.Loc.X, P.Loc.Y, P.Loc.Z), P.Rest); C->RegisterComponent(); N++;
 			for (int M = 0; M < C->GetNumMaterials(); M++)
 			{
 				UMaterialInterface* Mi = C->GetMaterial(M); if (!Mi) continue; const FString Mn = Mi->GetName();
@@ -109,7 +112,7 @@ void AVRJet::StartAt(int Start)
 	else { Lever = jet_trim(&Jet.P, &Jet.S, S.Speed, S.Z, S.Heading); Jet.S.Pos[0] = S.X; Jet.S.Pos[1] = S.Y; const double D = S.Gear ? 1 : 0; Jet.G.Lever = D; for (double& Q : Jet.G.Down) Q = D; Jet.G.Droop = 20*D; for (double& Q : Jet.G.Off) Q = 9; }
 	jet_out(&Jet.P, &Jet.S, &Jet.O); InBurner = Lever > .78; SetActorLocationAndRotation(VR::World(Jet.Pos()), VR::World(Jet.S.Quat), false, nullptr, ETeleportType::TeleportPhysics); Say(S.Name, 2.5); if (Sound) Sound->Hush();
 }
-void AVRJet::Outside(bool b) { Outer = b; Eye->SetActive(!b); Chase->SetActive(b); ChaseNew = true; for (const TCHAR* N : {TEXT("Head"), TEXT("Neck")}) if (FJetPart* H = Parts.Find(N)) if (UPrimitiveComponent* C = Cast<UPrimitiveComponent>(H->Get())) { C->SetVisibility(b); C->SetCastHiddenShadow(true); } }          // in the cockpit the player's eyes are inside the head
+void AVRJet::Outside(bool b) { Outer = b; Eye->SetActive(!b); Chase->SetActive(b); ChaseNew = true; if (FJetPart* K = Parts.Find(TEXT("Collar"))) K->Get()->SetVisibility(!b); for (const TCHAR* N : {TEXT("Head"), TEXT("Neck")}) if (FJetPart* H = Parts.Find(N)) if (UPrimitiveComponent* C = Cast<UPrimitiveComponent>(H->Get())) { C->SetVisibility(b); C->SetCastHiddenShadow(true); } }          // in the cockpit the player's eyes are inside the head
 
 // ------------------------------------------------------------------ controls. Asked directly from the player's controller, so that no assets are needed
 static double Curve(double X, double Dead, double E) { const double A = FMath::Abs(X); return A < Dead ? 0 : FMath::Sign(X)*FMath::Pow((A-Dead)/(1-Dead), E); }
@@ -245,7 +248,10 @@ void AVRJet::Animate(double Dt)
 	for (const TCHAR* Nm : {TEXT("Throttle grip"), TEXT("Left hand")}) if (FJetPart* P = Parts.Find(Nm)) P->Get()->SetRelativeLocationAndRotation(Hb+Hq.RotateVector(Pv+Tq.RotateVector(VR::Model(P->Loc.X, P->Loc.Y, P->Loc.Z)-Pv)-Hb), Hq*Tq*P->Rest);
 	for (const TCHAR* Nm : {TEXT("Body"), TEXT("Left hand"), TEXT("Right hand")}) { Key(Nm, TEXT("Throttle forward"), FM::Max(0., Sl)/.08); Key(Nm, TEXT("Throttle back"), FM::Max(0., -Sl)/.08); Key(Nm, TEXT("Throttle tipped"), Tipped); Key(Nm, TEXT("Stick back"), .45*Jet.C.Pitch); Key(Nm, TEXT("Stick right"), .45*Jet.C.Roll); }
 	Gear();
-	for (USpotLightComponent* L : Lamps) L->SetIntensity(G.Down[0] > .95 && !Crashed ? 9000 : 0);
+	// landing and taxi light in the edge of the nose door: they burn while the leg is locked down
+	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
+	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
+		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
 }
 
 // ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in game/models/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
@@ -256,7 +262,7 @@ void AVRJet::Gear()
 	for (int I = 0; I < 3; I++)
 	{
 		const FLeg& L = Legs[I]; const double D = G.Down[I], Dor = Smooth(0, L.Swing[0], D), Up = 1-Smooth(L.Swing[0], L.Swing[1], D), Tip = Smooth(L.Tip[0], L.Tip[1], Up); const FString N(Nm[I]); auto Part = [&](const TCHAR* S) { return N+TEXT(" ")+S; };
-		const FQuat Dq = VR::Turn((I == 1 ? L.Door : -L.Door)*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame")}) Turn(*Part(S), Dq);
+		const FQuat Dq = VR::Turn((I == 1 ? L.Door : -L.Door)*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame"), TEXT("door lamps")}) Turn(*Part(S), Dq);
 		if (!L.Ok) continue; const bool See = D > .01; const FQuat Rl = FQuat::Slerp(FQuat::Identity, L.Turn, Up), Spin = VR::Turn(-FMath::RadiansToDegrees(G.Angle[I]), X);
 		if (I)
 		{
@@ -274,7 +280,7 @@ void AVRJet::Gear()
 			auto Along = [&](const FVector& From, const FVector& To) { const FVector V = (To-From).GetSafeNormal(), Ref = VR::Model(0, 1, 0).GetSafeNormal(); return FQuat::FindBetweenNormals(Ref, FVector(0, V.Y, V.Z).GetSafeNormal()); };
 			Put(Part(TEXT("brace upper")), L.D, Along(L.D, K)); Put(Part(TEXT("brace lower")), K, Along(K, E));
 		}
-		for (const TCHAR* S : {TEXT("lower strut"), TEXT("shock strut"), TEXT("piston"), TEXT("axle"), TEXT("wheel"), TEXT("leg"), TEXT("fork"), TEXT("brace upper"), TEXT("brace lower"), TEXT("door frame")}) if (FJetPart* P = Parts.Find(Part(S))) P->Get()->SetVisibility(See);
+		for (const TCHAR* S : {TEXT("lower strut"), TEXT("shock strut"), TEXT("piston"), TEXT("axle"), TEXT("wheel"), TEXT("leg"), TEXT("fork"), TEXT("brace upper"), TEXT("brace lower"), TEXT("door frame"), TEXT("door lamps")}) if (FJetPart* P = Parts.Find(Part(S))) P->Get()->SetVisibility(See);
 		// a fast wheel does not turn at all, it is a second model with everything drawn out into rings: Unreal's motion blur draws every point along a straight line, out over the edge of the tyre
 		// A model that just became visible is smeared for one picture, because Unreal does not know where it was before. So the new wheel appears inside the old one, a little smaller, grows, and then the old one goes
 		FLeg& M = Legs[I]; const int32 Fast = FMath::Abs(G.Spin[I]) > (M.Shown ? 6 : 9) ? 1 : 0; if (!See) { M.Shown = Fast; M.Swap = 0; } else if (M.Swap) { if (++M.Swap > 7) { M.Shown = 1-M.Shown; M.Swap = 0; } } else if (Fast != M.Shown) M.Swap = 1;
@@ -295,7 +301,8 @@ void AVRJet::Look(double Dt)
 	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .018*Lean, Dt, 8), .004*(HeadG-1)/6, -.0032*(HeadG-1)); Head = H;
 	if (!Outer)
 	{
-		const FVector E = EYE-FVector(0, Jet.Cg(), 0)+H+FVector(Ns(13, 0), Ns(11, 40), Ns(15, 80))*Am*100*.01*4; FRotator Rt(LookEl-.35*(HeadG-1), LookAz, 0); const double Off = FMath::DegreesToRadians(LookAz); Eye->SetRelativeLocation(FVector(E.Y+.02*FMath::Abs(FMath::Sin(Off)), E.X+.10*FMath::Sin(Off), E.Z)*100); Eye->SetRelativeRotation(Rt); Eye->SetFieldOfView(float(Fov)); return;
+		const FVector E = EYE-FVector(0, Jet.Cg(), 0)+H+FVector(Ns(13, 0), Ns(11, 40), Ns(15, 80))*Am*100*.01*4; FRotator Rt(LookEl-.35*(HeadG-1), LookAz, 0); const double Off = FMath::DegreesToRadians(LookAz), Back = Smooth(95, 150, FMath::Abs(LookAz)); Eye->SetRelativeLocation(FVector(E.Y+.02*FMath::Abs(FMath::Sin(Off))+.13*Back, E.X+.10*FMath::Sin(Off)+.17*Back*FMath::Sign(LookAz), E.Z+.02*Back)*100);          // who looks back leans past the headrest
+		 Eye->SetRelativeRotation(Rt); Eye->SetFieldOfView(float(Fov)); return;
 	}
 	// outside: behind the way he flies, a little lazy, the horizon stays nearly level
 	const FVector P = GetActorLocation(), Nose = GetActorQuat().GetForwardVector(), V = VR::World(Jet.Velocity()).GetSafeNormal(1e-3, Nose); const FVector Want = (Jet.Speed() > 15 ? V*.65+Nose*.35 : Nose).GetSafeNormal(); if (ChaseNew) { ChaseDir = Want; ChaseNew = false; } if (!Crashed) ChaseDir = FMath::Lerp(ChaseDir, Want, 1-FMath::Exp(-Dt/.16)).GetSafeNormal();

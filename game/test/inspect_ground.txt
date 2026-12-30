@@ -1,0 +1,36 @@
+# the parked jet from all sides, to look for mistakes
+0 hud 0
+0 start 0
+1.00 mount 0 13 .2 0 0 -.4 40
+1.45 shot g01
+1.50 mount -8 11 1.2 0 0 -.4 45
+1.95 shot g02
+2.00 mount -14 -1 .4 0 -1 -.2 60
+2.45 shot g03
+2.50 mount -9 -13 1.8 0 -2 -.2 50
+2.95 shot g04
+3.00 mount 0 -16 .4 0 -3 0 45
+3.45 shot g05
+3.50 mount 9 11 3.5 0 0 -.2 45
+3.95 shot g06
+4.00 mount .5 .5 13 0 -.5 0 62
+4.45 shot g07
+4.50 mount -4 5.5 -1.6 0 1 -1.0 55
+4.95 shot g08
+5.00 mount 3.6 -4.2 -1.5 .8 -2 -1.1 50
+5.45 shot g09
+5.50 mount -5 -9.5 -1.2 0 -5.5 -.2 50
+5.95 shot g10
+6.00 mount -7 3 .2 -4.6 -1.7 0 40
+6.45 shot g11
+6.50 mount 7 3 .2 4.6 -1.7 0 40
+6.95 shot g12
+7.00 mount -3.2 4.6 1.6 0 2.4 .8 34
+7.45 shot g13
+7.50 mount -3.5 6.5 0 0 4 0 45
+7.95 shot g14
+8.00 mount 1.8 -9.6 .6 0 -7.4 0 45
+8.45 shot g15
+8.50 mount -4 -10 2.4 0 -6 1.6 45
+8.95 shot g16
+9.20 quit

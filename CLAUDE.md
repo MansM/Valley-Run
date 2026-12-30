@@ -75,7 +75,7 @@ python game/game.py package      # a folder with ValleyRun.exe that runs without
 | `game/world/` | `land.py` the land as a function of place (the film's ground, 10 km more river, a plain), `make_world.py` heights, trees, water, map, `airfield.py` |
 | `game/sound/make_sound.py` | all sounds |
 | `game/tools/ue_*.py` | run inside Unreal: import, materials, level |
-| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `film.py` (recordings with sound), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
+| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `test_textures.py` (are the baked textures sharp and not stretched), `inspect_*.txt` (56 pictures from all sides to look for mistakes), `film.py` (recordings with sound), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
 
 - **Nothing is made by hand in the Unreal editor.** `game/Content` is not in git and is overwritten by the next build. Change the scripts instead.
 - **`film/sim/jet.c` serves both.** Everything for the game hangs on `JetGear`; the film passes 0. After a change there, check that the film's flight stays the same (compare `flight.npz`), and run `game/test/test_gear.py`.

@@ -1,0 +1,15 @@
+# the air intake from the front: on the runway without and with afterburner, and in the air with the gear out and in
+0 hud 0
+0 start 0
+.2 mount 0 5.6 -.75 0 2 -.66 38
+1 shot stand
+1.1 throttle 1
+1.1 mount .9 5.2 -.35 0 1.9 -.66 38
+5 shot burner
+5.2 throttle 0
+5.3 start 0
+5.8 takeoff -
+20.6 mount 0 7.5 -1.9 0 0 -1.0 40
+21.6 shot gear_out
+27.6 shot gear_in
+27.8 quit

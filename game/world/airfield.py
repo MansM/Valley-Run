@@ -34,7 +34,16 @@ def pave(m, base, marks, box, z=0., skirt=.6):
             while k+1 < len(cb) and G[i, k+1] == G[i, j]: k += 1
             L = A[i+1]-A[i]; n = max(1, int(L/60)); e = np.linspace(A[i], A[i+1], n+1); [m.flat(names[G[i, j]], e[t], e[t+1], B[j], B[k+1], z) for t in range(n)]; j = k+1
     for p, q in (((a0, b0), (a0, b1)), ((a0, b1), (a1, b1)), ((a1, b1), (a1, b0)), ((a1, b0), (a0, b0))): m.quad(base, [(*q, z), (*p, z), (*p, z-skirt), (*q, z-skirt)][::-1])
-DIG = {'0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'], '9': ['111', '101', '111', '001', '111']}
+def chevrons(m, s, z=-.005, wide=21., slope=.857):
+    """overrun at one end of the runway (s = +1 or -1): slanted yellow bars that point at the runway. Bars and asphalt between them lie side by side in one surface"""
+    a = lambda i, b: L2+30*(i//2)+(6 if i % 2 == 0 else 8.4)+b*slope
+    for g in (-1, 1):
+        def flat(mat, q): q = [(s*x, g*y, z) for x, y in q]; q = q if s*g > 0 else q[::-1]; m.add(mat, q, [(0, 1, 2), (0, 2, 3)], [p[:2] for p in q])
+        n = 20; edge = [(L2, L2)]+[(a(i, 0), a(i, wide)) for i in range(n)]+[(L2+300, L2+300)]; [flat('yellow' if i % 2 else 'shoulder', [(p[0], 0), (q[0], 0), (min(q[1], L2+300), wide), (min(p[1], L2+300), wide)]) for i, (p, q) in enumerate(zip(edge, edge[1:]))]
+        [flat('shoulder', [(L2+60*i, wide), (L2+60*i+60, wide), (L2+60*i+60, H2), (L2+60*i, H2)]) for i in range(5)]
+    c = [(s*L2, -H2), (s*L2, H2), (s*(L2+300), H2), (s*(L2+300), -H2)]
+    for p, q in zip(c[1:], c[2:]+c[:1]): m.quad('shoulder', [(*q, z), (*p, z), (*p, z-.6), (*q, z-.6)][::-s])
+DIG = {'0': ['111', '101', '101', '101', '111'], '1': ['010', '010', '010', '010', '010'], '9': ['111', '101', '111', '001', '111']}
 def number(txt, a, up):
     """runway numbers, 18 m high; up = +1 read when flying north"""
     R = []; w = 6.; gap = 3.; x = -(len(txt)*w+(len(txt)-1)*gap)/2
@@ -54,8 +63,8 @@ def pavement():
     c = -L2+110
     while c < L2-140: K.append((c, c+36, -.45, .45, 'white')); c += 60
     K += [(-L2, L2, s*21.2-.45, s*21.2+.45, 'white') for s in (-1, 1)]; pave(m, 'asphalt', K, (-L2, L2, -H2, H2)); [pave(m, 'shoulder', [], (-L2, L2, *sorted((s*H2, s*(H2+7.5))))) for s in (-1, 1)]
-    for s in (-1, 1):                                                             # overrun with yellow chevrons (as steps of bars)
-        o = sorted((s*L2, s*(L2+300))); ch = [(*sorted((s*(L2+30*i+6+k*1.8), s*(L2+30*i+8.2+k*1.8))), *sorted((g*k*2.1, g*(k+1)*2.1)), 'yellow') for i in range(10) for k in range(10) for g in (-1, 1)]; pave(m, 'shoulder', ch, (*o, -H2, H2), -.005)
+    for s in (-1, 1):                                                             # overrun with yellow chevrons 
+        chevrons(m, s)
     T, w = 180., 11.5; X = (-L2+14, -560., 0., 560., L2-14)                       # taxiway and its links to the runway
     pave(m, 'taxiway', [(-L2+2, L2-2, T-.08, T+.08, 'yellow')]+[(x-.08, x+.08, T-w, T+w, 'yellow') for x in X], (-L2, L2, T-w, T+w))
     for x in X: h = [(x-w, x+w, 78+k, 78.3+k, 'yellow') for k in (0, .6)]+[(x-w+j*1.8, x-w+j*1.8+.9, 79.2+k, 79.5+k, 'yellow') for k in (0, .6) for j in range(13)]; pave(m, 'taxiway', h+[(x-.08, x+.08, H2+7.5, T-w, 'yellow')], (x-w, x+w, H2+7.5, T-w))

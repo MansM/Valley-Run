@@ -8,10 +8,11 @@ import bpy, math, numpy as np
 from mathutils import Matrix, Quaternion, Vector
 V = lambda *a: np.array(a, float); pi = math.pi
 RM, RN = .3524, .2286; WM, WN = .222, .145
+SHIFT = -.25          # the numbers below were first set 25 cm too far forward; everything is moved back when it is written. Checked with a photo of an F-16CJ exactly from the side: .64 m from the lower lip of the intake to the nose wheel, 5.2 m from the main wheel to the end of the nozzle
 A, B, C, W = V(.6444, -1.8955, -.6145), V(.1476, -1.9756, -.7811), V(.985, -2.25, -2.0+RM), V(1.185, -2.25, -2.0+RM); # right side; the left one is its mirror image
 P, WN0 = V(0, 1.86, -.84), V(0, 1.75, -1.95+RN); D, L = V(0, 1.02, -.86), V(0, 1.795, -1.30)                                  # nose: hinge, wheel, brace from the body to the leg
 SWING = [.32, .985]; MAIN = dict(turn=100.604, axle=(-.5416, .1867, 1.), tip=[.5611, .9022], door=100.37); NOSE = dict(turn=-87.3, twist=-90., tip=[.727, .973], door=95.8); WIDE = 1.35                              # how they fold, see places(); WIDE: opening and door of the nose wheel against the film's, whose 41 cm are too narrow for the tyre of 46 cm
-DOOR = [(-.22, .10), (-.30, .52), (-.42, .74), (-1.55, .80), (-1.84, .775), (-2.02, .74), (-2.07, .60), (-2.09, .36), (-2.09, .10)]                                          # main door: y, x. As painted by airframe.py, but with a square rear corner as on the real jet: the struts come out there
+HINGE = -.43; DOOR = [(-.22, .10), (-.30, .52), (-.42, .74), (-.60, .79), (-1.55, .805), (-2.02, .80), (-2.05, .74), (-2.07, .60), (-2.09, .36), (-2.09, .10)]                                          # main door: y, x seen from below, and the height of its hinge on the side of the body. After a photo of an F-16CJ from the side: hinge 1.41 m above the ground. The film paints the outer line lower, at the edge of the belly, and cuts off the rear corner, where the struts come out
 # ------------------------------------------------------------------ small builders: every one gives (points, faces)
 class Mesh:
     def __init__(s): s.v, s.f, s.m, s.n = [], [], [], 0; s.mats = []
@@ -19,7 +20,7 @@ class Mesh:
         v, f = g; mat in s.mats or s.mats.append(mat); s.v.append(np.asarray(v, float)); s.f += [tuple(i+s.n for i in q) for q in f]; s.m += [s.mats.index(mat)]*len(f); s.n += len(v); return s
     def object(s, name, origin=(0, 0, 0), flip=False, smooth=35):
         v = np.vstack(s.v); o = np.array(origin, float); v = v*(-1, 1, 1) if flip else v; o = o*(-1, 1, 1) if flip else o; f = [q[::-1] for q in s.f] if flip else s.f; me = bpy.data.meshes.new(name); me.from_pydata((v-o).tolist(), [], f); [me.materials.append(material(m)) for m in s.mats]; me.polygons.foreach_set('material_index', s.m)
-        me.polygons.foreach_set('use_smooth', [True]*len(s.f)); ob = bpy.data.objects.new(name, me); ob.location = o; bpy.context.scene.collection.objects.link(ob); import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.recalc_face_normals(b, faces=b.faces); [setattr(e, 'smooth', len(e.link_faces) == 2 and e.calc_face_angle(0) < math.radians(smooth)) for e in b.edges]; b.to_mesh(me); b.free(); return ob
+        me.polygons.foreach_set('use_smooth', [True]*len(s.f)); ob = bpy.data.objects.new(name, me); ob.location = o+(0, SHIFT, 0); bpy.context.scene.collection.objects.link(ob); import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.recalc_face_normals(b, faces=b.faces); [setattr(e, 'smooth', len(e.link_faces) == 2 and e.calc_face_angle(0) < math.radians(smooth)) for e in b.edges]; b.to_mesh(me); b.free(); return ob
 def frame(d): d = np.asarray(d, float); d = d/np.linalg.norm(d); h = V(0, 0, 1) if abs(d[2]) < .9 else V(0, 1, 0); x = np.cross(h, d); x /= np.linalg.norm(x); return x, np.cross(d, x), d
 def lathe(o, d, prof, n=32, cap=True, phase=0., x=None):
     """turned part: prof = [(radius, along d), ...]"""
@@ -50,7 +51,7 @@ def slab(outline, t, o, x, y):
     x, y = np.asarray(x, float), np.asarray(y, float); z = np.cross(x, y); q = [np.asarray(o)+a*x+b*y for a, b in outline]; n = len(q); return np.array([p-z*t/2 for p in q]+[p+z*t/2 for p in q]), [tuple(range(n))[::-1], tuple(range(n, 2*n))]+[(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
 # ------------------------------------------------------------------ materials
 LOOK = {'white': ((.62, .63, .62), .38, 0., .30), 'dark': ((.075, .078, .082), .42, .1, .25), 'chrome': ((.72, .72, .74), .10, 1., .05), 'steel': ((.36, .36, .37), .32, 1., .25), 'tyre': ((.022, .022, .023), .82, 0., .45), 'tread': ((.040, .039, .038), .92, 0., .5), 'rubber': ((.018, .018, .019), .6, 0., .2), 'hole': ((.008, .008, .009), .9, 0., 0.), 'wellwhite': ((.50, .51, .49), .5, 0., .35), 'brake': ((.12, .105, .09), .55, .6, .4), 'yellow': ((.62, .42, .03), .5, 0., .2), 'lamp': ((.80, .82, .84), .12, .7, 0.), 'reflector': ((.9, .9, .9), .06, 1., 0.), 'hyd': ((.30, .31, .33), .25, 1., .15)}
-for _n in ('white', 'tyre', 'tread'): _c, _r, _m, _d = LOOK[_n]; _q = V(.055, .048, .040) if _n == 'white' else V(.13, .12, .105); LOOK[_n+' spun'] = (tuple(V(*_c)+(_q-V(*_c))*.385*_d), _r+.19*_d, _m, 0.)      # a wheel that turns fast: dirt evenly spread
+for _n in ('white', 'tyre', 'tread'): _c, _r, _m, _d = LOOK[_n]; _q = V(.055, .048, .040) if _n == 'white' else V(.058, .055, .051); LOOK[_n+' spun'] = (tuple(V(*_c)+(_q-V(*_c))*.385*_d), _r+.19*_d, _m, 0.)      # a wheel that turns fast: dirt evenly spread
 LOOK['holes spun'] = ((.36, .365, .36), .6, 0., 0.); LOOK['bolts spun'] = ((.53, .54, .53), .42, .1, 0.); LOOK['duct'] = ((.50, .505, .485), .38, 0., .10)
 def material(n):
     m = bpy.data.materials.get('Gear '+n)
@@ -58,7 +59,7 @@ def material(n):
     c, ro, me, dirt = LOOK[n]; m = bpy.data.materials.new('Gear '+n); m.use_nodes = True; t = m.node_tree; b = next(q for q in t.nodes if q.type == 'BSDF_PRINCIPLED'); b.inputs['Metallic'].default_value = me; g = t.nodes.new('ShaderNodeNewGeometry')
     def noise(sc, det): q = t.nodes.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value = sc; q.inputs['Detail'].default_value = det; t.links.new(g.outputs['Position'], q.inputs['Vector']); r = t.nodes.new('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value = .42, .78; t.links.new(q.outputs[0], r.inputs[0]); return r.outputs[0]
     a, f = noise(14, 6), noise(70, 5); mu = t.nodes.new('ShaderNodeMath'); mu.operation = 'MULTIPLY_ADD'; t.links.new(a, mu.inputs[0]); mu.inputs[1].default_value = .75; t.links.new(f, mu.inputs[2]); s = t.nodes.new('ShaderNodeMath'); s.operation = 'MULTIPLY'; t.links.new(mu.outputs[0], s.inputs[0]); s.inputs[1].default_value = dirt; s.use_clamp = True
-    mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; t.links.new(s.outputs[0], mx.inputs[0]); mx.inputs[6].default_value = (*c, 1); mx.inputs[7].default_value = (*((V(.055, .048, .040) if n not in ('tyre', 'tread') else V(.13, .12, .105))), 1); t.links.new(mx.outputs[2], b.inputs['Base Color'])
+    mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; t.links.new(s.outputs[0], mx.inputs[0]); mx.inputs[6].default_value = (*c, 1); mx.inputs[7].default_value = (*((V(.055, .048, .040) if n not in ('tyre', 'tread') else V(.058, .055, .051))), 1); t.links.new(mx.outputs[2], b.inputs['Base Color'])
     r = t.nodes.new('ShaderNodeMath'); r.operation = 'MULTIPLY_ADD'; t.links.new(s.outputs[0], r.inputs[0]); r.inputs[1].default_value = .5; r.inputs[2].default_value = ro; r.use_clamp = True; t.links.new(r.outputs[0], b.inputs['Roughness']); return m
 # ------------------------------------------------------------------ wheels
 def wheel(m, c, a, R, w, hub, main, spun=False):
@@ -119,15 +120,15 @@ _a = math.radians(NOSE['turn']); _e = P+V(0, (L-P)[1]*math.cos(_a)-(L-P)[2]*math
 def places():
     """rest points and turns for every leg; left = right mirrored in x (a turn mirrored in x keeps w and x and changes the sign of y and z). swing: part of the way (0 up .. 1 down) in which the leg moves, before that the door opens; tip: part of the leg's way up in which the wheel turns; door: degrees"""
     R = {}; q = Quaternion(Vector((A-B)/np.linalg.norm(A-B)), math.radians(MAIN['turn'])); a1 = q@Vector((1, 0, 0)); lay = a1.rotation_difference(Vector(MAIN['axle']).normalized())
-    for s, k in (('Right', 1), ('Left', -1)): M = lambda v: [round(float(x), 5) for x in np.asarray(v)*(k, 1, 1)]; Q = lambda r: [round(float(x), 7) for x in (r.w, r.x, r.y*k, r.z*k)]; R[s] = dict(A=M(A), B=M(B), C=M(C), W=M(W), turn=Q(q), lay=Q(lay), tip=MAIN['tip'], swing=SWING, door=[MAIN['door']])
+    for s, k in (('Right', 1), ('Left', -1)): M = lambda v: [round(float(x), 5) for x in (np.asarray(v)+(0, SHIFT, 0))*(k, 1, 1)]; Q = lambda r: [round(float(x), 7) for x in (r.w, r.x, r.y*k, r.z*k)]; R[s] = dict(A=M(A), B=M(B), C=M(C), W=M(W), turn=Q(q), lay=Q(lay), tip=MAIN['tip'], swing=SWING, door=[MAIN['door']])
     foot = V(0, WN0[1]+.03, WN0[2]+RN+.10); q = Quaternion(Vector((1, 0, 0)), math.radians(NOSE['turn'])); lay = Quaternion(Vector((foot-P)/np.linalg.norm(foot-P)), math.radians(NOSE['twist'])); Q = lambda r: [round(float(x), 7) for x in r]
-    R['Nose'] = dict(P=P.tolist(), W=WN0.tolist(), F=foot.tolist(), D=D.tolist(), L=L.tolist(), turn=Q(q), lay=Q(lay), tip=NOSE['tip'], swing=SWING, door=[NOSE['door']], brace=list(BRACE)); return R
+    M = lambda v: [round(float(x), 5) for x in np.asarray(v)+(0, SHIFT, 0)]; R['Nose'] = dict(P=M(P), W=M(WN0), F=M(foot), D=M(D), L=M(L), turn=Q(q), lay=Q(lay), tip=NOSE['tip'], swing=SWING, door=[NOSE['door']], brace=list(BRACE)); return R
 # ------------------------------------------------------------------ wells
-HUMP = ((2.04, 0), (1.95, .022), (1.86, .060), (1.70, .100), (1.45, .150), (1.25, .188), (1.0, .194), (.74, .186), (.50, .125), (.25, .040), (0, 0))         # the floor of the air duct rises over the nose wheel: y, height
+HUMP = ((2.00, 0), (1.96, .022), (1.91, .070), (1.86, .088), (1.70, .108), (1.45, .150), (1.25, .188), (1.0, .194), (.74, .186), (.50, .125), (.25, .040), (0, 0))         # the floor of the air duct rises over the nose wheel: y, height
 def hump(x, y): t = min(max((.47-abs(x))/.195, 0), 1); q = HUMP[::-1]; return float(np.interp(y, [a for a, _ in q], [b for _, b in q]))*t*t*(3-2*t)
 def duct_floor(duct):
     """the film's duct leaves no room for the folded nose wheel: a smooth rise in its floor, always there"""
-    xs, ys = np.linspace(-.47, .47, 41), np.linspace(2.04, 0, 90); top = np.array([(x, y, duct(x, y)+(hump(x, y)+.0015 if hump(x, y) > .002 else -.006)) for y in ys for x in xs]); n, k = len(xs), len(top); q = [(i*n+j, i*n+j+1, i*n+n+j+1, i*n+n+j) for i in range(len(ys)-1) for j in range(n-1)]
+    xs, ys = np.linspace(-.47, .47, 41), np.linspace(2.00, 0, 90); top = np.array([(x, y, duct(x, y)+(hump(x, y)+.0015 if hump(x, y) > .002 else -.006)) for y in ys for x in xs]); n, k = len(xs), len(top); q = [(i*n+j, i*n+j+1, i*n+n+j+1, i*n+n+j) for i in range(len(ys)-1) for j in range(n-1)]
     rim = list(range(n))+[i*n+n-1 for i in range(1, len(ys))]+[k-1-j for j in range(1, n)]+[i*n for i in range(len(ys)-2, 0, -1)]; m = Mesh(); m.add((np.vstack([top, top-(0, 0, .004)]), q+[tuple(k+i for i in f[::-1]) for f in q]+[(rim[i], rim[(i+1) % len(rim)], k+rim[(i+1) % len(rim)], k+rim[i]) for i in range(len(rim))]), 'duct'); return m.object('Duct floor', smooth=50)
 def wells(skin, duct):
     """white boxes behind the openings, as high as the air duct above them allows. skin(x, y), duct(x, y) -> height of the belly and of the duct's floor there"""
@@ -135,7 +136,8 @@ def wells(skin, duct):
     def well(o, ceil, shrink, mid=None):
         """mid: where the walls towards the middle of the jet go right above the skin, so that the wheel has room"""
         q = []; [q.extend(tuple(np.array(a)+(np.array(b)-a)*t) for t in np.linspace(0, 1, max(2, int(math.dist(a, b)/.07)+1))[:-1]) for a, b in zip(o, o[1:]+o[:1])]; n = len(q); hi = [(math.copysign(mid, x) if mid and abs(x) < .101 else x*shrink, y) for x, y in q]
-        m.add((np.array([(x, y, skin(x, y)+.006) for x, y in q]+[(x, y, skin(*p)+.030) for (x, y), p in zip(hi, q)]+[(x, y, ceil(x, y)) for x, y in hi]), [(k*n+i, k*n+(i+1) % n, k*n+n+(i+1) % n, k*n+n+i) for k in range(2) for i in range(n)]), 'wellwhite'); xs, ys = [x for x, _ in hi], [y for _, y in hi]
+        low = lambda x, y, d: (lambda t: (skin(x, y)+d)*(1-t)+(HINGE+d*.2)*t)(min(max((abs(x)-.74)/.045, 0), 1) if mid else 0)          # the outer edge is the hinge on the side of the body
+        m.add((np.array([(x, y, low(x, y, .006)) for x, y in q]+[(x, y, low(*p, .030)) for (x, y), p in zip(hi, q)]+[(x, y, ceil(x, y)) for x, y in hi]), [(k*n+i, k*n+(i+1) % n, k*n+n+(i+1) % n, k*n+n+i) for k in range(2) for i in range(n)]), 'wellwhite'); xs, ys = [x for x, _ in hi], [y for _, y in hi]
         g = [(x, y) for x in np.arange(min(xs)+.04, max(xs)-.03, .06) for y in np.arange(min(ys)+.04, max(ys)-.03, .06)]; v, _, f, *_ = delaunay_2d_cdt([Vector(p) for p in hi+g], [(i, (i+1) % n) for i in range(n)], [], 1, 1e-6); m.add((np.array([(p.x, p.y, ceil(p.x, p.y)) for p in v]), [tuple(t) for t in f]), 'wellwhite')
     top = lambda x, y: min(duct(x, y, True)-.001, -.37)
     for s in (-1, 1):
@@ -146,10 +148,15 @@ def wells(skin, duct):
     o = [(-.20, 1.93), (.20, 1.93), (.264, 1.60), (.264, .74), (.21, .70), (-.21, .70), (-.264, .74), (-.264, 1.60)]; up = lambda x, y: duct(x, y)+hump(x, y)-.008; well(o, up, 1.)
     for x in (-.17, .16): m.add(pipe([(x, y, up(x, y)-.02) for y in (1.88, 1.72, 1.56, 1.40)], .008), 'hyd')
     return m.object('Gear wells', smooth=20)
-def door_frame(side, skin, hinge):
-    """inside of a main door: a flat tray with low ribs, 3 cm at most (the folded wheel lies right above it), and the two arms of the hinge"""
-    m = Mesh(); s = -1 if side == 'Left' else 1; zs = lambda x, y: skin(x*s, y)+.012; O = [(x, y) for y, x in DOOR]
-    for i in range(len(O)): a, b = np.array(O[i]), np.array(O[(i+1) % len(O)]); c = np.array((.45, -1.1)); a2, b2 = a+(c-a)*.035, b+(c-b)*.035; q = [np.r_[a2+(b2-a2)*t, 0.] for t in np.linspace(0, 1, 9)]; [m.add(beam(V(*q[j][:2], zs(*q[j][:2])+.006), V(*q[j+1][:2], zs(*q[j+1][:2])+.006), .022, .018, .022, .018, V(0, 0, 1)), 'wellwhite') for j in range(8)]
-    for y in (-.62, -.95, -1.28, -1.6): xo = np.interp(-y, [.42, 1.55, 1.86], [.72, .78, .64]); q = np.linspace(.12, xo-.03, 9); [m.add(beam(V(q[j], y, zs(q[j], y)+.005), V(q[j+1], y, zs(q[j+1], y)+.005), .045, .016, .045, .016, V(0, 0, 1)), 'wellwhite') for j in range(8)]
-    for y in (-.47, -1.50): h = V(*hinge(y)); m.add(beam(h+V(-.02, 0, .03), V(.70, y, zs(.70, y)+.012), .030, .030, .040, .022, V(0, 0, 1), 4), 'white'); m.add(rod(h+V(-.02, -.05, .03), h+V(-.02, .05, .03), .014, 14), 'steel')
+def door_frame(side, skin, flank):
+    """inside of a main door: a flat tray with low ribs that follow the skin round the corner up to the hinge, 3 cm at most (the folded wheel lies right above it), and two short arms at the hinge. flank(z, y) -> how far out the side of the body is there"""
+    m = Mesh(); s = -1 if side == 'Left' else 1; zs = lambda x, y: skin(x*s, y)+.012
+    def contour(y, x0=.12, top=HINGE-.02):
+        """points on the inside of the skin, from the middle of the belly round the corner and up the side"""
+        zc = skin(.70*s, y); q = np.array([(x, skin(x*s, y)) for x in np.linspace(x0, .70, 9)]+[(flank(z, y), z) for z in np.linspace(zc, top, 6)[1:]]); d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; q = q+np.stack([-d[:, 1], d[:, 0]], 1)*.018; return [V(x, y, z) for x, z in q]
+    for y, w, h in ((-.62, .045, .016), (-.95, .045, .016), (-1.28, .045, .016), (-1.6, .045, .016), (-2.0, .022, .018)): c = contour(y); [m.add(beam(c[j], c[j+1], w, h, w, h, V(-.35, 0, 1)), 'wellwhite') for j in range(len(c)-1)]
+    O = [(x, y) for y, x in DOOR]
+    for a, b in ((O[0], O[1]), (O[1], O[2]), (O[-3], O[-2]), (O[-2], O[-1]), (O[-1], O[0])): c = np.array((.45, -1.1)); a, b = np.array(a), np.array(b); a, b = a+(c-a)*.035, b+(c-b)*.035; q = [np.r_[a+(b-a)*t, 0.] for t in np.linspace(0, 1, 9)]; [m.add(beam(V(*q[j][:2], zs(*q[j][:2])+.006), V(*q[j+1][:2], zs(*q[j+1][:2])+.006), .022, .018, .022, .018, V(0, 0, 1)), 'wellwhite') for j in range(8)]
+    t = [V(flank(HINGE-.03, y)-.018, y, HINGE-.03) for y in np.linspace(-.66, -1.99, 9)]; [m.add(beam(p, q, .020, .030, .020, .030, V(0, 0, 1)), 'wellwhite') for p, q in zip(t, t[1:])]           # stiff edge under the hinge
+    for y in (-.80, -1.35, -1.88): x = flank(HINGE, y); m.add(beam(V(x-.030, y, HINGE+.012), V(x-.022, y, HINGE-.085), .045, .020, .045, .012, V(1, 0, 0)), 'white'); m.add(rod(V(x-.028, y-.05, HINGE+.008), V(x-.028, y+.05, HINGE+.008), .011, 12), 'steel')
     return m

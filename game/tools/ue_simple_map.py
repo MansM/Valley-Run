@@ -9,7 +9,7 @@ def light(world_sub, sun=(151., 34.)):
     f = S(U.ExponentialHeightFog, V(0, 0, 0)).component
     for a, v in dict(fog_density=.0045, fog_height_falloff=.02, start_distance=60000.).items(): f.set_editor_property(a, v)
     p = S(U.PostProcessVolume, V(0, 0, 0)); p.set_editor_property('unbound', True); s = p.settings
-    for a, v in dict(auto_exposure_min_brightness=0., auto_exposure_max_brightness=4., auto_exposure_bias=.55, auto_exposure_speed_up=4., auto_exposure_speed_down=2., bloom_intensity=.45, motion_blur_amount=.35, motion_blur_max=3., vignette_intensity=.25, ambient_occlusion_intensity=.5, film_grain_intensity=0., indirect_lighting_intensity=1.35).items(): s.set_editor_property(a, v); s.set_editor_property('override_'+a, True)
+    for a, v in dict(auto_exposure_min_brightness=0., auto_exposure_max_brightness=4., auto_exposure_bias=.55, auto_exposure_speed_up=4., auto_exposure_speed_down=2., bloom_intensity=.45, motion_blur_amount=.35, motion_blur_max=3., vignette_intensity=.25, ambient_occlusion_intensity=.5, film_grain_intensity=0., indirect_lighting_intensity=1.35, lumen_front_layer_translucency_reflections=True).items(): s.set_editor_property(a, v); s.set_editor_property('override_'+a, True)
     p.set_editor_property('settings', s); return k
 def empty(L, A, path):
     if not I.EA.does_asset_exist(path): return L.new_level(path)

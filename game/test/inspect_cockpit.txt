@@ -1,0 +1,33 @@
+# the cockpit on the runway and in the air, to look for mistakes
+0 start 0
+3.00 look 0 0
+3.95 shot c01
+4.00 look 0 -28
+4.95 shot c02
+5.00 look -55 -40
+5.95 shot c03
+6.00 look 55 -40
+6.95 shot c04
+7.00 look -100 -10
+7.95 shot c05
+8.00 look 100 -10
+8.95 shot c06
+9.00 place 0 0 700 0 220 0
+9.00 throttle .75
+9.00 look 0 0
+9.00 pitch .25
+9.00 look 0 0
+9.95 shot c07
+10.00 look 0 -26
+10.95 shot c08
+11.00 look 150 5
+11.95 shot c09
+12.00 roll .8
+12.00 look 0 0
+12.95 shot c10
+13.00 roll 0
+13.00 look -30 -55
+13.95 shot c11
+14.00 look 30 -55
+14.95 shot c12
+15.20 quit
