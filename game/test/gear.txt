@@ -1,0 +1,24 @@
+# the landing gear: standing, then folding in the air, seen from outside
+0 start 0
+0.1 view 1
+0.2 cam 155 4 900
+0.8 shot stand_front
+0.9 cam 90 3 1100
+1.2 shot stand_side
+1.3 cam 120 -4 520
+1.6 shot main_leg
+1.7 cam 30 12 1500
+2.0 shot stand_back
+2.1 place 0 0 900 0 130 1
+2.1 throttle .5
+2.2 cam 140 -22 1000
+2.6 shot down
+2.7 gear 1
+3.9 shot half1
+4.6 shot half2
+5.4 shot half3
+7.6 shot up
+7.8 cam 20 14 1700
+7.8 throttle 1
+9.5 shot burner
+9.6 quit

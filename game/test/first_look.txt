@@ -1,0 +1,23 @@
+# stands on the runway, looks round, takes off without afterburner, gear up
+0 start 0
+0.2 shot cockpit
+0.5 look -50 -30
+0.7 shot left_console
+0.9 look 45 -35
+1.1 shot right_console
+1.2 look 0 -28
+1.4 shot panel
+1.5 look 0 0
+1.6 view 1
+1.6 cam 150 8 1300
+1.9 shot outside_front
+2.0 cam 60 5 1300
+2.2 shot outside_side
+2.3 view 1
+2.4 throttle 1.0
+14 pitch .5
+15.5 pitch .1
+17 gear 1
+17.5 pitch 0
+18 shot climb
+19 quit
