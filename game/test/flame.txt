@@ -1,0 +1,16 @@
+# the afterburner from several sides, in the shade of the valley and in the light
+0 hud 0
+0 start 1
+0 auto 75 330
+3.0 mount -9.5 -9.5 6.5 0 -6.8 0 62
+5.0 shot side
+5.1 mount 3.2 -12.6 2.2 -.3 -5.2 .3 52
+6.4 shot behind
+6.5 mount .5 -16.5 .7 0 -7 0 40
+7.6 shot into
+7.7 auto 0 0
+7.7 start 0
+7.7 throttle 1
+7.8 mount -13 -8 .9 0 -8.6 0 58
+11.6 shot runway
+11.7 quit

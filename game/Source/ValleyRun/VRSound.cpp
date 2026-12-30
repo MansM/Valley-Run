@@ -12,11 +12,12 @@ void UVRSound::Setup(AVRJet* J)
 		UAudioComponent* A = NewObject<UAudioComponent>(J); A->bAutoActivate = false; A->bAllowSpatialization = false; A->SetSound(W); A->SetVolumeMultiplier(0.f); A->RegisterComponent(); A->Play(FMath::FRand()*7); Loops.Add(N, A); Loud.Add(N, 0);
 	}
 }
-void UVRSound::Once(const TCHAR* Name, float V, float P) { if (const auto* W = Waves.Find(Name)) UGameplayStatics::PlaySound2D(this, *W, V, P); }
+void UVRSound::Write(double T) { for (const auto& L : Loud) if (L.Value > .002) Score += FString::Printf(TEXT("%.4f,%s,%.4f,%.4f\n"), T, *L.Key, L.Value, Tone.FindRef(L.Key)); if (!Shots.IsEmpty()) { TArray<FString> A; Shots.ParseIntoArrayLines(A); for (const FString& S : A) Score += FString::Printf(TEXT("%.4f,%s\n"), T, *S); } Shots.Reset(); }
+void UVRSound::Once(const TCHAR* Name, float V, float P) { Shots += FString::Printf(TEXT("!%s,%.3f,%.3f\n"), Name, V, P); if (const auto* W = Waves.Find(Name)) UGameplayStatics::PlaySound2D(this, *W, V, P); }
 void UVRSound::Hush() { for (auto& L : Loops) L.Value->SetVolumeMultiplier(0.f); for (auto& L : Loud) L.Value = 0; First = true; }
 void UVRSound::Set(const TCHAR* Name, double V, double P, double Dt)
 {
-	const auto* A = Loops.Find(Name); if (!A) return; double& L = Loud.FindOrAdd(Name); L += (V-L)*(1-FMath::Exp(-Dt/.07)); (*A)->SetVolumeMultiplier(float(FMath::Max(0.001, L))); (*A)->SetPitchMultiplier(float(FMath::Clamp(P, .4, 2.)));
+	const auto* A = Loops.Find(Name); if (!A) return; double& L = Loud.FindOrAdd(Name); L += (V-L)*(1-FMath::Exp(-Dt/.07)); (*A)->SetVolumeMultiplier(float(FMath::Max(0.001, L))); (*A)->SetPitchMultiplier(float(FMath::Clamp(P, .4, 2.))); Tone.Add(Name, FMath::Clamp(P, .4, 2.));
 }
 void UVRSound::Hear(AVRJet* J, double Dt)
 {

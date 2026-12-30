@@ -238,7 +238,7 @@ void AVRJet::Animate(double Dt)
 	}
 	const double Bn = O.Burner; Key(TEXT("Nozzle"), TEXT("Nozzle closed"), 1-O.Nozzle);
 	for (auto& P : Parts) if (P.Key.StartsWith(TEXT("Flame"))) { Key(*P.Key, TEXT("Nozzle closed"), 1-O.Nozzle); Key(*P.Key, TEXT("Short flame"), FM::Max(0., 1-1.4*Bn)); P.Value.Get()->SetVisibility(Bn > .01); }
-	const double Lit = Bn > .01 ? FM::Pow(FM::Min(1., 1.25*Bn), .7)*(1+.05*FM::Sin(Clock*61)+.04*FM::Sin(Clock*97+2)) : 0; for (UMaterialInstanceDynamic* M : FlameMats) M->SetScalarParameterValue(TEXT("Burn"), float(Lit)); Glow->SetIntensity(float(9000*Lit));
+	const double Lit = Bn > .01 ? FM::Pow(FM::Min(1., 1.25*Bn), .7)*(1+.05*FM::Sin(Clock*61)+.04*FM::Sin(Clock*97+2)) : 0; for (UMaterialInstanceDynamic* M : FlameMats) M->SetScalarParameterValue(TEXT("Burn"), float(Lit)); Glow->SetIntensity(float(1500*Lit));
 	// stick and right hand; throttle and left hand on their curved rail, tipped at the step
 	const FQuat Sq = R(Jet.C.Roll*3.5, Y)*R(Jet.C.Pitch*3.5, X); const FVector Sp = VR::Model(.295, 2.796, .310); Turn(TEXT("Side stick"), Sq); if (FJetPart* P = Parts.Find(TEXT("Right hand"))) P->Get()->SetRelativeLocationAndRotation(Sp-Sq.RotateVector(Sp), Sq*P->Rest);
 	const double Sl = (Map(Lever, {{0, -78}, {.77, 38}, {.785, 50}, {1, 112}})-35)/1000, *Q = HandRail; const FQuat Tq = R(-Q[2]*Tipped, Y), Hq = R(-FM::RadiansToDegrees(Sl/Q[5]), X); const FVector Pv = VR::Model(Q[0], 0, Q[1]), Hb = VR::Model(0, Q[3], Q[4]);
@@ -256,7 +256,7 @@ void AVRJet::Gear()
 	for (int I = 0; I < 3; I++)
 	{
 		const FLeg& L = Legs[I]; const double D = G.Down[I], Dor = Smooth(0, .32, D), Up = 1-Smooth(.14, .98, D); const FString N(Nm[I]); auto Part = [&](const TCHAR* S) { return N+TEXT(" ")+S; };
-		const FQuat Dq = VR::Turn(I == 0 ? 95*Dor : I == 1 ? 90*Dor : -90*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame")}) Turn(*Part(S), Dq);
+		const FQuat Dq = VR::Turn(I == 0 ? -95*Dor : I == 1 ? 90*Dor : -90*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame")}) Turn(*Part(S), Dq);
 		if (!L.Ok) continue; const bool See = D > .01; const FQuat Rl = FQuat::Slerp(FQuat::Identity, L.Turn, Up), Spin = VR::Turn(-FMath::RadiansToDegrees(G.Angle[I]), X);
 		if (I)
 		{

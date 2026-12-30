@@ -56,6 +56,7 @@ class Mat:
 def baked(group):
     """the material of a baked group"""
     d = f'/Game/Jet/{group}'; e = os.path.join(EXP, group, f'{group}_e.png'); T = {k: texture(os.path.join(EXP, group, f'{group}_{k}.png'), d, v) for k, v in (('bc', 'colour'), ('n', 'normal'), ('orm', 'mask')) if os.path.exists(os.path.join(EXP, group, f'{group}_{k}.png'))}
+    if len(T) < 3: raise SystemExit(f'{group}: textures are missing, only {sorted(T)} found. Bake it first (game.py build)')
     m = Mat(f'{d}/M_{group}', two_sided=True); m.usage('NANITE', 'SKELETAL_MESH', 'MORPH_TARGETS'); S = U.MaterialSamplerType; O = {}
     if 'bc' in T: O['colour'] = (m('TextureSample', texture=T['bc'], sampler_type=S.SAMPLERTYPE_COLOR), 'RGB')
     if 'n' in T: O['normal'] = (m('TextureSample', texture=T['n'], sampler_type=S.SAMPLERTYPE_NORMAL), 'RGB')
@@ -80,12 +81,28 @@ def specials():
     for n, c in (('GearGreen', (.02, 1., .16)), ('GearRed', (1., .04, .02))): m = Mat(f'{d}/M_{n}'); m.usage('NANITE'); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[q*.10 for q in c], 1)), rough=.3, glow=m('Multiply', {'A': m('Constant3Vector', constant=U.LinearColor(*c, 1)), 'B': m('ScalarParameter', parameter_name='Glow', default_value=0.)}))
     m = Mat(d+'/M_Rwr', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); p = os.path.join(FILM, 'assets', 'cockpit', 'tex', 'rwr.png')
     if os.path.exists(p): t = texture(p, '/Game/Jet/live', 'colour'); q = m('TextureSample', {'UVs': m('TextureCoordinate', coordinate_index=1)}, texture=t, sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Rwr'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .008, 1)), rough=.28, glow=m('Multiply', {'A': (q, 'RGB'), 'B': m('Constant', r=2.5)}))
-    # afterburner: light only. UV 1: round the flame, along it (0 at the nozzle). Edges fade with the angle of view
-    looks = {'nozzleheat': ((1., .34, .09), 7., 0, 1.6), 'combustion': ((1., .62, .30), 16., 1, 1.2), 'sheath': ((.95, .30, .12), .75, 2, 2.2), 'flame': ((1., .42, .16), 2.6, 2, 1.8), 'core': ((1., .70, .42), 5.5, 2, 1.5), 'diamond': ((1., .74, .46), 9., 3, 1.3)}
-    for n, (c, st, kind, pw) in looks.items():
-        m = Mat(f'{d}/M_Flame_{n}', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=True); m.usage('SKELETAL_MESH', 'MORPH_TARGETS'); uv, burn, cv, nm, tm = m('TextureCoordinate'), m('ScalarParameter', parameter_name='Burn', default_value=0.), m('CameraVectorWS'), m('PixelNormalWS'), m('Time')
-        body = 'float a = saturate(abs(dot(V, N))); float e = pow(a, %s); float y = UV.y; float n = .5+.5*sin(UV.x*37.7+T*31+y*9)*sin(UV.x*62.8-T*47+y*14); float w = %s; return float3(%s, %s, %s)*(%s*w*e*(.82+.18*n)*B);' % (pw, {0: '1.', 1: 'pow(1-y, .6)', 2: 'pow(saturate(1-y), 1.6)*smoothstep(0, .03, y)', 3: '1.'}[kind], *c, st)
-        R['Flame_'+n] = m.out(glow=m.code(body, 3, UV=uv, V=cv, N=nm, T=tm, B=burn))
+    # afterburner: the layers, colours and formulas of the film (flame(), glow() and materials() in film/assets/airframe/airframe.py). Light only, added to what is behind it. t = along a layer, 0 at its beginning; s = metres behind the nozzle lip
+    info = json.load(open(os.path.join(EXP, 'airframe', 'parts.json'))); lip = info['Flame sheath']['from']+.025; CELL = 1.0195
+    def ramp(st): return 'float3 k = float3(%g, %g, %g); ' % st[0][1]+''.join('k = lerp(k, float3(%g, %g, %g), smoothstep(%g, %g, t)); ' % (*c1, a, b) for (a, _), (b, c1) in zip(st, st[1:]))
+    N3 = """struct F { static float h(float3 p) { p = frac(p*.1031); p += dot(p, p.zyx+31.32); return frac((p.x+p.y)*p.z); }
+ static float n(float3 p) { float3 i = floor(p), f = frac(p); f = f*f*(3-2*f); return lerp(lerp(lerp(h(i), h(i+float3(1,0,0)), f.x), lerp(h(i+float3(0,1,0)), h(i+float3(1,1,0)), f.x), f.y), lerp(lerp(h(i+float3(0,0,1)), h(i+float3(1,0,1)), f.x), lerp(h(i+float3(0,1,1)), h(i+float3(1,1,1)), f.x), f.y), f.z); }
+ static float fb(float3 p) { return n(p)*.52+n(p*2.03+7.1)*.26+n(p*4.1+3.7)*.14+n(p*8.3+1.9)*.08; }
+ static float g(float v, float a, float b, float c, float d) { return lerp(c, d, saturate((v-a)/(b-a))); } };
+"""
+    # name: colours along t, strength, edge (c0), base, flicker, shock cells, calmer end-on, spokes, stretch
+    looks = {'combustion': (((0, (.35, .12, .03)), (.03, (.95, .44, .13)), (.055, (1., .50, .15)), (.075, (.62, .24, .06)), (.16, (.20, .07, .02)), (.5, (.07, .022, .010)), (1, (0, 0, 0))), .95, 0, 1., .75, 0, 0, 24, (13., 1.5, 13.)),
+        'sheath': (((0, (.05, .08, .22)), (.05, (.26, .38, 1.)), (.20, (.34, .38, .80)), (.42, (.42, .25, .30)), (.65, (.38, .16, .09)), (1, (0, 0, 0))), .28, .26, .035, .75, 0, .3, 0, (6.5, .8, 6.5)), 'flame': (((0, (0, 0, 0)), (.05, (.10, .06, .10)), (.12, (.82, .40, .24)), (.35, (.98, .42, .18)), (.65, (.62, .20, .08)), (1, (0, 0, 0))), .30, .42, .12, .75, .85, .4, 0, (6.5, .8, 6.5)),
+        'core': (((0, (0, 0, 0)), (.07, (.14, .11, .18)), (.18, (.44, .34, .52)), (.5, (.58, .28, .20)), (1, (0, 0, 0))), .16, .5, .20, .5, .5, .5, 0, (6.5, .8, 6.5)), 'diamond': (((0, (0, 0, 0)), (.12, (.10, .05, .03)), (.34, (.52, .27, .13)), (.50, (1., .60, .32)), (.60, (.62, .31, .14)), (.85, (.16, .07, .03)), (1, (0, 0, 0))), .80, -2.9, 0, .55, 0, .75, 0, (6.5, .8, 6.5)), 'nozzleheat': None}
+    for n, q in looks.items():
+        m = Mat(f'{d}/M_Flame_{n}', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=True); m.usage('SKELETAL_MESH', 'MORPH_TARGETS'); TS = U.MaterialPositionTransformSource; lp = m('TransformPosition', {'': m('WorldPosition')}, transform_source_type=TS.TRANSFORMPOSSOURCE_WORLD, transform_type=TS.TRANSFORMPOSSOURCE_LOCAL); vl = m('Transform', {'': m('CameraVectorWS')}, transform_source_type=U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+        kw = dict(UV=m('TextureCoordinate'), V=m('CameraVectorWS'), N=m('PixelNormalWS'), VL=vl, L=lp, T=m('Time'), B=m('ScalarParameter', parameter_name='Burn', default_value=0.), G=m('ScalarParameter', parameter_name='Bright', default_value=2.4)); head = N3+f'float t = 1-UV.y; float3 P = float3(L.x, -L.y, L.z)*.01; float s = -P.y-({lip:.4f}); float c = saturate(abs(dot(V, N))); float an = atan2(P.x, P.z); '
+        if q is None:                                                              # hot metal in the nozzle: rings of the liner, seams between the petals, fading to the lip
+            body = 'float z = s+1.038; t = saturate((z+1.25)/2.29); '+ramp(((0, (1., .55, .18)), (.45, (1., .42, .105)), (.735, (.95, .34, .070)), (.775, (1., .33, .062)), (.85, (.58, .140, .026)), (.93, (.21, .036, .010)), (1, (.075, .010, .008))))+'float st = F::fb(P*float3(24, 2, 24)), b = F::fb(P*float3(6, 2, 6)+3); float w = abs(frac(an*15/6.28318)-.5)*2, seam = lerp(.45, 1, saturate((1-w)/.10)); float li = F::g(cos(z*89.12), -1, .4, .45, 1)*F::g(b, .3, .7, .6, 1.15), cv = seam*F::g(st, .3, .7, .75, 1.1), dv = seam*F::g(st, .3, .7, .7, 1.1)*F::g(w-F::g(z, .52, .86, .3, 1.15), .16, -.22, .22, 1); float a = z < .245 ? li : z < .5085 ? cv : dv; a *= F::g(abs(z-.513), .004, .010, .12, 1)*F::g(b, .3, .7, .8, 1.12); return k*(a*.85*G*B);'
+        else:
+            st, strength, c0, base, noise, cell, endon, spokes, sr = q
+            edge = 'float a = 1; ' if c0 == 0 else f'float a = pow(c, {-c0:g}); ' if c0 < 0 else f'float x = c/{c0:g}; float a = x*x*exp(2*(1-x))*{1-base:g}+saturate(x)*{base:g}; '
+            body = edge+'float ns = F::fb(P*float3(%g, %g, %g)+float3(T*3.1, T*13., -T*2.3)); a *= F::g(ns, .32, .68, %g, %g); ' % (*sr, 1-noise, 1+noise*.5)+(f'a *= F::g(cos((s-{.52*CELL:g})*{6.28318/CELL:g}), -1, 1, {1-cell:g}, 1); ' if cell else '')+(f'a *= F::g(cos(an*{spokes})+(ns-.5)*5, -.9, .6, .3, 1); ' if spokes else '')+(f'a *= 1-pow(abs(VL.y), 6)*{endon:g}; ' if endon else '')+(f'a *= pow(.8, floor(max(s, 0)/{CELL:g})); ' if n == 'diamond' else '')+ramp(st)+f'return k*(a*{strength:g}*G*B);'
+        R['Flame_'+n] = m.out(glow=m.code(head+body, 3, **kw))
     return R
 # ------------------------------------------------------------------ models
 def pipeline(soft):
