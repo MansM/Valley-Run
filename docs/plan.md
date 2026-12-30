@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is approved too; step 4 is built and waits for approval.** The film uses the new flight since version 14.
+Status: **approved. Steps 0, 1 and 2 are done and approved; steps 3 and 4 are approved too; step 5 is built, and the owner decides whether shot 04 shows it (6.5).** The film uses the new flight since version 14.
 
 ## 1. What we want
 
@@ -300,6 +300,15 @@ Version 14: all 19 shots fly with the new flight. The whole film was rendered at
 - **Wings, estimates:** everything above 5.7 g, 6 swings a second, how the tips lag in a roll, and the buffet.
 
 **Still different from the real jet:** inside, a real F100 nozzle is almost white with streaks of soot; ours looks very dark when it is closed. I found no photo of a closed F100 nozzle to compare with, only NASA's drawing.
+
+### 6.5 Step 5: the hands
+
+- **Left hand and throttle** slide along the quadrant to its own marks: idle, full power without afterburner, afterburner. The elbow, sleeve and cuff follow: both arm bones keep their length and the elbow moves as little as possible (`film/assets/pilot/arms.py`, shape keys `Throttle forward`, `Throttle back`).
+- **Right hand:** the stick only tips up to 3.5 degrees, because the real one mainly measures force. Wrist and sleeve follow (`Stick back`, `Stick right`). Earlier the stick followed the flaperons and moved up to 7 degrees.
+- Checked with pictures: throttle far back, at full power and in full afterburner, and the stick in a hard roll. No gaps.
+- **Not included:** visible tension in the muscles of the right forearm. The sleeve hides it.
+
+**The hands are not visible in any of the 19 shots.** They are just below the picture in shot 04, and 7 to 9 pixels wide through the canopy in shots 07, 10 and 14. Proposal: shot 04 starts with 1.1 seconds of close-up on the throttle, just when he pushes it from 72 % into full afterburner, and then cuts to the view it has now. The film stays 46 seconds long. The close-up would also cover the light stripes on the hillside in the first second.
 
 ## 7. What could go wrong
 

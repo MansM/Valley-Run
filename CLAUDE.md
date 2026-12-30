@@ -53,14 +53,14 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
 
 Inside the parts:
-- **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save`. After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
+- **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save` (also adds the moving arms from `arms.py`). After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
 - **cockpit**: `ck_tex.py` → `cockpit.py build` → `fit_front.py`. `cockpit.py` uses `airframe.py` and `pilot/sdf.py`. `seat_aces.py` is the ejection seat, `live.py` draws HUD and displays.
 - **river**: `simulate.py coarse`, `fine`, `demo` (shallow-water solver `swe.c`) → `demo.py build`. The film uses `river_full.npz` and the water material in `River.blend`. Details: `film/assets/river/README.md`.
 - **rocks**: `rocks.py all`. **trees**: `twigs.py` (renders twigs to a texture sheet) → `trees.py save`.
 
 ## Rules
 - Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
-- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame` and `Wing bend`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
+- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame`, `Wing bend`, `Throttle forward`, `Throttle back`, `Stick back` and `Stick right`, the objects `Throttle grip`, `Left hand` and `Right hand`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
 - No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder).
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
@@ -83,7 +83,7 @@ Inside the parts:
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
 ## Open points (version 15)
-The flight engine is being built in steps, see `docs/plan.md`. Until step 5 the left hand and the throttle do not move.
+The flight engine is being built in steps, see `docs/plan.md`. The hands and the throttle move since step 5, but no camera shows them yet (plan section 6.5).
 
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
