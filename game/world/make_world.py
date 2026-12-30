@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); _path = list(sys
 from land import T, S, R, st, fbm
 from concurrent.futures import ProcessPoolExecutor
 OUT = os.path.join(os.path.dirname(W.HERE), 'export', 'world'); STEP = 3.; NX, NY = 10161, 5335; Y0, X0 = -15480., -8001.                # NX points to the north, NY to the east
-Z_MID, Z_SCALE = 640., 400.                                                       # Unreal: height = Z_MID + (value-32768)/128*Z_SCALE/100
+HALF = 5080; Z_MID, Z_SCALE = 640., 400.                                                       # Unreal: height = Z_MID + (value-32768)/128*Z_SCALE/100
 T0 = time.time(); log = lambda *a: print('WORLD %6.1fs' % (time.time()-T0), *a, flush=True)
 def pool(): sys.path[:] = _path; return ProcessPoolExecutor(max(2, (os.cpu_count() or 4)//2))
 # ------------------------------------------------------------------ land
@@ -23,7 +23,8 @@ def land():
     from PIL import Image; H = np.empty((NY, NX), np.float32); A = np.empty((NY, NX, 4), np.uint8); B = np.empty_like(A); n = 48
     with pool() as ex:
         for a, h, m, t in ex.map(rows, [(i, min(i+n, NY)) for i in range(0, NY, n)]): H[a:a+len(h)] = h; A[a:a+len(h)] = m; B[a:a+len(h)] = t
-    log('heights', H.min(), H.max()); v = np.clip(np.round((H-Z_MID)*100*128/Z_SCALE+32768), 0, 65535).astype('<u2'); Image.fromarray(v).save(os.path.join(OUT, 'height.png')); np.save(os.path.join(OUT, 'height.npy'), H)
+    log('heights', H.min(), H.max()); v = np.clip(np.round((H-Z_MID)*100*128/Z_SCALE+32768), 0, 65535).astype('<u2'); [Image.fromarray(v[:, a:b]).save(os.path.join(OUT, f'height_{k}.png')) for k, a, b in (('south', 0, HALF+1), ('north', HALF, NX))];          # Unreal takes at most 32 blocks of 254 a side: two pieces with one common edge
+    np.save(os.path.join(OUT, 'height.npy'), H)
     for nm, a in (('mask', A), ('tint', B)): Image.merge('RGBA', [Image.fromarray(a[..., c]).resize((8192, 4096), Image.BILINEAR) for c in range(4)]).save(os.path.join(OUT, nm+'.png'))          # one channel at a time: the fourth is no transparency
     log('land written')
 # ------------------------------------------------------------------ mountains beyond
@@ -101,7 +102,7 @@ def pic():
 def info():
     at = lambda a, b: [float(q) for q in W.place(a, b)]; s = np.arange(T.SMIN+200, T.SMAX-200, 60.); x, y, _, _ = T.frame(s, 0*s); up = W.RW_H; pk = lambda q: float(T.frame(q, 0.)[0]); hd = lambda q: math.degrees(math.atan2(-float(T.I(q, T._tx)), float(T.I(q, T._ty)))); a0 = at(W.RW_L/2-60, 0); z = lambda q, h: float(T.floor(*T.frame(q, 0.)[:2]))+h
     st_ = [dict(name='Runway 19, towards the valley', x=a0[0], y=a0[1], z=W.RW_Z, heading=up+180, speed=0, gear=True), dict(name='The valley, as in the film', x=float(T.frame(0., 0.)[0]), y=float(T.frame(0., 0.)[1]), z=z(0, 150), heading=hd(0.), speed=250, gear=False), dict(name='Valley from its upper end', x=float(T.frame(T.SMIN+900, 0.)[0]), y=float(T.frame(T.SMIN+900, 0.)[1]), z=z(T.SMIN+900, 160), heading=hd(T.SMIN+900), speed=230, gear=False)]
-    f = 6000.; p = at(-W.RW_L/2+300-f, 0); st_.append(dict(name='Final approach, runway 01', x=p[0], y=p[1], z=W.RW_Z+f*math.tan(math.radians(3)), heading=up, speed=84, gear=True)); json.dump(dict(starts=st_, route=[[float(a), float(b)] for a, b in zip(x, y)], point=[float(S.cx(S.BY)), S.BY, 50.], map=list(BOX), runway=dict(x=float(W.RW_C[0]), y=float(W.RW_C[1]), z=W.RW_Z, heading=up, length=W.RW_L, width=W.RW_W), land=dict(nx=NX, ny=NY, step=STEP, x0=X0, y0=Y0, z_mid=Z_MID, z_scale=Z_SCALE)), open(os.path.join(OUT, 'world.json'), 'w'), indent=1); log('info', [q['name'] for q in st_])
+    f = 6000.; p = at(-W.RW_L/2+300-f, 0); st_.append(dict(name='Final approach, runway 01', x=p[0], y=p[1], z=W.RW_Z+f*math.tan(math.radians(3)), heading=up, speed=84, gear=True)); json.dump(dict(starts=st_, route=[[float(a), float(b)] for a, b in zip(x, y)], point=[float(S.cx(S.BY)), S.BY, 50.], map=list(BOX), runway=dict(x=float(W.RW_C[0]), y=float(W.RW_C[1]), z=W.RW_Z, heading=up, length=W.RW_L, width=W.RW_W), land=dict(nx=NX, ny=NY, half=HALF, step=STEP, x0=X0, y0=Y0, z_mid=Z_MID, z_scale=Z_SCALE)), open(os.path.join(OUT, 'world.json'), 'w'), indent=1); log('info', [q['name'] for q in st_])
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for p in sys.argv[1:] or ['soil', 'land', 'far', 'river', 'trees', 'stones', 'map', 'info']: (pic if p == 'map' else globals()[p])()

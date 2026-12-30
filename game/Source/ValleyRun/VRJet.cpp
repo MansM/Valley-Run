@@ -18,6 +18,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "VRLand.h"
 
 static const double KT = 1.943844, FT = 3.28084; static const FVector EYE(0, 2.50, .865);
 static double Smooth(double A, double B, double X) { const double T = FMath::Clamp((X-A)/(B-A), 0., 1.); return T*T*(3-2*T); }
@@ -89,7 +90,7 @@ void AVRJet::ReadWorld()
 }
 void AVRJet::BeginPlay()
 {
-	Super::BeginPlay(); FJet::Check(); ReadParts(); ReadWorld(); StartAt(0); Outside(false);
+	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); ReadParts(); ReadWorld(); StartAt(0); Outside(false);
 	// first what stands on the ground, then the player's eyes
 	AddTickPrerequisiteActor(GetWorld()->GetFirstPlayerController());
 }
@@ -123,6 +124,7 @@ void AVRJet::Input(double Dt)
 		I.Restart = Hit(EKeys::Gamepad_Special_Left, EKeys::R); I.Ahead = Hit(EKeys::Gamepad_RightThumbstick, EKeys::C); I.Next = Hit(EKeys::Gamepad_DPad_Right, EKeys::N); float Mx, My; C->GetInputMouseDelta(Mx, My); LookAz = FMath::Clamp(LookAz+Mx*2.2, -165., 165.); LookEl = FMath::Clamp(LookEl+My*1.8, -60., 85.);
 		In = I;
 	}
+	if (Auto > 0 && !Crashed) Pilot(I);
 	if (I.View) Outside(!Outer); if (I.Next) { StartAt(StartNow+1); return; } if (I.Restart) { StartAt(StartNow); return; } if (Crashed) return;
 	// throttle: stays where it is left. At full power without afterburner (.77) is a step: let the trigger go and pull it again to tip the grip and slide across
 	const bool Right = I.Up > .15; auto Buzz = [&](float Str, float Sec) { if (C) C->PlayDynamicForceFeedback(Str, Sec, true, true, true, true); };
@@ -142,6 +144,15 @@ void AVRJet::Input(double Dt)
 	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || I.Brake ? 1 : 0; const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
 	Jet.C.Pitch = I.Pitch; Jet.C.Roll = I.Roll; Jet.C.Yaw = I.Yaw*(OnGround ? 1 : .7); Jet.C.Throttle = FuelLb > 0 ? Lever : 0;
 	if (FMath::Abs(I.LookX)+FMath::Abs(I.LookY) > 0) { LookAz = FMath::Clamp(LookAz+I.LookX*150*Dt, -165., 165.); LookEl = FMath::Clamp(LookEl+I.LookY*110*Dt, -60., 85.); } if (I.Ahead) LookAz = LookEl = 0;
+}
+
+// a plain pilot for tests: looks 1.7 seconds ahead along the river, rolls so that the lift points where he wants to go, and pulls
+void AVRJet::Pilot(FPlayInput& I)
+{
+	const TArray<FVector2D>& R = Live->Route; if (R.Num() < 9) return; const FVector P = Jet.Pos(), V = Jet.Velocity(); const double T = 1.7, G0 = 9.80665; const FVector2D Me(P.X, P.Y); int N = 0; double D = 1e18; for (int K = 0; K < R.Num(); K++) { const double Q = FVector2D::DistSquared(R[K], Me); if (Q < D) { D = Q; N = K; } }
+	const int Dir = ((R[FMath::Min(N+1, R.Num()-1)]-R[FMath::Max(N-1, 0)])|FVector2D(V.X, V.Y)) >= 0 ? 1 : -1; double Go = V.Size()*T; int K = N; while (Go > 0 && R.IsValidIndex(K+Dir)) { Go -= FVector2D::Distance(R[K], R[K+Dir]); K += Dir; }
+	const FVector To(R[K].X, R[K].Y, .0052*(2600-R[K].Y)+Auto); FVector A = (To-P-V*T)*2/(T*T); A.Z = FMath::Clamp(A.Z, -8., 25.)+G0; const FVector J = Jet.ToJet(A); const double Err = FMath::RadiansToDegrees(FMath::Atan2(J.X, FMath::Max(J.Z, .5))), Nz = FMath::Clamp(J.Z/G0, .2, 8.);
+	I.Roll = FMath::Clamp(Err/38-Jet.O.P*.0065, -1., 1.); const double Load = FMath::Abs(Err) > 50 ? FMath::Min(Nz, 1.5) : Nz; I.Pitch = FMath::Clamp(Load > 1 ? (Load-1)/8 : (Load-1)/4, -1., 1.); if (AutoSpeed > 0) ScriptThrottle = FMath::Clamp(.55+.03*(AutoSpeed-V.Size())+.035*FMath::Max(0., Jet.O.G-1), 0., 1.);
 }
 
 // ------------------------------------------------------------------ ground
@@ -168,6 +179,7 @@ void AVRJet::Touch(const FVector& Was)
 		if (OnGround && I >= 3 && I <= 5 && Hit < 4) { Shake = 1; if (MessageTime <= 0) Say(TEXT("Tail strike"), 1.5); continue; }
 		Crash(H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) ? TEXT("Into the water") : TEXT("Crashed")); return;
 	}
+	if (AglM < 45 && Land) for (int I : {0, 2, 5, 7, 8}) for (int K = 0; K < 3; K++) if (Land->HitsTree(FMath::Lerp(Was, P, K/3.)+Jet.ToWorld(Pt[I]-FVector(0, Jet.Cg(), 0)))) { Crash(TEXT("Into the trees")); return; }
 	for (int I = 0; I < 3; I++) if (Jet.G.Off[I] == 0 && Jet.G.Sink[I] > 6.5) { Crash(TEXT("Landed too hard: the gear broke")); return; }
 	if (OnGround && FMath::Abs(Jet.O.Bank) > 50) Crash(TEXT("Rolled over"));
 }

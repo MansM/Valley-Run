@@ -1,4 +1,4 @@
-"""Runs inside Unreal: builds the level /Game/Maps/Valley from game/export/world. python game/game.py py game/tools/ue_world.py [assets] [level] [land]"""
+"""Runs inside Unreal: builds the level /Game/Maps/Valley from game/export/world. python game/game.py py game/tools/ue_world.py [assets] [things] [level]"""
 import os, sys, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal as U, ue_import as I
 from ue_import import EA, log, Mat, texture, EXP
@@ -66,14 +66,29 @@ def assets():
     for k in SOIL:
         texture(os.path.join(W, f'soil_{k}_c.png'), G, 'colour'); t = texture(os.path.join(W, f'soil_{k}_n.png'), G, 'mask'); t.set_editor_property('compression_settings', U.TextureCompressionSettings.TC_BC7); t.set_editor_property('srgb', False); EA.save_loaded_asset(t)
     log('ground textures'); land_material(); far = land_material(True); log('ground materials'); w = water_material(); log('water material'); bring('far', far); log('far mountains'); [bring(k, w, False, True, 'river') for k in json.load(open(os.path.join(W, 'river.json')))]; log('river')
+def built(name, colour, rough=.8, metal=0., dirt=.35, kind='', glow=None):
+    """plain material for things people built: a colour with dirt at three sizes; kind: slabs (concrete plates with joints), asphalt (cracks, repairs, rubber where the wheels touch down), paint (worn), boards (corrugated walls)"""
+    m = Mat(f'{G}/built/M_{name}', two_sided=True); m.usage('NANITE')
+    if glow: return m.out(colour=m('Constant3Vector', constant=U.LinearColor(*colour, 1)), rough=.3, glow=m('Constant3Vector', constant=U.LinearColor(*[c*glow for c in colour], 1)))
+    pos = m('WorldPosition'); P = m.code('return LWCToFloat(p)*.01;', 3, p=pos); uv = m('TextureCoordinate'); body = {'slabs': 'float2 j = abs(frac(UV/6)-.5)*6; float e = smoothstep(2.985, 2.955, max(j.x, j.y)); float2 c = floor(UV/6); x *= lerp(.45, 1, e)*(.90+.18*F::h(c+3.3)); ',
+        'asphalt': 'float cr = abs(F::fb(UV*.16)-.48); x *= lerp(.55, 1, saturate(cr*90)); x *= .86+.28*step(.5, F::h(floor(UV*float2(.021, .13)))); float r = exp(-pow((abs(UV.x)-1010)/260, 2))*exp(-pow(UV.y/7.5, 2))*(.55+.6*F::fb(UV*float2(.012, 1.9))); x = lerp(x, x*.28, saturate(r)); float2 tr = abs(abs(UV.y)-1.2); x *= 1-.16*exp(-tr.y*tr.y*3); ',
+        'paint': 'x = lerp(x, float3(.10, .10, .10), saturate((F::fb(UV*1.3)+.35*F::fb(UV*9)-.72)/.2)*.75); float r = exp(-pow((abs(UV.x)-1010)/260, 2))*exp(-pow(UV.y/7.5, 2)); x = lerp(x, x*.42, saturate(r*1.2)); ', 'boards': 'x *= .80+.24*saturate(sin(UV.x*17.9)*.5+.6); '}.get(kind, '')
+    c = m.code(NOISE+'float d = .5*F::fb(P.xy*.05+P.z*.09)+.3*F::fb(P.xy*.6+P.z*.7)+.2*F::fb((P.xy+P.z)*4.1); float3 x = C; '+body+'return x*(1-K*(d*1.5-.35));', 3, P=P, UV=uv, C=m('Constant3Vector', constant=U.LinearColor(*colour, 1)), K=m('Constant', r=dirt)); r = m.code(NOISE+'return saturate(R+(F::fb(P.xy*.7+P.z)-.45)*.25);', 1, P=P, R=m('Constant', r=rough)); return m.out(colour=c, rough=r, metal=metal, spec=.35)
+def things():
+    B = built; lamp = lambda n, c, g: B(n, c, glow=g); M = {'white': B('white', (.62, .62, .60), .6, kind='paint'), 'yellow': B('yellow', (.60, .40, .035), .6, kind='paint'), 'asphalt': B('asphalt', (.085, .085, .087), .86, kind='asphalt'), 'shoulder': B('shoulder', (.115, .112, .105), .9, dirt=.5), 'taxiway': B('taxiway', (.21, .205, .195), .85, kind='slabs'), 'concrete': B('concrete', (.33, .325, .305), .8, kind='slabs'), 'shelter': B('shelter', (.215, .225, .170), .9, dirt=.55), 'shelter_in': B('shelter_in', (.40, .40, .38), .85), 'steeldoor': B('steeldoor', (.17, .19, .165), .55, .2, kind='boards'),
+        'wall': B('wall', (.46, .45, .41), .75, kind='boards', dirt=.3), 'roof': B('roof', (.20, .215, .22), .6, .3, kind='boards'), 'gravelroof': B('gravelroof', (.26, .25, .235), .95), 'steel': B('steel', (.34, .35, .35), .45, .8), 'tank': B('tank', (.55, .55, .52), .5), 'window': B('window', (.020, .028, .034), .06, .0, dirt=.1), 'van': B('van', (.55, .56, .56), .3, dirt=.15), 'vanb': B('vanb', (.035, .06, .11), .3, dirt=.15), 'vang': B('vang', (.10, .12, .07), .4, dirt=.2), 'sock': B('sock', (.80, .22, .03), .8, dirt=.1),
+        'lamp_white': lamp('lamp_white', (1, .95, .82), 26.), 'lamp_yellow': lamp('lamp_yellow', (1, .70, .22), 22.), 'lamp_green': lamp('lamp_green', (.08, 1, .38), 18.), 'lamp_blue': lamp('lamp_blue', (.06, .20, 1), 16.), 'lamp_red': lamp('lamp_red', (1, .05, .03), 20.)}
+    global W; w0 = W; W = os.path.join(EXP, 'airfield'); [bring(n, M, True, n in ('pavement', 'buildings'), 'airfield') for n in ('pavement', 'buildings', 'fence', 'lights')]; log('airfield')
+    M = {'Asphalt': B('road', (.075, .075, .077), .85, dirt=.3), 'Bridge_steel': B('bridge_steel', (.58, .585, .565), .5, .1, dirt=.3), 'Car_dark': B('car_dark', (.03, .04, .05), .25, .3, dirt=.05), 'Car_red': B('car_red', (.35, .02, .02), .25, .2, dirt=.05), 'Concrete': B('bridge_concrete', (.42, .41, .385), .85, dirt=.5), 'Truck_white': B('truck_white', (.72, .72, .70), .4, dirt=.1)}; M.update({k.replace('_', ' '): v for k, v in list(M.items())}); W = os.path.join(EXP, 'bridge'); bring('bridge', M, True, True, 'bridge'); W = w0; log('bridge')
 def spawn(mesh, at=(0, 0, 0), yaw=90., tag=None, label=None, shadow=True):
     """places a model that came through glTF: turned by 90 degrees its axes are those of the film"""
     a = A.spawn_actor_from_class(U.StaticMeshActor, ue(*at)); a.set_actor_rotation(U.Rotator(roll=0, pitch=0, yaw=yaw), False); c = a.static_mesh_component; c.set_static_mesh(mesh); c.set_mobility(U.ComponentMobility.STATIC); c.set_cast_shadow(shadow); label and a.set_actor_label(label)
     if tag: c.set_editor_property('component_tags', [tag])
     return a
 def land():
-    E = U.get_editor_subsystem(U.LandscapeEditorSubsystem); q = 254; n = ((L['nx']-1)//q, (L['ny']-1)//q); s = L['step']*100; c = U.Vector((L['y0']+(L['nx']-1)*L['step']/2)*100, (L['x0']+(L['ny']-1)*L['step']/2)*100, L['z_mid']*100); a = E.create_landscape(c, U.Rotator(0, 0, 0), U.Vector(s, s, L['z_scale']), U.IntPoint(*n), 2, 127, EA.load_asset(G+'/M_Land')); log('land made', n)
-    E.import_heightmap_from_file(a, 'Layer', os.path.join(W, 'height.png')); log('heights read'); a.set_actor_label('Land'); h = E.get_heightmap_data(a, 'Layer') if False else None; return a
+    E = U.get_editor_subsystem(U.LandscapeEditorSubsystem); q = 254; s = L['step']*100; h = L['half']
+    for nm, a, b in (('south', 0, h), ('north', h, L['nx']-1)):
+        n = ((b-a)//q, (L['ny']-1)//q); c = U.Vector((L['y0']+(a+b)/2*L['step'])*100, (L['x0']+(L['ny']-1)*L['step']/2)*100, L['z_mid']*100); t = E.create_landscape(c, U.Rotator(0, 0, 0), U.Vector(s, s, L['z_scale']), U.IntPoint(*n), 2, 127, EA.load_asset(G+'/M_Land')); E.import_heightmap_from_file(t, 'Layer', os.path.join(W, f'height_{nm}.png')); t.set_actor_label('Land '+nm); log('land', nm, n)
 def level():
     import ue_simple_map as M; log('level', M.empty(EL, A, '/Game/Maps/Valley')); M.light(A, (11., 29.)); land(); spawn(EA.load_asset(G+'/far'), label='Far mountains', shadow=False)
     for k in json.load(open(os.path.join(W, 'river.json'))): spawn(EA.load_asset(f'{G}/river/{k}'), tag='Water', label=k, shadow=False)
@@ -85,4 +100,4 @@ def level():
     log('saved', EL.save_current_level())
 if __name__ == '__main__':
     import shutil; os.makedirs(I.DATA, exist_ok=True); [os.path.exists(os.path.join(W, f)) and shutil.copy(os.path.join(W, f), os.path.join(I.DATA, f)) for f in ('world.json', 'trees.bin', 'stones.bin')]
-    for p in [a for a in sys.argv[1:] if a in ('assets', 'level')] or ['assets', 'level']: globals()[p]()
+    for p in [a for a in sys.argv[1:] if a in ('assets', 'things', 'level')] or ['assets', 'things', 'level']: globals()[p]()

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Builds and starts the Valley Run game (Unreal Engine 5.9). Works with any Python 3, from any folder.
 
+  python game/game.py build              makes everything that is missing or whose scripts changed: models, land, code, level
+  python game/game.py build jet level    only these parts and what they need        --force = again, even if unchanged
+  python game/game.py list               state of every part: missing / changed / ready / found (made before this list existed)
   python game/game.py compile            compiles the C++ code (with film/sim/jet.c in it)
   python game/game.py compile Game       the same for the version without the editor
   python game/game.py py <script> [...]  runs a Python script inside Unreal, without a window
@@ -42,10 +45,70 @@ def py(script, *a):
     r = run([EDITOR, PROJECT, '-run=pythonscript', '-script='+' '.join([os.path.abspath(script).replace('\\', '/'), *a]), '-unattended', '-nosplash', '-nosound', '-stdout', '-AllowCommandletRendering'], f'game_py_{n}.log', env, lambda q: ('Error:' in q or 'File "' in q) and 'LogInit' not in q); print(open(own, encoding='utf-8').read()); return r
 def test(script, *a):
     """plays a test script (game/test/*.txt) in the game without the editor's windows, 60 pictures a second of game time; results in game/Saved/Test"""
-    res = next((q for q in a if 'x' in q and q[0].isdigit()), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
-    return run([EDITOR, PROJECT, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
+    res = next((q for q in a if q[0].isdigit() and 'x' in q), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
+    world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
 def play(*a): return subprocess.Popen([os.path.join(BIN, 'UnrealEditor.exe'), PROJECT, '-game', '-fullscreen', *a]) and 0
+# ------------------------------------------------------------------ build: name: (what, needs, scripts it depends on, commands, results). Paths from the root of the repository
+BAKE = ['game/models/bake.py']; LAND = ['game/world/land.py', 'film/scene.py', 'film/route.py', 'film/terrain3.py']; EXP, CON = 'game/export/', 'game/Content/'; FA = 'film/assets/'
+STEPS = {
+ 'bake cockpit': ('cockpit of the film, textures for Unreal', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'cockpit')], [EXP+'cockpit/parts.json']),
+ 'bake seat': ('ejection seat', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'seat')], [EXP+'seat/parts.json']),
+ 'bake pilot': ('pilot', [], BAKE+[FA+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'pilot/parts.json']),
+ 'bake airframe': ('outside of the jet and landing gear', [], BAKE+['game/models/jet_parts.py', 'game/models/gear.py', FA+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'airframe/parts.json', EXP+'gear/parts.json']),
+ 'bridge': ('bridge', [], ['game/models/bridge.py', 'film/bridge.py'], [('blender', 'game/models/bridge.py')], [EXP+'bridge/place.json']),
+ 'plants': ('trees and boulders of the film', [], ['game/models/plants.py', FA+'trees/*.py', FA+'rocks/*.py'], [('blender', 'game/models/plants.py')], [EXP+'plants/plants.json']),
+ 'land': ('land, water, forest, map', [], LAND+['game/world/make_world.py'], [('python', 'game/world/make_world.py')], [EXP+'world/'+f for f in ('height_south.png', 'height_north.png', 'mask.png', 'far.glb', 'river.json', 'trees.bin', 'stones.bin', 'world.json', 'valley_map.png')]),
+ 'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
+ 'code': ('C++ code with film/sim/jet.c', [], ['game/Source/ValleyRun/*', 'film/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
+ 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json']),
+ 'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'Data/trees.bin']),
+ 'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
+ 'level': ('the level', ['ground', 'forest', 'jet'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
+}
+FILM_PARTS = [FA+f for f in ('cockpit/F-16 cockpit.blend', 'pilot/Fighter pilot.blend', 'airframe/F-16C Block 52 airframe.blend', 'bridge/Valley bridge.blend', 'trees/Valley trees.blend', 'rocks/River rocks.blend', 'river/river_full.npz')]+['film/boulders.npz']
+STATE = os.path.join(ROOT, 'build', 'game_state.json')
+def sha(name):
+    import hashlib; h = hashlib.sha256()
+    for pat in STEPS[name][2]:
+        fs = [f for f in sorted(glob.glob(os.path.join(ROOT, pat))) if os.path.isfile(f)] or sys.exit(f'Missing file: {pat}')
+        for f in fs: h.update(os.path.basename(f).encode()); h.update(open(f, 'rb').read().replace(b'\r\n', b'\n'))
+    for c in STEPS[name][3]: h.update(repr(c).encode())
+    for n in STEPS[name][1]: h.update(sha(n).encode())
+    return h.hexdigest()[:16]
+def done(name): return all(os.path.exists(os.path.join(ROOT, p)) for p in STEPS[name][4])
+def load():
+    try: return json.load(open(STATE))
+    except (OSError, ValueError): return {}
+def status(name, st): return 'missing' if not done(name) else 'found' if name not in st else 'ready' if st[name] == sha(name) else 'changed'
+def blender():
+    L = [os.environ.get('VR_BLENDER')]+[os.path.join(os.environ.get(v, ''), p, 'blender.exe') for v in ('ProgramFiles(x86)', 'ProgramFiles') for p in (r'Steam\steamapps\common\Blender',)]+sorted(glob.glob(r'C:\Program Files\Blender Foundation\*\blender.exe'), reverse=True)
+    return next((q for q in L if q and os.path.exists(q)), None) or sys.exit('blender.exe not found. Set VR_BLENDER to its full path.')
+def step(c, log):
+    kind, a = c[0], [os.path.join(ROOT, c[1]), *c[2:]] if len(c) > 1 else []
+    if kind == 'compile': return compile()
+    if kind == 'unreal': return py(*a)
+    vpy = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe'); os.path.exists(vpy) or sys.exit('Run "python build.py setup" first.')
+    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'BRIDGE', 'PLANTS')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
+def build(*a):
+    force = '--force' in a; names = [q for q in a if not q.startswith('-')]; gone = [p for p in FILM_PARTS if not os.path.exists(os.path.join(ROOT, p))]
+    if gone: sys.exit('The game uses parts of the film that are not built yet. Run "python build.py" first. Missing:\n  '+'\n  '.join(gone))
+    order = []; st = load()
+    def add(n):
+        if n not in STEPS: sys.exit(f'Unknown part "{n}". Parts: '+', '.join(STEPS))
+        for q in STEPS[n][1]: add(q)
+        n in order or order.append(n)
+    for n in names or STEPS: add(n)
+    todo = [n for n in order if status(n, st) in ('missing', 'changed') or (force and (not names or n in names))]; print('To build:', ', '.join(todo) or 'nothing, everything is up to date')
+    for n in todo:
+        print(f'{time.strftime("%H:%M")}  {n}: {STEPS[n][0]}', flush=True); key = sha(n)
+        for c in STEPS[n][3]:
+            r = step(c, f'game_{n.replace(" ", "_")}.log')
+            if r: sys.exit(f'{n} failed, see the log above')
+        if not done(n): sys.exit(f'{n} ran, but not all of its files are there: '+', '.join(p for p in STEPS[n][4] if not os.path.exists(os.path.join(ROOT, p))))
+        st = load(); st[n] = key; json.dump(st, open(STATE, 'w'), indent=1)
+    return 0
+def listing(): st = load(); [print(f'{n:14} {status(n, st):8} {STEPS[n][0]}') for n in STEPS]; return 0
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in ('compile', 'py', 'test', 'play'): print(__doc__); sys.exit(0 if not a else 1)
-    sys.exit(globals()[a[0]](*a[1:]))
+    if not a or a[0] not in ('build', 'list', 'compile', 'py', 'test', 'play'): print(__doc__); sys.exit(0 if not a else 1)
+    sys.exit({'list': listing}.get(a[0], globals().get(a[0]))(*a[1:]))

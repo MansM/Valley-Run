@@ -9,7 +9,7 @@ class AVRJet;
 UCLASS()
 class AVRHud : public AHUD { GENERATED_BODY() public: virtual void DrawHUD() override; };
 
-// Test script: -VRTest=<file>. Every line: seconds, what, value(s). pitch roll yaw throttle brake | gear sbrake view restart next (once) | start <nr> | cam <turn> <tilt> <distance, cm; 0 = the player's own> | look <turn> <tilt> | fov <deg> | shot <name> | place <x y z heading speed gear> | quit
+// Test script: -VRTest=<file>. Every line: seconds, what, value(s). pitch roll yaw throttle brake | gear sbrake view restart next (once) | start <nr> | cam <turn> <tilt> <distance, cm; 0 = the player's own> | look <turn> <tilt> | fov <deg> | eye <x y z  x y z> (free camera from here to there, film coordinates; without numbers: back) | shot <name> | auto <m over the river> <m/s> (0 = off) | hide <part> | sheet <name> | place <x y z heading speed gear> | quit
 // Writes Saved/Test/<name of the script>/: pictures and log.csv
 UCLASS()
 class AVRMode : public AGameModeBase
@@ -19,5 +19,5 @@ public:
 	AVRMode(); virtual void BeginPlay() override; virtual void Tick(float Dt) override;
 private:
 	struct FLine { double T; FString What; TArray<FString> V; }; TArray<FLine> Script; int Next = 0; double Time = 0; FString Out, Log; bool Testing = false; int Hold = 0;
-	void Do(const FLine& L, AVRJet* J);
+	void Do(const FLine& L, AVRJet* J); UPROPERTY() TObjectPtr<class ACameraActor> Free;
 };

@@ -35,9 +35,9 @@ public:
 	double Lever = 0, Tipped = 0, FuelLb = 6900, GMax = 1, AglM = 0; bool InBurner = false, Outer = false, Crashed = false, OnGround = false, SBrakeOut = false, Warned = false; FString Message; double MessageTime = 0, CrashTime = 0; FPlayInput In;
 	bool Scripted = false; double ScriptThrottle = -1, CamAz = 0, CamEl = 0, CamDist = 0;                                 // set by the test script (VRTest)
 	FVector Point = FVector::ZeroVector; FString PointName; double EngineSpool() const { return Jet.S.Power; }
-	double Fov = 78;
+	double Fov = 78, Auto = 0, AutoSpeed = 0; void Pilot(FPlayInput& I);                 // Auto: metres above the river; follows the route by itself (tests, demonstration)
 	UPROPERTY() TObjectPtr<USceneComponent> Root; UPROPERTY() TObjectPtr<USceneComponent> Model; UPROPERTY() TObjectPtr<UCameraComponent> Eye; UPROPERTY() TObjectPtr<UCameraComponent> Chase;
-	UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps;
+	UPROPERTY() TObjectPtr<class AVRLand> Land; UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps;
 private:
 	void ReadParts(); void ReadWorld(); void Input(double Dt); void Feel(); void Touch(const FVector& Was); void Animate(double Dt); void Look(double Dt); void Gauges(double Dt);
 	bool Trace(const FVector& FromFilm, const FVector& ToFilm, FHitResult& Hit) const;

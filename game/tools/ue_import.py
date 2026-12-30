@@ -65,7 +65,7 @@ def specials():
     """glass, HUD symbols, live displays, flames"""
     d = '/Game/Jet/special'; B = U.BlendMode; SH = U.MaterialShadingModel; R = {}; TL = U.TranslucencyLightingMode
     # HUD symbols: focused at infinity. Which symbol a point of the glass shows depends only on the direction the eye looks through it (film/rig.py)
-    m = Mat(d+'/M_HudSymbols', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=False); m.usage('SKELETAL_MESH')
+    m = Mat(d+'/M_HudSymbols', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=False, translucency_pass=U.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR); m.usage('SKELETAL_MESH')
     cam, pos = m('CameraPositionWS'), m('WorldPosition'); P = {k: m('VectorParameter', parameter_name=k, default_value=U.LinearColor(*v, 0)) for k, v in (('Right', (0, 1, 0)), ('Nose', (1, 0, 0)), ('Up', (0, 0, 1)))}
     uv = m.code('float3 v = normalize(P-C); float f = max(dot(v, N), .01); return float2(dot(v, R)/f/.38+.5, .5-(dot(v, U)/f+.055)/.38);', 2, P=pos, C=cam, R=P['Right'], N=P['Nose'], U=P['Up'])
     t = m('TextureSampleParameter2D', {'UVs': uv}, parameter_name='Picture', texture=U.load_asset('/Engine/EngineResources/Black'), sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR)
