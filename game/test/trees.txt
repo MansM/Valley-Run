@@ -1,0 +1,9 @@
+0.1 eye 0 540 6 0 600 9 65
+2.0 shot row
+2.1 eye -28 575 4 -36 602 9 60
+3.0 shot ours_near
+3.1 eye 14 575 4 16 602 9 60
+4.0 shot unreal_near
+4.1 eye 0 200 30 0 600 8 25
+5.0 shot far
+5.1 quit

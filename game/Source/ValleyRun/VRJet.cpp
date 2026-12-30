@@ -1,0 +1,327 @@
+#include "VRJet.h"
+#include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Animation/MorphTarget.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "VRLand.h"
+#include "VRSound.h"
+
+static const double KT = 1.943844, FT = 3.28084; static const FVector EYE(0, 2.50, .865);
+static double Smooth(double A, double B, double X) { const double T = FMath::Clamp((X-A)/(B-A), 0., 1.); return T*T*(3-2*T); }
+static double Map(double V, std::initializer_list<FVector2D> P) { const FVector2D* L = P.begin(); if (V <= L->X) return L->Y; for (const FVector2D* Q = L+1; Q != P.end(); L = Q++) if (V <= Q->X) return L->Y+(Q->Y-L->Y)*(V-L->X)/(Q->X-L->X); return L->Y; }
+static double Lin(double V, double Lo, double Hi, double A, double B) { return A+(V-Lo)/(Hi-Lo)*(B-A); }
+USceneComponent* FJetPart::Get() const { return Still ? static_cast<USceneComponent*>(Still) : static_cast<USceneComponent*>(Soft); }
+
+AVRJet::AVRJet()
+{
+	PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.TickGroup = TG_PrePhysics; AutoPossessPlayer = EAutoReceiveInput::Disabled; bUseControllerRotationYaw = false;
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); RootComponent = Root; Model = CreateDefaultSubobject<USceneComponent>(TEXT("Model")); Model->SetupAttachment(Root);
+	Model->SetRelativeLocationAndRotation(FVector(-Jet.Cg()*100, 0, 0), FRotator(0, 90, 0));            // the jet turns about its centre of gravity, 1.8 m behind the zero point of the model
+	Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye")); Eye->SetupAttachment(Root); Eye->SetFieldOfView(Fov); Chase = CreateDefaultSubobject<UCameraComponent>(TEXT("Chase")); Chase->SetupAttachment(Root); Chase->SetUsingAbsoluteLocation(true); Chase->SetUsingAbsoluteRotation(true); Chase->SetFieldOfView(62); Chase->SetAutoActivate(false);
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow")); Glow->SetupAttachment(Model); Glow->SetRelativeLocation(VR::Model(0, -8.8, 0)); Glow->SetLightColor(FLinearColor(1.f, .52f, .22f)); Glow->SetAttenuationRadius(3000); Glow->SetIntensity(0); Glow->SetCastShadows(true);          // without shadows it shines through the whole engine and lights the fan and the cockpit
+	// daylight that the sky, the canopy and the pilot throw down between seat and wall; Unreal loses it in such narrow gaps, and the consoles sank into black. Only for panel, consoles and walls (second light channel); pilot and seat would glow in it
+	for (int I = 0; I < 2; I++) { UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Cockpit daylight %d"), I)); L->SetupAttachment(Model); L->SetRelativeLocation(VR::Model(I ? .10 : -.10, 2.50, .80)); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(.55f); L->SetSourceRadius(14); L->SetAttenuationRadius(130); L->SetSpecularScale(.15f); L->SetLightColor(FLinearColor(.78f, .88f, 1.f)); L->SetCastShadows(false); L->LightingChannels.bChannel0 = false; L->LightingChannels.bChannel1 = true; }
+	for (int I = 0; I < 2; I++) { USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(*FString::Printf(TEXT("Landing light %d"), I)); L->SetupAttachment(Model); L->SetRelativeLocationAndRotation(VR::Model(I ? .06 : -.06, 1.98, -1.10), FRotator(-4, -90, 0)); L->SetInnerConeAngle(6); L->SetOuterConeAngle(17); L->SetAttenuationRadius(40000); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0); L->SetLightColor(FLinearColor(1.f, .93f, .82f)); L->SetCastShadows(false); Lamps.Add(L); }
+}
+
+// ------------------------------------------------------------------ model
+static TSharedPtr<FJsonObject> Json(const FString& Name)
+{
+	FString T; const FString P = FPaths::ProjectContentDir()/TEXT("Data")/Name; TSharedPtr<FJsonObject> O; if (!FFileHelper::LoadFileToString(T, *P)) { UE_LOG(LogTemp, Warning, TEXT("VR: missing %s"), *P); return nullptr; }
+	FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), O); return O;
+}
+static TArray<double> Nums(const TSharedPtr<FJsonObject>& O, const TCHAR* K) { TArray<double> R; const TArray<TSharedPtr<FJsonValue>>* A; if (O->TryGetArrayField(K, A)) for (const auto& V : *A) R.Add(V->AsNumber()); return R; }
+void AVRJet::ReadParts()
+{
+	Live = NewObject<ULive>(this); Live->Setup(this); int N = 0, Lost = 0;
+	for (const TCHAR* Group : {TEXT("airframe"), TEXT("gear"), TEXT("panel"), TEXT("sides"), TEXT("cockpit"), TEXT("seat"), TEXT("pilot")})
+	{
+		const TSharedPtr<FJsonObject> O = Json(FString(Group)+TEXT(".json")); if (!O) continue;
+		if (O->HasField(TEXT("_rail"))) { const TArray<double> R = Nums(O, TEXT("_rail")); for (int I = 0; I < 6 && I < R.Num(); I++) HandRail[I] = R[I]; }
+		{ const TArray<double> R = Nums(O, TEXT("_lamps")); for (int I = 0; I+2 < R.Num(); I += 3) LampAt.Add(VR::Model(R[I], R[I+1], R[I+2])); }
+		const TSharedPtr<FJsonObject>* Lg; if (O->TryGetObjectField(TEXT("_legs"), Lg)) for (int I = 0; I < 3; I++)
+		{
+			const TSharedPtr<FJsonObject>* Q; if (!(*Lg)->TryGetObjectField(I == 0 ? TEXT("Nose") : I == 1 ? TEXT("Left") : TEXT("Right"), Q)) continue; FLeg& L = Legs[I]; auto At = [&](const TCHAR* K, FVector& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 3) V = VR::Model(R[0], R[1], R[2]); }; auto Rt = [&](const TCHAR* K, FQuat& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 4) V = VR::Model(R[0], R[1], R[2], R[3]); };
+			At(TEXT("A"), L.A); At(TEXT("B"), L.B); At(TEXT("C"), L.C); At(TEXT("W"), L.W); At(TEXT("P"), L.P); At(TEXT("F"), L.F); At(TEXT("D"), L.D); At(TEXT("L"), L.L); Rt(TEXT("turn"), L.Turn); Rt(TEXT("lay"), L.Lay); const TArray<double> R = Nums(*Q, TEXT("brace")); if (R.Num() == 2) { L.Brace[0] = R[0]; L.Brace[1] = R[1]; } const TArray<double> Sw = Nums(*Q, TEXT("swing")), Ti = Nums(*Q, TEXT("tip")), Do = Nums(*Q, TEXT("door")); if (Sw.Num() == 2 && Ti.Num() == 2 && Do.Num() == 1) { for (int K = 0; K < 2; K++) { L.Swing[K] = Sw[K]; L.Tip[K] = Ti[K]; } L.Door = Do[0]; L.Ok = true; }
+		}
+		if (O->HasField(TEXT("_head"))) { const TArray<double> R = Nums(O, TEXT("_head")); if (R.Num() == 3) HeadZero = FVector(R[0], R[1], R[2]); }
+		for (const auto& It : O->Values)
+		{
+			const FString Name(It.Key); if (Name.StartsWith(TEXT("_"))) continue; const TSharedPtr<FJsonObject> Q = It.Value->AsObject(); const TArray<double> L = Nums(Q, TEXT("loc")), R = Nums(Q, TEXT("quat")); const FString File = Q->GetStringField(TEXT("file"));
+			const FString Path = FString::Printf(TEXT("/Game/Jet/%s/%s.%s"), Group, *File, *File); FJetPart P; P.Loc = FVector(L[0], L[1], L[2]); P.Rest = VR::Model(R[0], R[1], R[2], R[3]); const TArray<TSharedPtr<FJsonValue>>* Ks; if (Q->TryGetArrayField(TEXT("keys"), Ks)) for (const auto& K : *Ks) P.Keys.Add(FName(*K->AsString()), NAME_None);
+			UObject* A = StaticLoadObject(UObject::StaticClass(), nullptr, *Path, nullptr, LOAD_Quiet|LOAD_NoWarn); UMeshComponent* C = nullptr; const FName Id = MakeUniqueObjectName(this, UMeshComponent::StaticClass(), FName(*File));
+			if (UStaticMesh* S = Cast<UStaticMesh>(A)) { P.Still = NewObject<UStaticMeshComponent>(this, Id); P.Still->SetStaticMesh(S); C = P.Still; }
+			else if (USkeletalMesh* K = Cast<USkeletalMesh>(A)) { P.Soft = NewObject<USkeletalMeshComponent>(this, Id); P.Soft->SetSkeletalMeshAsset(K); auto Bare = [](const FString& T) { FString R; for (TCHAR Ch : T) if (FChar::IsAlnum(Ch)) R.AppendChar(FChar::ToLower(Ch)); return R; }; for (auto& Kn : P.Keys) for (UMorphTarget* Mt : K->GetMorphTargets()) if (Mt && Bare(Mt->GetName()) == Bare(Kn.Key.ToString())) Kn.Value = Mt->GetFName(); P.Soft->SetForcedLOD(1); P.Soft->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; P.Soft->SetBoundsScale(3); C = P.Soft; }
+			else { UE_LOG(LogTemp, Warning, TEXT("VR: no model %s"), *Path); Lost++; continue; }
+			C->SetupAttachment(Model); C->SetMobility(EComponentMobility::Movable); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); if (!FCString::Strcmp(Group, TEXT("panel")) || !FCString::Strcmp(Group, TEXT("sides")) || !FCString::Strcmp(Group, TEXT("cockpit"))) C->SetLightingChannels(true, true, false); C->SetRelativeLocationAndRotation(VR::Model(P.Loc.X, P.Loc.Y, P.Loc.Z), P.Rest); C->RegisterComponent(); N++;
+			for (int M = 0; M < C->GetNumMaterials(); M++)
+			{
+				UMaterialInterface* Mi = C->GetMaterial(M); if (!Mi) continue; const FString Mn = Mi->GetName();
+				if (Mn.Contains(TEXT("HudSymbols"))) { UMaterialInstanceDynamic* D = C->CreateDynamicMaterialInstance(M); D->SetTextureParameterValue(TEXT("Picture"), Live->Hud); HudMats.Add(D); C->SetCastShadow(false); }
+				else if (Mn.Contains(TEXT("Live"))) { UMaterialInstanceDynamic* D = C->CreateDynamicMaterialInstance(M); D->SetTextureParameterValue(TEXT("Picture"), Live->Panel); }
+				else if (Mn.Contains(TEXT("M_Gear"))) GearMats.Add(Name, C->CreateDynamicMaterialInstance(M));
+				else if (Mn.Contains(TEXT("Flame"))) { FlameMats.Add(C->CreateDynamicMaterialInstance(M)); C->SetCastShadow(false); }
+				else if (Mn.Contains(TEXT("Glass")) || Mn.Contains(TEXT("Canopy")) || Mn.Contains(TEXT("Visor"))) if (C->GetNumMaterials() == 1) C->SetCastShadow(false);
+			}
+			if (Q->HasField(TEXT("axis"))) { const TArray<double> Ax = Nums(Q, TEXT("axis")); if (Ax.Num() == 3) P.Axis = FVector(Ax[0], Ax[1], Ax[2]); } Parts.Add(Name, P);
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("VR: %d parts of the jet, %d missing"), N, Lost);
+}
+void AVRJet::ReadWorld()
+{
+	const TSharedPtr<FJsonObject> O = Json(TEXT("world.json")); if (O)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* A; if (O->TryGetArrayField(TEXT("starts"), A)) for (const auto& V : *A) { const auto Q = V->AsObject(); FStart S; S.Name = Q->GetStringField(TEXT("name")); S.X = Q->GetNumberField(TEXT("x")); S.Y = Q->GetNumberField(TEXT("y")); S.Z = Q->GetNumberField(TEXT("z")); S.Heading = Q->GetNumberField(TEXT("heading")); S.Speed = Q->GetNumberField(TEXT("speed")); S.Gear = Q->GetBoolField(TEXT("gear")); Starts.Add(S); }
+		if (O->TryGetArrayField(TEXT("route"), A)) for (const auto& V : *A) Live->Route.Add(FVector2D(V->AsArray()[0]->AsNumber(), V->AsArray()[1]->AsNumber()));
+		const TSharedPtr<FJsonObject>* Rw; if (O->TryGetObjectField(TEXT("runway"), Rw)) { RwC = FVector((*Rw)->GetNumberField(TEXT("x")), (*Rw)->GetNumberField(TEXT("y")), (*Rw)->GetNumberField(TEXT("z"))); RwH = (*Rw)->GetNumberField(TEXT("heading")); RwL = (*Rw)->GetNumberField(TEXT("length")); }
+		const TArray<double> P = Nums(O, TEXT("point")); if (P.Num() == 3) Point = FVector(P[0], P[1], P[2]); const TArray<double> B = Nums(O, TEXT("map")); if (B.Num() == 4) Live->MapBox = FVector4d(B[0], B[1], B[2], B[3]);
+	}
+	if (!Starts.Num()) { FStart S; S.Name = TEXT("Runway"); S.Gear = true; Starts.Add(S); S.Name = TEXT("In the air"); S.Z = 600; S.Speed = 200; S.Gear = false; Starts.Add(S); }
+}
+void AVRJet::BeginPlay()
+{
+	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); ReadParts(); ReadWorld(); Sound = NewObject<UVRSound>(this); Sound->RegisterComponent(); Sound->Setup(this); StartAt(0); Outside(false);
+	// first what stands on the ground, then the player's eyes
+	AddTickPrerequisiteActor(GetWorld()->GetFirstPlayerController());
+}
+void AVRJet::Say(const FString& T, double Sec) { Message = T; MessageTime = Sec; UE_LOG(LogTemp, Display, TEXT("VR: %s"), *T); }
+void AVRJet::StartAt(int Start)
+{
+	StartNow = (Start+Starts.Num()) % Starts.Num(); const FStart& S = Starts[StartNow]; const double Toe = 0; Jet = FJet(); Crashed = false; FuelLb = 6900; GMax = 1; InBurner = false; Tipped = 0; SBrakeOut = false; Down = false; LandI = 0; Pull = 0; ChaseNew = true; LookAz = LookEl = 0; (void)Toe;
+	Jet.P.Mass = 12100;
+	if (S.Speed <= 0)
+	{
+		double Z = S.Z; FHitResult H; if (Trace(FVector(S.X, S.Y, S.Z+300), FVector(S.X, S.Y, S.Z-300), H)) Z = VR::Film(H.ImpactPoint).Z; for (int I = 0; I < 3; I++) Jet.G.Plane[I][0] = Z; jet_park(&Jet.P, &Jet.S, &Jet.G, S.X, S.Y, S.Heading); Lever = 0;
+	}
+	else { Lever = jet_trim(&Jet.P, &Jet.S, S.Speed, S.Z, S.Heading); Jet.S.Pos[0] = S.X; Jet.S.Pos[1] = S.Y; const double D = S.Gear ? 1 : 0; Jet.G.Lever = D; for (double& Q : Jet.G.Down) Q = D; Jet.G.Droop = 20*D; for (double& Q : Jet.G.Off) Q = 9; }
+	jet_out(&Jet.P, &Jet.S, &Jet.O); InBurner = Lever > .78; SetActorLocationAndRotation(VR::World(Jet.Pos()), VR::World(Jet.S.Quat), false, nullptr, ETeleportType::TeleportPhysics); Say(S.Name, 2.5); if (Sound) Sound->Hush();
+}
+void AVRJet::Outside(bool b) { Outer = b; Eye->SetActive(!b); Chase->SetActive(b); ChaseNew = true; if (FJetPart* K = Parts.Find(TEXT("Collar"))) K->Get()->SetVisibility(!b); for (const TCHAR* N : {TEXT("Head"), TEXT("Neck")}) if (FJetPart* H = Parts.Find(N)) if (UPrimitiveComponent* C = Cast<UPrimitiveComponent>(H->Get())) { C->SetVisibility(b); C->SetCastHiddenShadow(true); } }          // in the cockpit the player's eyes are inside the head
+
+// ------------------------------------------------------------------ controls. Asked directly from the player's controller, so that no assets are needed
+static double Curve(double X, double Dead, double E) { const double A = FMath::Abs(X); return A < Dead ? 0 : FMath::Sign(X)*FMath::Pow((A-Dead)/(1-Dead), E); }
+void AVRJet::Input(double Dt)
+{
+	APlayerController* C = Cast<APlayerController>(GetController()); FPlayInput I;
+	if (Scripted) { I = In; In.Gear = In.SBrake = In.View = In.Restart = In.Ahead = In.Next = false; }
+	else if (C)
+	{
+		auto Ax = [&](const FKey& K) { return double(C->GetInputAnalogKeyState(K)); }; auto On = [&](const FKey& K) { return C->IsInputKeyDown(K); }; auto Hit = [&](const FKey& A, const FKey& B) { return C->WasInputKeyJustPressed(A) || C->WasInputKeyJustPressed(B); };
+		static double Kp = 0, Kr = 0; auto Soft = [&](double& K, double W) { K += (W-K)*(1-FMath::Exp(-Dt/(W == 0 ? .06 : .16))); return FMath::Abs(K) < .003 ? 0. : K; };
+		I.Pitch = FMath::Clamp(Curve(-Ax(EKeys::Gamepad_LeftY), .09, 1.6)+Soft(Kp, On(EKeys::Down)-On(EKeys::Up))*.8, -1., 1.); I.Roll = FMath::Clamp(Curve(Ax(EKeys::Gamepad_LeftX), .09, 1.7)+Soft(Kr, On(EKeys::Right)-On(EKeys::Left))*.7, -1., 1.);
+		I.Yaw = double(On(EKeys::Gamepad_RightShoulder) || On(EKeys::E))-double(On(EKeys::Gamepad_LeftShoulder) || On(EKeys::Q)); I.Up = FMath::Max(Ax(EKeys::Gamepad_RightTriggerAxis), double(On(EKeys::LeftShift))); I.Down = FMath::Max(Ax(EKeys::Gamepad_LeftTriggerAxis), double(On(EKeys::LeftControl)));
+		I.LookX = Curve(Ax(EKeys::Gamepad_RightX), .12, 1.4); I.LookY = Curve(Ax(EKeys::Gamepad_RightY), .12, 1.4); I.Brake = On(EKeys::Gamepad_FaceButton_Right) || On(EKeys::B); I.Gear = Hit(EKeys::Gamepad_FaceButton_Bottom, EKeys::G); I.SBrake = Hit(EKeys::Gamepad_FaceButton_Left, EKeys::X); I.View = Hit(EKeys::Gamepad_FaceButton_Top, EKeys::V);
+		I.Restart = Hit(EKeys::Gamepad_Special_Left, EKeys::R); I.Ahead = Hit(EKeys::Gamepad_RightThumbstick, EKeys::C); I.Next = Hit(EKeys::Gamepad_DPad_Right, EKeys::N); float Mx, My; C->GetInputMouseDelta(Mx, My); LookAz = FMath::Clamp(LookAz+Mx*2.2, -165., 165.); LookEl = FMath::Clamp(LookEl+My*1.8, -60., 85.);
+		In = I;
+	}
+	if (Task == ETask::Route && !Crashed) Pilot(I); else if (Task != ETask::None && !Crashed) Runway(I);
+	if (I.View) Outside(!Outer);  if (I.Restart) { StartAt(StartNow); return; } if (Crashed) return;
+	// throttle: stays where it is left. At full power without afterburner (.77) is a step: let the trigger go and pull it again to tip the grip and slide across
+	const bool Right = I.Up > .15; auto Buzz = [&](float Str, float Sec) { if (C) C->PlayDynamicForceFeedback(Str, Sec, true, true, true, true); };
+	if (Scripted && ScriptThrottle >= 0) { const double W = ScriptThrottle, V = FMath::Clamp(W-Lever, -.8*Dt, .8*Dt); if (Lever < .77 && Lever+V > .77 && W > .78) { Tipped = FMath::Min(1., Tipped+Dt/.12); Lever = Tipped >= 1 ? .786 : .77; } else Lever += V; InBurner = Lever > .78; }
+	else
+	{
+		if (!InBurner)
+		{
+			if (Lever >= .7699 && Right && !WasRight && Loose == 0) Loose = 1e-6;                                  // the push over the step begins
+			if (Loose > 0) { Loose += Dt; Tipped = FMath::Min(1., Loose/.12); if (Loose > .20) { InBurner = true; Loose = 0; Lever = .79; Buzz(.75f, .18f); } }
+			else { const double Was = Lever; Lever = FMath::Clamp(Lever+(I.Up-I.Down)*.62*Dt, 0., .77); if (Was < .7699 && Lever >= .77) Buzz(.35f, .08f); }
+		}
+		else { Lever = FMath::Clamp(Lever+(I.Up-I.Down)*.45*Dt, .77, 1.); if (Lever < .782) { InBurner = false; Lever = .77; Buzz(.3f, .08f); } }
+	}
+	if (Loose == 0) Tipped = FMath::Max(0., Tipped-Dt/.15); WasRight = Right;
+	if (I.Gear) { if (OnGround) Say(TEXT("The jet stands on its wheels: gear stays down")); else { Jet.G.Lever = Jet.G.Lever > .5 ? 0 : 1; Say(Jet.G.Lever > .5 ? (Jet.Speed()*KT > 300 ? TEXT("Gear down - too fast, slow down below 300 knots") : TEXT("Gear down")) : TEXT("Gear up"), 2); } }
+	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || I.Brake ? 1 : 0; const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
+	Jet.C.Pitch = I.Pitch; Jet.C.Roll = I.Roll; Jet.C.Yaw = I.Yaw*(OnGround ? 1 : .7); Jet.C.Throttle = FuelLb > 0 ? Lever : 0;
+	if (FMath::Abs(I.LookX)+FMath::Abs(I.LookY) > 0) { LookAz = FMath::Clamp(LookAz+I.LookX*150*Dt, -165., 165.); LookEl = FMath::Clamp(LookEl+I.LookY*110*Dt, -60., 85.); } if (I.Ahead) LookAz = LookEl = 0;
+}
+
+// a plain pilot for tests: looks 1.7 seconds ahead along the river, rolls so that the lift points where he wants to go, and pulls
+void AVRJet::Pilot(FPlayInput& I)
+{
+	const TArray<FVector2D>& R = Live->Route; if (R.Num() < 9) return; const FVector P = Jet.Pos(), V = Jet.Velocity(); const double T = 1.7, G0 = 9.80665; const FVector2D Me(P.X, P.Y); int N = 0; double D = 1e18; for (int K = 0; K < R.Num(); K++) { const double Q = FVector2D::DistSquared(R[K], Me); if (Q < D) { D = Q; N = K; } }
+	const int Dir = ((R[FMath::Min(N+1, R.Num()-1)]-R[FMath::Max(N-1, 0)])|FVector2D(V.X, V.Y)) >= 0 ? 1 : -1; double Go = V.Size()*T; int K = N; while (Go > 0 && R.IsValidIndex(K+Dir)) { Go -= FVector2D::Distance(R[K], R[K+Dir]); K += Dir; }
+	const FVector To(R[K].X, R[K].Y, .0052*(2600-R[K].Y)+Auto); FVector A = (To-P-V*T)*2/(T*T); A.Z = FMath::Clamp(A.Z, -8., 25.)+G0; const FVector J = Jet.ToJet(A); const double Err = FMath::RadiansToDegrees(FMath::Atan2(J.X, FMath::Max(J.Z, .5))), Nz = FMath::Clamp(J.Z/G0, .2, 8.);
+	I.Roll = FMath::Clamp(Err/38-Jet.O.P*.0065, -1., 1.); const double Load = FMath::Abs(Err) > 50 ? FMath::Min(Nz, 1.5) : Nz; I.Pitch = FMath::Clamp(Load > 1 ? (Load-1)/8 : (Load-1)/4, -1., 1.); if (AutoSpeed > 0) ScriptThrottle = FMath::Clamp(.55+.03*(AutoSpeed-V.Size())+.035*FMath::Max(0., Jet.O.G-1), 0., 1.);
+}
+
+// takes off, or lands and stops: the test pilot of game/test/test_gear.py on the runway of the game
+void AVRJet::Runway(FPlayInput& I)
+{
+	auto Lim = [](double X, double A = -1, double B = 1) { return FMath::Clamp(X, A, B); }; const FJetOut& O = Jet.O; const double V = Jet.Speed(), Kt = V*KT; const bool South = Task == ETask::TakeOff; const double H = RwH+(South ? 180 : 0), Hr = FMath::DegreesToRadians(H); const FVector F(-FMath::Sin(Hr), FMath::Cos(Hr), 0), R(FMath::Cos(Hr), FMath::Sin(Hr), 0), D = Jet.Pos()-RwC, N = Jet.ToWorld(VR::Y);
+	const double A = D|F, B = D|R, High = D.Z-1.85, Nose = -FMath::RadiansToDegrees(FMath::Atan2(N|R, N|F)), Track = V > 5 ? -FMath::RadiansToDegrees(FMath::Atan2(Jet.Velocity()|R, Jet.Velocity()|F)) : Nose; auto Level = [&](double Bk) { return Lim(.025*(Bk-O.Bank)-.012*O.P); }; auto Steer = [&](double K) { return Lim(.12*(Nose-Lim(K*B, -6, 6))+.05*O.R); };          // Nose, Track: degrees left of the runway
+	I.Brake = false; I.Yaw = 0;
+	if (Task == ETask::TakeOff) { ScriptThrottle = 1; if (OnGround) I.Yaw = Steer(.25); I.Pitch = Kt < 140 ? 0 : Lim((11-O.Pitch)*.25-.10*O.Q); I.Roll = Level(0); if (High > 15 && Jet.G.Lever > .5) Jet.G.Lever = 0; return; }
+	if (OnGround && !Down) { Down = true; TouchPitch = O.Pitch; }
+	if (Down) { ScriptThrottle = 0; const bool Slow = Kt < 120; I.Brake = Slow && V > .5; I.Pitch = Slow ? 0 : Lim((FMath::Min(12., TouchPitch+FMath::Max(0., 145-Kt)*.12)-O.Pitch)*.2-.1*O.Q); I.Roll = Level(0); I.Yaw = Steer(.25); return; }
+	const bool Flare = High < 20; const double Go = -RwL/2+300-A, Path = Flare ? -FMath::RadiansToDegrees(FMath::Atan((.7+High*.17)/V)) : -3+Lim(.06*(Go*FMath::Tan(FMath::DegreesToRadians(3.))-High), -1.5, 1.5), Bk = Flare ? 0 : Lim(-.10*B+.6*Track*1., -15, 15); LandI = Lim(LandI+(O.Alpha-11)*.0012, -.25, .35);
+	I.Pitch = Lim((Path-O.Climb)*.16-.02*O.Q); I.Roll = Level(Bk); ScriptThrottle = Flare ? FMath::Max(0., .20*(High/20)) : Lim(.22+LandI+.06*(O.Alpha-11), 0, .77);
+}
+
+// ------------------------------------------------------------------ ground
+bool AVRJet::Trace(const FVector& A, const FVector& B, FHitResult& H) const { FCollisionQueryParams Q(SCENE_QUERY_STAT(VRGround), true, this); return GetWorld()->LineTraceSingleByChannel(H, VR::World(A), VR::World(B), ECC_WorldStatic, Q); }
+void AVRJet::Feel()
+{
+	FHitResult H; const FVector P = Jet.Pos(); AglM = Trace(P+FVector(0, 0, 2), P-FVector(0, 0, 4000), H) ? P.Z-VR::Film(H.ImpactPoint).Z : 4000.; double Grip = 1; bool Any = false;
+	for (int I = 0; I < 3; I++)
+	{
+		double* L = Jet.G.Plane[I]; L[0] = -1e6; L[1] = L[2] = 0; if (AglM > 40 || Jet.G.Down[I] < .9) continue;
+		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); if (!Trace(W+FVector(0, 0, 3), W-FVector(0, 0, 40), H)) continue;
+		const FVector N = VR::FilmDir(H.ImpactNormal), C = VR::Film(H.ImpactPoint); if (N.Z < .5) continue; L[1] = -N.X/N.Z; L[2] = -N.Y/N.Z; L[0] = C.Z-L[1]*C.X-L[2]*C.Y;
+		const bool Hard = H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (!Any || !Hard) Grip = Hard ? 1 : .5; Any = true; if (H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) && W.Z < C.Z+.1) Crash(TEXT("In the river"));
+	}
+	Jet.G.Grip = Grip;
+}
+void AVRJet::Touch(const FVector& Was)
+{
+	// points of the outside of the jet, in the model: did one of them go through something since the last picture?
+	static const FVector Pt[] = {{0, 6.9, -.2}, {0, 1.9, -.93}, {0, -1, -.95}, {.72, -4.5, -1.2}, {-.72, -4.5, -1.2}, {0, -7.6, -.42}, {0, -7.6, 3.2}, {5, -3, 0}, {-5, -3, 0}, {2.8, -7.4, -.35}, {-2.8, -7.4, -.35}}; const FVector P = Jet.Pos(), V = Jet.Velocity();
+	if (AglM < 400) for (int I = 0; I < UE_ARRAY_COUNT(Pt); I++)
+	{
+		const FVector Q = Jet.ToWorld(Pt[I]-FVector(0, Jet.Cg(), 0)); FHitResult H; if (!Trace(Was+Q, P+Q+V*.004, H)) continue; const double Hit = -(VR::FilmDir(H.ImpactNormal)|V);
+		if (OnGround && I >= 3 && I <= 5 && Hit < 4) { Shake = 1; if (MessageTime <= 0) Say(TEXT("Tail strike"), 1.5); continue; }
+		Crash(H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) ? TEXT("Into the water") : TEXT("Crashed")); return;
+	}
+	if (AglM < 45 && Land) for (int I : {0, 2, 5, 7, 8}) for (int K = 0; K < 3; K++) if (Land->HitsTree(FMath::Lerp(Was, P, K/3.)+Jet.ToWorld(Pt[I]-FVector(0, Jet.Cg(), 0)))) { Crash(TEXT("Into the trees")); return; }
+	for (int I = 0; I < 3; I++) if (Jet.G.Off[I] == 0 && Jet.G.Sink[I] > 6.5) { Crash(TEXT("Landed too hard: the gear broke")); return; }
+	if (OnGround && FMath::Abs(Jet.O.Bank) > 50) Crash(TEXT("Rolled over"));
+}
+void AVRJet::Crash(const FString& Why) { if (Crashed) return; Crashed = true; CrashTime = 0; Shake = 3; Say(Why+TEXT(". View button or R: again"), 1e9); if (!Outer) Outside(true); if (APlayerController* C = Cast<APlayerController>(GetController())) C->PlayDynamicForceFeedback(1, .6f, true, true, true, true); }
+
+// ------------------------------------------------------------------ one picture
+void AVRJet::Tick(float Dt)
+{
+	Super::Tick(Dt); const double D = FMath::Clamp<double>(Dt, 1e-4, .1); MessageTime -= D; Clock += D; Input(D);
+	if (!Crashed)
+	{
+		Feel(); const FVector Was = Jet.Pos(); const int N = FMath::Max(1, FMath::CeilToInt(D*480-1e-6)); for (int I = 0; I < N; I++) Jet.Step(D/N);
+		OnGround = Jet.G.Wow > 0; const double Flow = 1500+9500*FMath::Pow(FMath::Clamp(Jet.S.Power/50, 0., 1.), 1.6)+45000*Jet.O.Burner; FuelLb = FMath::Max(0., FuelLb-Flow/3600*D); Jet.P.Mass = 12100-(6900-FuelLb)*.4536; GMax = FMath::Max(GMax, Jet.O.G);
+		if (OnGround && Jet.Speed() < 1 && FuelLb < 6890) { FuelLb = FMath::Min(6900., FuelLb+400*D); if (MessageTime <= 0) Say(TEXT("Refuelling"), 1); }
+		if (!FMath::IsFinite(Jet.S.Pos[0]+Jet.S.Vel[0]+Jet.S.Om[1])) Crash(TEXT("Lost")); else Touch(Was);
+		if (!OnGround && !Warned && Jet.G.Lever < .5 && AglM < 60 && Jet.Speed()*KT < 185 && Jet.O.Vz < -1) { Say(TEXT("Landing gear!"), 2); Warned = true; } if (AglM > 200 || Jet.G.Lever > .5) Warned = false;
+	}
+	else CrashTime += D;
+	SetActorLocationAndRotation(VR::World(Jet.Pos()), VR::World(Jet.S.Quat), false, nullptr, ETeleportType::None); Animate(D); Look(D); Gauges(D); Sound->Hear(this, D);
+}
+
+// ------------------------------------------------------------------ moving parts, as in film/rig.py
+void AVRJet::Turn(const TCHAR* Name, const FQuat& Q) { if (FJetPart* P = Parts.Find(Name)) P->Get()->SetRelativeRotation(P->Rest*Q); }
+void AVRJet::Key(const TCHAR* Name, FName K, double V) { FJetPart* P = Parts.Find(Name); if (const FName* M = P && P->Soft ? P->Keys.Find(K) : nullptr) if (!M->IsNone()) P->Soft->SetMorphTarget(*M, float(V), false); }
+void AVRJet::Animate(double Dt)
+{
+	const FJetOut& O = Jet.O; const FJetGear& G = Jet.G; const FVector X = VR::X, Y = VR::Y, Z = VR::Z; auto R = [&](double A, const FVector& Ax) { return VR::Turn(A, Ax); }; using FM = FMath;
+	const double Da = O.Flaperon, De = O.Tail, Dd = O.DTail, Lef = O.Lef, Dr = G.Droop;
+	Turn(TEXT("Flaperon R"), R(-Da+Dr, X)); Turn(TEXT("Flaperon L"), R(Da+Dr, X)); Turn(TEXT("Stabilator R"), R(De-Dd, X)); Turn(TEXT("Stabilator L"), R(De+Dd, X)); Turn(TEXT("Rudder"), R(O.Rudder, X)); Turn(TEXT("Leading-edge flap R"), R(-Lef, X)); Turn(TEXT("Leading-edge flap L"), R(-Lef, X));
+	for (const TCHAR* S : {TEXT("R"), TEXT("L")}) { Turn(*FString::Printf(TEXT("Speed brake upper %s"), S), R(-G.SBrake, X)); Turn(*FString::Printf(TEXT("Speed brake lower %s"), S), R(G.SBrake, X)); }
+	// wings bend with the load like a spring that calms down (film/wing_bend.py), and tremble at a high angle of attack
+	auto F = [](double Q) { return .0254*(.49381+2.2938*Q+.10467*Q*Q-.023238*Q*Q*Q); }; auto Lift = [&](double N) { const double Hi = (F(5.7)-F(5.2))/.5, Lo = (F(.5)-F(0))/.5; return N > 5.7 ? F(5.7)+Hi*(N-5.7) : N < 0 ? F(0)+Lo*N : F(N); };
+	const double Pd = (O.P-WasP)/Dt; WasP = O.P; const double Lag = FM::Clamp(.10*Pd/1000, -.5, .5), C = OnGround ? Lift(-.4)/Lift(5) : Lift(O.G)/Lift(5), Bf = FM::Clamp((O.Alpha-8.5)/6.5, 0., 1.)*(OnGround ? 0 : 1), W0 = 2*PI*6; int N = FM::Max(1, FM::CeilToInt(Dt*240));
+	for (int I = 0; I < N; I++) { const double H = Dt/N; BendVR += (W0*W0*(C+Lag-BendR)-2*.07*W0*BendVR)*H; BendR += BendVR*H; BendVL += (W0*W0*(C-Lag-BendL)-2*.07*W0*BendVL)*H; BendL += BendVL*H; } BendR = FM::Clamp(BendR, -1.5, 3.); BendL = FM::Clamp(BendL, -1.5, 3.);
+	for (int S = 0; S < 2; S++)
+	{
+		const TCHAR* Sd = S ? TEXT("L") : TEXT("R"); const double V = (S ? BendL : BendR)+.055*Bf*FM::PerlinNoise1D(float(Clock*17+S*50))*1.6, Af = FM::DegreesToRadians((S ? Da : -Da)+Dr), Al = FM::DegreesToRadians(-Lef);
+		Key(*FString::Printf(TEXT("Wing %s"), Sd), TEXT("Wing bend"), V);
+		Key(*FString::Printf(TEXT("Flaperon %s"), Sd), TEXT("Wing bend"), V*FM::Cos(Af)); Key(*FString::Printf(TEXT("Flaperon %s"), Sd), TEXT("Wing bend, flap turned"), V*FM::Sin(Af)); Key(*FString::Printf(TEXT("Leading-edge flap %s"), Sd), TEXT("Wing bend"), V*FM::Cos(Al)); Key(*FString::Printf(TEXT("Leading-edge flap %s"), Sd), TEXT("Wing bend, flap turned"), V*FM::Sin(Al));
+	}
+	const double Bn = O.Burner; Key(TEXT("Nozzle"), TEXT("Nozzle closed"), 1-O.Nozzle);
+	for (auto& P : Parts) if (P.Key.StartsWith(TEXT("Flame"))) { Key(*P.Key, TEXT("Nozzle closed"), 1-O.Nozzle); Key(*P.Key, TEXT("Short flame"), FM::Max(0., 1-1.4*Bn)); P.Value.Get()->SetVisibility(Bn > .01); }
+	const double Lit = Bn > .01 ? FM::Pow(FM::Min(1., 1.25*Bn), .7)*(1+.05*FM::Sin(Clock*61)+.04*FM::Sin(Clock*97+2)) : 0; for (UMaterialInstanceDynamic* M : FlameMats) M->SetScalarParameterValue(TEXT("Burn"), float(Lit)); Glow->SetIntensity(float(1500*Lit));
+	// stick and right hand; throttle and left hand on their curved rail, tipped at the step
+	const FQuat Sq = R(Jet.C.Roll*3.5, Y)*R(Jet.C.Pitch*3.5, X); const FVector Sp = VR::Model(.295, 2.796, .310); Turn(TEXT("Side stick"), Sq); if (FJetPart* P = Parts.Find(TEXT("Right hand"))) P->Get()->SetRelativeLocationAndRotation(Sp-Sq.RotateVector(Sp), Sq*P->Rest);
+	const double Sl = (Map(Lever, {{0, -78}, {.77, 38}, {.785, 50}, {1, 112}})-35)/1000, *Q = HandRail; const FQuat Tq = R(-Q[2]*Tipped, Y), Hq = R(-FM::RadiansToDegrees(Sl/Q[5]), X); const FVector Pv = VR::Model(Q[0], 0, Q[1]), Hb = VR::Model(0, Q[3], Q[4]);
+	for (const TCHAR* Nm : {TEXT("Throttle grip"), TEXT("Left hand")}) if (FJetPart* P = Parts.Find(Nm)) P->Get()->SetRelativeLocationAndRotation(Hb+Hq.RotateVector(Pv+Tq.RotateVector(VR::Model(P->Loc.X, P->Loc.Y, P->Loc.Z)-Pv)-Hb), Hq*Tq*P->Rest);
+	for (const TCHAR* Nm : {TEXT("Body"), TEXT("Left hand"), TEXT("Right hand")}) { Key(Nm, TEXT("Throttle forward"), FM::Max(0., Sl)/.08); Key(Nm, TEXT("Throttle back"), FM::Max(0., -Sl)/.08); Key(Nm, TEXT("Throttle tipped"), Tipped); Key(Nm, TEXT("Stick back"), .45*Jet.C.Pitch); Key(Nm, TEXT("Stick right"), .45*Jet.C.Roll); }
+	Gear();
+	// landing and taxi light in the edge of the nose door: they burn while the leg is locked down
+	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
+	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
+		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
+}
+
+// ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in game/models/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
+void AVRJet::Put(const FString& Name, const FVector& Loc, const FQuat& Q) { if (FJetPart* P = Parts.Find(Name)) P->Get()->SetRelativeLocationAndRotation(Loc, Q); }
+void AVRJet::Gear()
+{
+	const FJetGear& G = Jet.G; const TCHAR* Nm[3] = {TEXT("Nose"), TEXT("Left"), TEXT("Right")}; const FVector X = VR::X, Y = VR::Y, Z = VR::Z;
+	for (int I = 0; I < 3; I++)
+	{
+		const FLeg& L = Legs[I]; const double D = G.Down[I], Dor = Smooth(0, L.Swing[0], D), Up = 1-Smooth(L.Swing[0], L.Swing[1], D), Tip = Smooth(L.Tip[0], L.Tip[1], Up); const FString N(Nm[I]); auto Part = [&](const TCHAR* S) { return N+TEXT(" ")+S; };
+		const FQuat Dq = VR::Turn((I == 1 ? L.Door : -L.Door)*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame"), TEXT("door lamps")}) Turn(*Part(S), Dq);
+		if (!L.Ok) continue; const bool See = D > .01; const FQuat Rl = FQuat::Slerp(FQuat::Identity, L.Turn, Up), Spin = VR::Turn(-FMath::RadiansToDegrees(G.Angle[I]), X);
+		if (I)
+		{
+			const double Arm = VR::Hypot((L.C-L.B).Y, (L.C-L.B).X)/100, Dl = FMath::RadiansToDegrees(G.Stroke[I]/FMath::Max(.2, Arm)); const FVector C0 = L.B+VR::Turn(I == 1 ? Dl : -Dl, Y).RotateVector(L.C-L.B), C = L.A+Rl.RotateVector(C0-L.A);
+			auto Aim = [&](const FVector& From) { return FQuat::FindBetweenVectors(Rl.RotateVector(L.C-From), C-From)*Rl; }; const FQuat Qs = Aim(L.A);
+			// L.Lay is a turn in the frame of the folded leg, so it has to act after Rl
+			const FQuat Qw = FQuat::Slerp(FQuat::Identity, L.Lay, Tip)*Rl; Put(Part(TEXT("lower strut")), L.B, Aim(L.B)); Put(Part(TEXT("shock strut")), L.A, Qs); Put(Part(TEXT("piston")), C, Qs); Put(Part(TEXT("axle")), C, Qw); Put(Part(TEXT("wheel")), C+Qw.RotateVector(L.W-L.C), Qw*Spin); Put(Part(TEXT("wheel spun")), C+Qw.RotateVector(L.W-L.C), Qw);
+		}
+		else
+		{
+			const FVector Dir = (L.F-L.P).GetSafeNormal(); const FQuat Tw = FQuat::Slerp(FQuat::Identity, L.Lay, Tip)*FQuat(Dir, -FMath::DegreesToRadians(G.Steer)*(1-Up)); const FVector F0 = L.F-Dir*G.Stroke[0]*100, F = L.P+Rl.RotateVector(F0-L.P); const FQuat Qf = Rl*Tw;
+			Put(Part(TEXT("leg")), L.P, Rl); Put(Part(TEXT("fork")), F, Qf); Put(Part(TEXT("wheel")), F+Qf.RotateVector(L.W-L.F), Qf*Spin); Put(Part(TEXT("wheel spun")), F+Qf.RotateVector(L.W-L.F), Qf);
+			// the brace: two links from D to the leg, elbow upwards
+			const FVector E = L.P+Rl.RotateVector(L.L-L.P), S = E-L.D; const double A = L.Brace[0]*100, B = L.Brace[1]*100, Ds = FMath::Clamp(S.Size(), FMath::Abs(A-B)+.5, A+B-.05), Q = (A*A-B*B+Ds*Ds)/(2*Ds), H = FMath::Sqrt(FMath::Max(0., A*A-Q*Q)); const FVector U = S.GetSafeNormal(), W = (FVector(0, 0, 1)-U*U.Z).GetSafeNormal(), K = L.D+U*Q+W*H;
+			auto Along = [&](const FVector& From, const FVector& To) { const FVector V = (To-From).GetSafeNormal(), Ref = VR::Model(0, 1, 0).GetSafeNormal(); return FQuat::FindBetweenNormals(Ref, FVector(0, V.Y, V.Z).GetSafeNormal()); };
+			Put(Part(TEXT("brace upper")), L.D, Along(L.D, K)); Put(Part(TEXT("brace lower")), K, Along(K, E));
+		}
+		for (const TCHAR* S : {TEXT("lower strut"), TEXT("shock strut"), TEXT("piston"), TEXT("axle"), TEXT("wheel"), TEXT("leg"), TEXT("fork"), TEXT("brace upper"), TEXT("brace lower"), TEXT("door frame"), TEXT("door lamps")}) if (FJetPart* P = Parts.Find(Part(S))) P->Get()->SetVisibility(See);
+		// a fast wheel does not turn at all, it is a second model with everything drawn out into rings: Unreal's motion blur draws every point along a straight line, out over the edge of the tyre
+		// A model that just became visible is smeared for one picture, because Unreal does not know where it was before. So the new wheel appears inside the old one, a little smaller, grows, and then the old one goes
+		FLeg& M = Legs[I]; const int32 Fast = FMath::Abs(G.Spin[I]) > (M.Shown ? 6 : 9) ? 1 : 0; if (!See) { M.Shown = Fast; M.Swap = 0; } else if (M.Swap) { if (++M.Swap > 7) { M.Shown = 1-M.Shown; M.Swap = 0; } } else if (Fast != M.Shown) M.Swap = 1;
+		for (int32 K = 0; K < 2; K++) if (FJetPart* P = Parts.Find(Part(K ? TEXT("wheel spun") : TEXT("wheel")))) { P->Get()->SetVisibility(See && (K == M.Shown || M.Swap)); P->Get()->SetRelativeScale3D(FVector(K == M.Shown ? 1. : .94+.015*FMath::Max(0, M.Swap-3))); }
+	}
+	// lever and lights in the cockpit: green = locked down, red in the lever = something is still moving
+	LeverPos = FMath::FInterpConstantTo(LeverPos, G.Lever > .5 ? 1. : 0., GetWorld()->GetDeltaSeconds(), 4.); if (FJetPart* P = Parts.Find(TEXT("Gear lever"))) Turn(TEXT("Gear lever"), VR::Turn(68*LeverPos, P->Axis)); auto Lamp = [&](const TCHAR* N, bool On) { if (auto* M = GearMats.Find(N)) (*M)->SetScalarParameterValue(TEXT("Glow"), On ? 14.f : 0.f); };
+	bool Moving = false; for (int I = 0; I < 3; I++) Moving |= G.Down[I] > .001 && G.Down[I] < .999; Lamp(TEXT("Gear light nose"), G.Down[0] > .999); Lamp(TEXT("Gear light left"), G.Down[1] > .999); Lamp(TEXT("Gear light right"), G.Down[2] > .999); Lamp(TEXT("Gear lever"), Moving);
+	if (FJetPart* P = Parts.Find(TEXT("Gear wells"))) P->Get()->SetVisibility(G.Down[0]+G.Down[1]+G.Down[2] > .01);
+}
+
+// ------------------------------------------------------------------ eyes and cameras
+void AVRJet::Look(double Dt)
+{
+	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted) { LookAz = CamAz; LookEl = CamEl; }
+	ViewTime += Dt; Shake = FMath::Max(0., Shake-Dt*1.5); const double Bf = OnGround ? 0 : FMath::Clamp((O.Alpha-8.5)/6.5, 0., 1.), Road = OnGround ? FMath::Min(1., Jet.Speed()/70)*(Jet.G.Grip < .9 ? 3 : 1) : 0, Am = .0016*Bf+.0010*Road+.012*FMath::Min(1., Shake)+.0004*O.Burner; auto Ns = [&](double F, double S) { return FMath::PerlinNoise1D(float(ViewTime*F+S))*2; };
+	// the head sinks with the load, leans against the roll and tips a little towards the horizon (film/rig.py, fly_shots.py)
+	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .018*Lean, Dt, 8), .004*(HeadG-1)/6, -.0032*(HeadG-1)); Head = H;
+	if (!Outer)
+	{
+		const FVector E = EYE-FVector(0, Jet.Cg(), 0)+H+FVector(Ns(13, 0), Ns(11, 40), Ns(15, 80))*Am*100*.01*4; FRotator Rt(LookEl-.35*(HeadG-1), LookAz, 0); const double Off = FMath::DegreesToRadians(LookAz), Back = Smooth(95, 150, FMath::Abs(LookAz)); Eye->SetRelativeLocation(FVector(E.Y+.02*FMath::Abs(FMath::Sin(Off))+.13*Back, E.X+.10*FMath::Sin(Off)+.17*Back*FMath::Sign(LookAz), E.Z+.02*Back)*100);          // who looks back leans past the headrest
+		 Eye->SetRelativeRotation(Rt); Eye->SetFieldOfView(float(Fov)); return;
+	}
+	// outside: behind the way he flies, a little lazy, the horizon stays nearly level
+	const FVector P = GetActorLocation(), Nose = GetActorQuat().GetForwardVector(), V = VR::World(Jet.Velocity()).GetSafeNormal(1e-3, Nose); const FVector Want = (Jet.Speed() > 15 ? V*.65+Nose*.35 : Nose).GetSafeNormal(); if (ChaseNew) { ChaseDir = Want; ChaseNew = false; } if (!Crashed) ChaseDir = FMath::Lerp(ChaseDir, Want, 1-FMath::Exp(-Dt/.16)).GetSafeNormal();
+	const double Az = LookAz, El = LookEl, Dist = (CamDist > 0 ? CamDist : 1750)+9*FMath::Clamp(Jet.S.Vel[0]-120, 0., 200.)*(CamDist > 0 ? 0 : 1); FRotator B = ChaseDir.Rotation(); B.Yaw += Az; B.Pitch = FMath::Clamp(B.Pitch-El, -85., 85.); const FVector D = B.Vector(), Up = FRotationMatrix(B).GetUnitAxis(EAxis::Z); FVector At = P-D*Dist+Up*(CamDist > 0 ? .10 : .17)*Dist;
+	FHitResult Hit; FCollisionQueryParams Q(SCENE_QUERY_STAT(VRCam), true, this); if (GetWorld()->LineTraceSingleByChannel(Hit, P+FVector(0, 0, 150), At, ECC_WorldStatic, Q)) At = Hit.ImpactPoint+Hit.ImpactNormal*60; else if (GetWorld()->LineTraceSingleByChannel(Hit, At+FVector(0, 0, 100), At-FVector(0, 0, 160), ECC_WorldStatic, Q)) At.Z = Hit.ImpactPoint.Z+160;
+	const FVector Tg = P+Up*.035*Dist+ChaseDir*(Az == 0 ? 600 : 0); FRotator Rt = (Tg-At).Rotation(); if (Az == 0 && CamDist == 0) Rt.Roll = FMath::Clamp(O.Bank, -60., 60.)*.18; Chase->SetWorldLocationAndRotation(At+FVector(Ns(9, 3), Ns(8, 33), Ns(10, 66))*Am*900, Rt);
+}
+
+// ------------------------------------------------------------------ HUD, dials and displays (film/instruments.py)
+static double Cas(double Mach, double H) { const double Q = FMath::Pow(1-.0065*H/288.15, 5.2559)*(FMath::Pow(1+.2*Mach*Mach, 3.5)-1); return 340.294*FMath::Sqrt(5*(FMath::Pow(Q+1, 2/7.)-1))*KT; }
+void AVRJet::Gauges(double Dt)
+{
+	const FJetOut& O = Jet.O; FLiveState S; const FVector A = Jet.ToWorld(VR::X), B = Jet.ToWorld(VR::Y), C = Jet.ToWorld(VR::Z), P = Jet.Pos()+B*-Jet.Cg(), V = Jet.Velocity(); const double Sp = Jet.Speed(), Ma = O.Mach*(Sp < 30 ? Sp/30 : 1), Pw = FMath::Clamp(Jet.S.Power/50, 0., 1.);
+	S.M = FMatrix44d(FPlane4d(A.X, A.Y, A.Z, 0), FPlane4d(B.X, B.Y, B.Z, 0), FPlane4d(C.X, C.Y, C.Z, 0), FPlane4d(0, 0, 0, 1)); S.V = Sp > 5 ? V/Sp : B; S.Kt = Sp*KT; S.Mach = Ma; S.Msl = 2000+P.Z*FT; S.Agl = AglM*FT; S.G = O.G; S.GMax = GMax; S.Alpha = Sp > 25 ? O.Alpha : 0; S.Vz = O.Vz; S.T = Clock; S.Clock = Clock; S.X = P.X; S.Y = P.Y; S.Cas = Cas(Ma, Jet.P.Msl0+P.Z);
+	const FVector To = Point-P; S.Dist = VR::Hypot(To.X, To.Y); S.Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y))+360, 360.); S.Target = Jet.ToJet(To-Jet.ToWorld(EYE)); S.PointAt = FVector2D(Point.X, Point.Y); S.Point = 6; S.Hdg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(B.X, B.Y))+360, 360.); S.Bank = FMath::RadiansToDegrees(FMath::Atan2(-A.Z, C.Z)); S.Pitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(B.Z, -1., 1.)));
+	S.Fuel = FuelLb; S.Flow = 1500+9500*FMath::Pow(Pw, 1.6)+45000*O.Burner; S.Gear = Jet.G.Lever > .5; Live->Draw(this, S, float(Dt));
+	const double Rpm = 72+24.5*FMath::Pow(Pw, .8)+.6*O.Burner, Ftit = 5.6+3.9*FMath::Pow(Pw, 1.3)+.25*O.Burner, Nz = 100*O.Nozzle, Oil = 52-.07*(O.G-4); auto R = [&](const TCHAR* N, double D) { Turn(N, VR::Turn(-D, VR::Z)); };
+	R(TEXT("Live ias"), Map(S.Cas, {{80, 40}, {100, 56}, {150, 88}, {200, 130}, {300, 178}, {400, 222}, {500, 262}, {600, 298}, {700, 328}, {800, 354}})); R(TEXT("Live alt"), FMath::Fmod(FMath::Max(0., S.Msl), 1000.)*.36); R(TEXT("Live oil"), Lin(Oil, 0, 100, 210, 510)); R(TEXT("Live noz"), Lin(Nz, 0, 100, 200, 460)); R(TEXT("Live rpm"), Lin(Rpm, 0, 110, 180, 500)); R(TEXT("Live ftit"), Lin(Ftit, 2, 12, 190, 510)); R(TEXT("Live fuel a"), Lin(FuelLb*.485/100, 0, 42, 205, 515)); R(TEXT("Live fuel b"), Lin(FuelLb*.515/100, 0, 42, 205, 515));
+	const FQuat Ball = VR::Turn(S.Bank, VR::Z)*VR::Turn(FMath::Clamp(S.Pitch, -20., 20.), VR::X); Turn(TEXT("Live main ball"), Ball); Turn(TEXT("Live standby ball"), Ball); Turn(TEXT("Live compass card"), VR::Turn(S.Hdg, VR::Z));
+	// the symbols are focused at infinity: the material needs to know where the jet points
+	const FVector Rt = GetActorQuat().GetRightVector(), Fw = GetActorQuat().GetForwardVector(), Up = GetActorQuat().GetUpVector(); for (UMaterialInstanceDynamic* M : HudMats) { M->SetVectorParameterValue(TEXT("Right"), FLinearColor(Rt)); M->SetVectorParameterValue(TEXT("Nose"), FLinearColor(Fw)); M->SetVectorParameterValue(TEXT("Up"), FLinearColor(Up)); }
+}

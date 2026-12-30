@@ -22,3 +22,14 @@ film/assets/*/st/
 film/assets/*/t/
 film/assets/*/*.npz
 film/assets/river/validation.*
+# the game: Unreal makes these again (python game/game.py)
+game/Binaries/
+game/Intermediate/
+game/Saved/
+game/DerivedDataCache/
+game/Content/
+game/export/
+game/.vs/
+game/*.sln
+game/.vsconfig
+game/Build/Windows/FileOpenOrder/

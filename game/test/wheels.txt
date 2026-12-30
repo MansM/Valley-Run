@@ -1,0 +1,17 @@
+# the wheels close up: turning fast (no smear over the edge of the tyre), turning slowly, still
+0 hud 0
+0 start 0
+.5 takeoff -
+13.4 mount 3.6 -3.4 -1.9 1.0 -2.2 -1.6 40
+14.6 shot roll
+15.0 shot fast
+16.4 shot slow
+17.4 mount 2.9 -5.7 -2.9 .20 -1.5 -1.10 52
+17.6 shot belly1
+18.2 shot belly2
+18.9 shot belly3
+19 mount -3.5 5.7 -2.2 .15 .9 -1.15 56
+19.4 shot nose1
+20.0 shot nose2
+22 shot closed
+22.2 quit

@@ -1,0 +1,20 @@
+# the autopilot flies the valley of the film, under the bridge and out over the airfield
+0 start 1
+0 auto 60 250
+6 shot bend1
+9 view 1
+12 shot bend2
+17 shot bend3
+20 view 1
+26 shot straight
+31 view 1
+34.6 shot bridge
+36 view 1
+41 shot plain
+43 eye 560 7300 -12 640 8900 -30 60
+43.5 shot runway
+43.6 eye 900 8800 45 690 9250 -30 65
+44.2 shot field
+44.3 eye -230 2380 22 -172 2600 70 70
+44.9 shot bridge_near
+45 quit

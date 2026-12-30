@@ -1,0 +1,9 @@
+# how long a picture takes: through the film's valley at 60 m over the trees, seen from outside, then from the cockpit
+0 start 1
+0 throttle .8
+0.1 view 1
+5 view 1
+9 shot cockpit
+9.1 eye 60 -4600 75 -350 -4100 50 70
+11 shot forest
+11.1 quit

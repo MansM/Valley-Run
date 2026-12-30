@@ -1,0 +1,15 @@
+# is the front panel readable?
+0 start 0
+0.1 look 0 -24
+0.1 fov 40
+2.2 shot icp
+2.3 look -27 -33
+3 shot left
+3.1 look 27 -33
+3.8 shot right
+3.9 look 0 -45
+4.6 shot middle
+4.7 fov 78
+4.7 look 0 -16
+5.4 shot normal
+5.5 quit

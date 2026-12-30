@@ -1,0 +1,22 @@
+# a tour of the world
+0 start 1
+0.1 throttle .8
+1.0 shot valley_cockpit
+1.1 view 1
+1.8 shot valley_outside
+1.9 eye 40 2300 60 -60 2600 95 60
+2.6 shot bridge
+2.7 eye 620 6900 60 700 9500 -30 60
+3.4 shot airfield_south
+3.5 eye 1500 9300 90 700 9000 -30 60
+4.2 shot airfield_east
+4.3 start 0
+4.3 eye
+4.4 view 1
+5.0 shot runway_cockpit
+5.1 eye -3000 -9000 1500 300 -2500 100 60
+5.8 shot high
+5.9 start 1
+5.9 eye 60 -4600 60 0 -4300 42 60
+6.6 shot river
+6.7 quit

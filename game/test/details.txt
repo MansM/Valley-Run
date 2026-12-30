@@ -1,0 +1,16 @@
+0 start 1
+0.1 eye -173 2250 45 -173 2600 60 70
+1.5 shot bridge
+1.6 eye -120 2560 118 -300 2620 112 60
+2.4 shot deck
+2.5 eye -440 -1500 8 -440 -1400 3 70
+3.3 shot water
+3.4 start 0
+3.4 eye 795 10420 -27 818 10400 -29.2 50
+4.2 shot parked
+4.3 eye 826 10405 -29.8 817.5 10399.5 -29.6 45
+5.0 shot wheels
+5.1 eye
+5.2 look 0 -12
+5.8 shot seat
+5.9 quit

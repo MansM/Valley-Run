@@ -1,0 +1,14 @@
+0 start 1
+0.1 eye -215 2540 128 -330 2606 112 55
+1.8 shot west
+1.9 eye -120 2540 135 -30 2606 112 55
+2.8 shot east
+2.9 eye -173 2350 70 -173 2600 105 85
+3.7 shot whole
+3.8 start 0
+3.8 eye
+3.9 look 0 -14
+4.9 shot cockpit
+5.0 look -38 -40
+5.8 shot left
+5.9 quit

@@ -1,0 +1,18 @@
+# landing gear folding after take-off, seen from the places the film uses
+0 hud 0
+0 start 0
+.5 takeoff -
+14 mount 2.9 -5.7 -2.9 .20 -1.5 -1.10 52
+15.6 shot a1
+16.6 shot a2
+17.2 shot a3
+17.6 shot a4
+18.0 shot a5
+18.4 shot a6
+18.8 shot a7
+19.4 shot a8
+20.0 shot a9
+20.6 shot a10
+21.2 shot a11
+22 shot a12
+22.2 quit

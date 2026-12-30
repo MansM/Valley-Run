@@ -15,6 +15,16 @@ On Linux or macOS the steps are the same with `python3.13` instead of `py -3.13`
 
 The whole build took about 40 minutes on a small two-core Linux machine with 8 GB of memory and no graphics card, using the same C compiler as on Windows. The river takes longest.
 
+## The game
+The same jet and valley as a game for Unreal Engine 5.9: take off from an airfield, fly the valley, go under the bridge and land, with an Xbox controller or the keyboard. After the film's parts are built:
+
+1. Install Unreal Engine 5.9 with the Epic Games Launcher, and Visual Studio 2022 or its Build Tools with "Desktop development with C++". Blender 5.3 or newer is needed too.
+2. `python game/game.py build`   makes the game; the first time takes about an hour or two.
+3. `python game/game.py play`
+4. If you like: `python game/game.py package`   makes `renders/Valley Run game`, a folder that runs without Unreal. Start `ValleyRun.exe` in it.
+
+The controls are in the menu. It was made on an RTX 5090, where it runs at about 140 to 170 pictures a second in 4K. It has not been tried on a smaller graphics card, and it reserves 10 GB of graphics memory for textures (`r.Streaming.PoolSize` in `game/Config/DefaultEngine.ini`). A complete build of the game from an empty folder has not been tried yet either.
+
 ## With Claude Code
 Start `claude` in this folder. It reads `CLAUDE.md`, which explains the structure, the rules, how to check the work and what is still open. For example:
 - "Set up the project and build everything from scratch"
@@ -23,7 +33,7 @@ Start `claude` in this folder. It reads `CLAUDE.md`, which explains the structur
 
 ## Good to know
 - Finished models, simulations and renders are not in git (`.gitignore`), because the scripts make them. To skip the build, copy the finished files into the same places under `film/`; `build.py list` then shows them as "found".
-- The river is a turbulent simulation, so its foam and ripples differ in detail from version 13. The water level, depth and speed match, and so do the other parts.
-- Tested on Linux: a fresh clone was built completely, `build.py check` found no differences, and two film pictures in the full valley matched version 13. On Windows 11 every part was built and `build.py check` found no differences, but over several runs, not yet in one go from a fresh clone. The full valley has not been rendered there yet.
+- The river is a turbulent simulation, so its foam and ripples differ in detail from one computer to the next. The water level, depth and speed match, and so do the other parts.
+- Tested on Linux: a fresh clone was built completely, `build.py check` found no differences, and two film pictures in the full valley matched version 13. On Windows 11 every part was built and `build.py check` found no differences, but over several runs, not yet in one go from a fresh clone. The whole film was rendered there, in 1280 and in 4K.
 - Not included: the storyboard pages, the labelled route map and the reference photos.
-- The fonts in `film/fonts` and `film/assets/cockpit/fonts` are free fonts by others; their licences are next to them. The scripts have no licence yet. Add one if you make the repository public.
+- The fonts in `film/fonts` and `film/assets/cockpit/fonts` are free fonts by others; their licences are next to them. The scripts have no licence yet: anyone may read them here, but formally nobody else may reuse them until a licence is added.

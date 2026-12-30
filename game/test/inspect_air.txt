@@ -1,0 +1,38 @@
+# the flying jet from all sides, to look for mistakes
+0 hud 0
+0 place 0 0 900 0 200 0
+0 throttle .8
+4.00 mount -8 11 1.2 0 0 0 45
+4.75 shot a01
+4.80 mount -14 -1 -.6 0 -1 0 60
+5.55 shot a02
+5.60 mount -6 -13 -3 0 -2 0 52
+6.35 shot a03
+6.40 mount .5 1 -13 0 -.5 0 62
+7.15 shot a04
+7.20 throttle 1
+7.20 roll .4
+7.20 mount 7 -14 3 0 -3 0 50
+7.95 shot a05
+8.00 mount 0 13 -2 0 0 0 40
+8.75 shot a06
+8.80 roll 0
+8.80 pitch .9
+8.80 mount -5 -7 2.5 -1 0 .3 65
+9.55 shot a07
+9.60 mount -8 7 2 0 0 0 55
+10.35 shot a08
+10.40 pitch 0
+10.40 throttle 0
+10.40 sbrake 1
+10.40 mount -5 -12 2 0 -5 0 45
+11.15 shot a09
+11.20 sbrake 1
+11.20 place 0 0 900 0 95 1
+11.20 mount -9 10 -1 0 0 -.4 45
+11.95 shot a10
+12.00 mount -8 -11 -2 0 -1.5 -.4 50
+12.75 shot a11
+12.80 mount 10 -3 0 0 -1 -.4 55
+13.55 shot a12
+13.80 quit

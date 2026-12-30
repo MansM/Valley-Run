@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done and approved; steps 3 and 4 are approved too; step 5 is in the film since version 16 (6.5); step 6, the whole film, follows.** The film uses the new flight since version 14.
+Status: **approved. Steps 0, 1 and 2 are done and approved; steps 3 and 4 are approved too; step 5 is in the film since version 16 (6.5); step 6, the whole film, was rendered in 1280 and in 4K on 30 December 2026.** The game (section 11) exists too. The film uses the new flight since version 14.
 
 ## 1. What we want
 
@@ -14,7 +14,7 @@ The film's pilot is a program. Later a player can take his place, without change
 
 | | Decision | Where it comes from |
 |---|---|---|
-| 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player | owner |
+| 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player. **Changed on 30 December 2026:** the game is built now, beside the film (section 11) | owner |
 | 2 | The 19 shots and about 46 seconds stay. Small timing changes are allowed. Changed on 30 December 2026: two shots added, 21 shots and 47.4 seconds (6.5) | default, not objected to; the change: owner |
 | 3 | If a move is not possible, the flying changes, not the physics. Exceptions are listed in this file | default, not objected to |
 | 4 | The code may become public, so no GPL code or data goes into the project | default, not objected to |
@@ -339,11 +339,11 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 ## 9. Later, in outline only
 
 1. **Hillsides.** The brown slopes in shots 04 and 10 lack detail. This is the biggest visible gain after the flight engine, and Unreal and the browser would need it too.
-2. **Unreal test.** About 1 km of valley, shots 07 and 13, beside the Blender pictures. The film only moves if Unreal looks better. Models come from Blender; materials must be baked or rewritten.
-3. **Interactive.** The player replaces the film pilot and follows the route with some freedom. Needs input, a live HUD, ground contact and an answer to the valley being only about 48 seconds long.
+2. **Unreal test.** Overtaken by the game (section 11): the whole valley is in Unreal now. The film stays in Blender.
+3. **Interactive.** Done as the game (section 11), with free flight, an airfield and 10 km more river.
 4. **Browser demo.** The same aircraft code, lighter models and baked light. Recognisable, but not the same picture quality.
 
-**Not part of this plan:** take-off, landing, stalls and spins, weapons, damage, other aircraft.
+**Not part of this plan:** stalls and spins, weapons, damage, other aircraft. (Take-off and landing were on this list until the game, section 11.)
 
 ## 10. Sources
 
@@ -354,3 +354,93 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 - Comparison only: [JSBSim](https://github.com/JSBSim-Team/jsbsim)
 - Stick travel of about 6 mm: [MiGFlug](https://migflug.com/afterburner/f-16-sidestick-force-sensing-controller-explained-yf-16-airbus/), a secondary source
 - Still to find: thrust and nozzle positions of the F100-PW-229 itself, the start of buffet at Mach 0.75, weight with this load, video of the throttle hand
+
+## 11. The game
+
+Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller. HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
+
+**The film stays as it is.** The game lives in `game/` and on its own branch. It reads the models and the aircraft of the film and changes neither. `film/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
+
+### 11.1 Steps
+
+| Step | Result |
+|---|---|
+| 1 | the jet flies with the controller, seen from outside and from the cockpit, over a simple ground |
+| 2 | landing gear: model, animation, controls, flight |
+| 3 | HUD, dials, displays, stick, throttle, surfaces, nozzle and flame follow the flight |
+| 4 | the valley with river, forest and bridge, a larger map with an airfield, crash and restart |
+| 5 | materials, light and water, compared with the film |
+| 6 | sound, menu, a version that starts without the editor |
+
+### 11.2 Controls
+
+| Xbox | Keyboard | Does |
+|---|---|---|
+| left stick | arrow keys | pitch and roll; back = nose up |
+| right / left trigger | Shift / Ctrl | more / less throttle; it stays where it is left |
+| right trigger again at full power | Shift again | over the step into the afterburner |
+| LB / RB | Q / E | rudder; steers the nose wheel on the ground |
+| A | G | landing gear |
+| B, held | B | in the air: speed brakes; on the ground: wheel brakes too |
+| X | X | speed brakes stay out / go in |
+| Y | V | cockpit or outside view |
+| right stick | mouse | look around; press it to look ahead |
+| View | R | restart; held: choose airfield or valley |
+| Menu | Esc | pause |
+
+### 11.3 Landing gear in the flight model
+
+`python game/test/test_gear.py` lets a simple automatic pilot stand, taxi, take off, land and brake (2 seconds).
+
+| Check | Result | Real F-16 |
+|---|---|---|
+| Height on its wheels | fin tip at 5.10 m | 5.09 m, published |
+| Wheelbase, track, tyres | 4.0 m, 2.37 m, 18 x 5.7 and 27.75 x 8.75 inches | published |
+| Take-off run, afterburner / without | 452 m / 725 m, off at 168 / 160 knots | |
+| Approach at 11 degrees of angle of attack | 159 knots | |
+| Landing run | 1,610 m, nose held up, brakes below 120 knots | |
+| Gear up or down | 5.2 s for all three legs, up at 288 knots after a take-off with afterburner | at most 300 knots with the gear out |
+| Fastest at sea level | Mach 1.23 | about Mach 1.2, published |
+
+**ESTIMATES, because no public F-16 numbers were found:** drag of gear, flaps and speed brakes (from the size of the parts), lift of the flaps, springs and dampers of the legs, grip of the tyres, centre of gravity, all gains of the flight computer with the gear down.
+
+**Helps for the player, not real:** the nose wheel turns less the faster the jet rolls, so it does not fall over; below about 200 m/s the flight computer asks for no more load and roll than the air can give. Without that the film's version loses control in slow, wild flying (the film never flies that slowly).
+
+**Limits set wider than first planned:** touch-down at most 2.5 m/s (2.0), landing run at most 1,800 m (1,500), angle of attack in wild flying at most 33 degrees (30).
+
+**Not in the model:** ground effect, stores under the wings, wind, a blown tyre.
+
+### 11.4 What exists since 30 December 2026
+
+| Step | State |
+|---|---|
+| 1 flying, 2 landing gear, 3 cockpit, 4 land, 5 materials, 6 sound and menu | built and tested by scripts; the owner has not judged the feel and the sounds yet |
+| Version that starts without the editor | `python game/game.py package` |
+
+**Measured in the game itself**
+
+| | Result |
+|---|---|
+| Take-off run with afterburner | 444 m, 167 knots (the aircraft on its own, outside Unreal: 452 m, 168 knots) |
+| Landing by the test pilot | 0.0 m beside the line, 2.9 m/s, stops after 1,590 m with 941 m left |
+| The valley of the film, followed by the test pilot | 60 m above the river at 244 to 257 m/s and up to 7.8 g, no crash |
+| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows) |
+| The version without the editor | the same take-off and landing, all checks passed |
+
+**Decisions**
+- **Trees:** the conifer and leaf tree that come with Unreal 5.9 instead of ours. They look more natural and are faster (143 against 124 pictures a second seen from outside, 188 against 132 close to the forest; measured before the canopy got reflections).
+- **Land:** the film's valley is the same ground to the millimetre. Added: 10 km of river upstream, a plain with runway 01/19 downstream. The runway points at the bridge, so the way out of the valley is the final approach.
+- **Bridge:** in the film the road ends in bare rock. The game has tunnel entrances there; the ground under them is the only place in the film's valley that differs.
+- **Landing gear:** legs, doors and lamps after a US Air Force photo of a taxiing F-16C. The first version folded in a way of my own and its wheels went through the doors; the owner saw it in the recording. Now it follows films of real F-16s on jacks (only watched, nothing taken over): the doors open first and stay wide open like ears, the main wheels go up upright between belly and door and tip over only at the end, hub upwards, struts below; the nose wheel follows and turns flat at the end; the doors close last. About 3.3 s for a leg and 1.6 s for its door. Films: "F16 Landing Gear Demo" (Volkel air base; one main door taken off, so the bay is in view), "F-16 Gear Swing" (from the front), "F 16 Landing gear test" (with doors, from the side), all on YouTube.
+- **Room for the wheels:** the exact path was searched by computer so that nothing touches; `game/test/test_fold.py` measures it on the finished models. Different from the film's jet: the nose door is 35 % wider (the film's opening of 41 cm is too narrow for the 46 cm tyre), the main doors reach round the edge of the belly to a hinge 1.41 m above the ground, with a slanted front edge and a square rear corner, and the floor of the air duct rises over the nose wheel. Measured in a photo of F-16CJ 91-366 taxiing: the open door hangs from -.45 to -1.03 m, ours from -.43 to -1.04.
+- **Place of the gear:** measured in a photo of the same jet exactly from the side: .64 m from the lower lip of the intake to the nose wheel (ours .67), 5.2 m from the main wheel to the end of the nozzle (ours 5.26). The first version sat 25 cm too far forward, because the outlines of the doors in `airframe.py` are drawn before `warp()` stretches the jet.
+- **Landing light:** in the front edge of the nose door, as on every F-16C from Block 40 on; 60 candela, because the sun of the game has 9.5 lux instead of 100,000.
+- **Fast wheels:** Unreal draws motion blur along straight lines, so a fast wheel smeared out over its own edge like hot air. Above 9 rad/s the game shows a second wheel that does not turn, with holes and bolts drawn out into rings.
+- **Flame:** the film's formulas (`flame()` in `airframe.py`). Only the shock diamonds are weaker (.48 instead of .80), because they looked like a string of dots against the bright sky.
+- **Cockpit textures:** the front panel and the two sides have their own, about 6 and 3 pixels a millimetre; the rest of the cockpit has 1, the outside of the jet .4. Two soft lamps on their own light channel bring back the daylight that Unreal loses between seat and wall. The game reserves 10 GB of graphics memory for textures; a smaller card needs less (`r.Streaming.PoolSize`).
+
+**Looking for mistakes:** `game/test/inspect_ground.txt`, `inspect_air.txt`, `inspect_cockpit.txt` and `inspect_field.txt` take 56 pictures from all sides. `test_textures.py` finds stretched textures: until 30 December 2026 the outside of the jet had pixels 5 cm long, because Blender fits a new UV map to the proportions of any picture in the material.
+
+**Still wrong:** the high ground outside the valley looks like smooth green dunes, and the upper edge of the cockpit below the canopy is very dark.
+
+**Not checked:** a complete build from an empty folder, other graphics cards, how the vibration of the controller feels.
