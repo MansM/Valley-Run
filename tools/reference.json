@@ -70,6 +70,18 @@
   "fast_m_s": 4.0082,
   "foam": 0.0341
  },
+ "flight": {
+  "seconds": 37.0187,
+  "speed_mean": 248.503,
+  "g_max": 8.4054,
+  "g_mean": 5.2304,
+  "off_max": 11.1018,
+  "burner_share": 0.5559,
+  "bridge_height": 52.8201,
+  "low_height": 14.5596,
+  "exit_lowest": 6.0851,
+  "sun_g_max": 3.9722
+ },
  "other": {
   "boulders": 1610,
   "boulder_radius_sum": 1158.0702,

@@ -6,13 +6,13 @@
   python build.py pilot cockpit  builds only these parts (and what they need)
   python build.py --force pilot  builds this part again even if nothing changed
   python build.py list           shows the parts and their state
-  python build.py check          compares the finished parts with the numbers of version 13
+  python build.py check          compares the finished parts with the numbers in tools/reference.json
 Logs are in build/logs. A step that fails stops the build; run the same command again to go on from there."""
 import glob, hashlib, json, os, subprocess, sys, time
 ROOT = os.path.dirname(os.path.abspath(__file__)); F = os.path.join(ROOT, 'film'); LOG = os.path.join(ROOT, 'build', 'logs'); STATE = os.path.join(ROOT, 'build', 'state.json')
 VENV = os.path.join(ROOT, '.venv'); VPY = os.path.join(VENV, 'Scripts', 'python.exe') if os.name == 'nt' else os.path.join(VENV, 'bin', 'python')
 CORE = ['cc.py', 'scene.py', 'scene2.py', 'route.py', 'terrain3.py']                                        # the shape of the valley
-FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'flight.py', 'fly_shots.py']       # the route, the cameras and the shot list
+FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'flight.py', 'fly_shots.py']       # the route, the flight, the cameras and the shot list
 # name: (what it is, needs, scripts it depends on, commands (folder, arguments), results). All paths are inside film/
 STEPS = {
  'terrain':  ('where every boulder in the river lies', [], CORE, [('.', ['-c', 'import terrain3 as T; T.boulders()'])], ['boulders.npz']),
@@ -21,11 +21,11 @@ STEPS = {
  'trees':    ('nine kinds of trees and undergrowth', [], ['scene.py', 'assets/trees/*.py'], [('assets/trees', ['twigs.py']), ('assets/trees', ['trees.py', 'save'])], ['assets/trees/Valley trees.blend']),
  'river':    ('the simulated water', ['terrain'], CORE+['assets/river/*.py', 'assets/river/swe.c'], [('assets/river', ['simulate.py', 'coarse']), ('assets/river', ['simulate.py', 'fine']), ('assets/river', ['simulate.py', 'demo']), ('assets/river', ['demo.py', 'build', 'River.blend'])], ['assets/river/river_full.npz', 'assets/river/River.blend']),
  'airframe': ('the F-16C Block 52', [], ['assets/airframe/*.py', 'fonts/*.ttf'], [('assets/airframe', ['airframe.py'])], ['assets/airframe/F-16C Block 52 airframe.blend']),
- 'cockpit':  ('cockpit, ejection seat, HUD', ['terrain'], FLIGHT+['instruments.py', 'assets/cockpit/*.py', 'assets/cockpit/fonts/*.ttf', 'assets/airframe/airframe.py', 'assets/pilot/sdf.py'], [('assets/cockpit', ['ck_tex.py']), ('assets/cockpit', ['cockpit.py', 'build']), ('assets/cockpit', ['fit_front.py'])], ['assets/cockpit/F-16 cockpit.blend']),
+ 'cockpit':  ('cockpit, ejection seat, HUD', ['terrain', 'flight'], FLIGHT+['instruments.py', 'assets/cockpit/*.py', 'assets/cockpit/fonts/*.ttf', 'assets/airframe/airframe.py', 'assets/pilot/sdf.py'], [('assets/cockpit', ['ck_tex.py']), ('assets/cockpit', ['cockpit.py', 'build']), ('assets/cockpit', ['fit_front.py'])], ['assets/cockpit/F-16 cockpit.blend']),
  'pilot':    ('pilot with simulated suit, helmet, mask, gloves', [], ['cc.py', 'scene.py', 'assets/pilot/*.py', 'assets/pilot/cloth.c', 'fonts/*.ttf'], [('assets/pilot', [s+'.py']) for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1')]+[('assets/pilot', ['pilot.py', '--save'])], ['assets/pilot/Fighter pilot.blend']),
  'bridge':   ('the cable-stayed bridge as its own file', [], CORE+['film3.py', 'bridge.py'], [('.', ['bridge.py', 'bridge'])], ['assets/bridge/Valley bridge.blend']),
- 'displays': ('HUD and instruments for every cockpit frame', ['terrain', 'cockpit'], FLIGHT+['instruments.py', 'displays.py', 'assets/cockpit/live.py', 'assets/cockpit/ck_lib.py'], [('.', ['displays.py'])], ['live4k/hud_0241.png', 'live4k/live_0816.jpg']),
- 'sound':    ('the rough sound track', ['terrain'], FLIGHT+['rig.py', 'instruments.py', 'sound.py', 'sound_geo.py'], [('.', ['sound_geo.py', '../build/geo.npz', '../build/geo.json']), ('.', ['sound.py', '../build/geo.npz', '../build/geo.json', '../renders/Valley run rough sound.wav', '.5'])], ['../renders/Valley run rough sound.wav']),
+ 'displays': ('HUD and instruments for every cockpit frame', ['terrain', 'flight', 'cockpit'], FLIGHT+['instruments.py', 'displays.py', 'assets/cockpit/live.py', 'assets/cockpit/ck_lib.py'], [('.', ['displays.py'])], ['live4k/hud_0241.png', 'live4k/live_0816.jpg']),
+ 'sound':    ('the rough sound track', ['terrain', 'flight'], FLIGHT+['rig.py', 'instruments.py', 'sound.py', 'sound_geo.py'], [('.', ['sound_geo.py', '../build/geo.npz', '../build/geo.json']), ('.', ['sound.py', '../build/geo.npz', '../build/geo.json', '../renders/Valley run rough sound.wav', '.5'])], ['../renders/Valley run rough sound.wav']),
 }
 def sha(name):
     h = hashlib.sha256()

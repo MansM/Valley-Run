@@ -1,8 +1,8 @@
 """Checks the flights of the film's pilot (step 2 of docs/plan.md) and draws build/flight/flight.png.   python film/sim/test_flight.py
-Needs film/flight.npz from pilot.py. Version 13 is only read here to compare; the film does not use the new flight yet."""
+Needs film/flight.npz from pilot.py. Version 13 is only read here to compare."""
 import math, os, subprocess, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
-import pilot as P, graph, flight as F, route as R, scene as S, terrain3 as T; from jet import DT
+import pilot as P, graph, version13 as F, route as R, scene as S, terrain3 as T; from jet import DT
 OUT = os.path.join(os.path.dirname(ROOT_), 'build', 'flight'); BAD = []; FOREST = {}; D = np.load(P.OUT); SB = P.SB
 def check(ok, what, value): print(f'{"ok  " if ok else "FAIL"}  {what:74} {value}'); ok or BAD.append(what)
 def take(nm): return {k[len(nm)+1:]: D[k] for k in D.files if k.startswith(nm+'_')}
@@ -54,12 +54,8 @@ def main():
     n = {k: 100*(f['burner'] > .02).mean() for k, f in zip(('valley', 'low', 'exit', 'sun'), A)}; print('      afterburner lit: '+', '.join(f'{k} {a:.0f} %' for k, a in n.items())+f"; throttle hand moves between {M['throttle'].min():.2f} and {M['throttle'].max():.2f}"); print(f'      {time.time()-t0:.0f} s of checking')
     # ---- beside version 13, over distance
     NW, OD, TH = graph.NEW, graph.OLD, graph.THIRD; m = (s > 0) & (s < SB+300); k = (F._s > 0) & (F._s < SB+300); X = lambda key: ('new flight', s[m]/1000, M[key][m], NW); Y = lambda a: ('version 13', F._s[k]/1000, a[k], OD); km = 'kilometres along the valley'
-    import shots3 as Q3, fly_shots as FS; hx, hy = [], []
-    for nm, dur, *_, fn in FS.get(Q3.Q):
-        if nm in ('02', '18', '19') or nm in ('14', '15', '16', '17'): continue
-        for t in np.linspace(0, dur, 30): c = fn(t, t/dur)[0].translation; hx.append(FS.S_OF[nm](t)/1000); hy.append(c.z-float(T.floor(c.x, c.y)))
-    i = np.argsort(hx); hx, hy = np.array(hx)[i], np.array(hy)[i]
+    hx = np.array([q/1000 for a, b, u, w in F.HEIGHTS for q in (a, b)]); hy = np.array([q for a, b, u, w in F.HEIGHTS for q in (u, w)])
     P_ = [dict(title='Bank', unit='degrees, + right wing down', x=km, y=(-100, 100), lines=[X('bank'), Y(F._b)]), dict(title='Load', unit='g', x=km, y=(0, 10), lines=[X('g'), Y(F._n)], limits=[(9, 'limit 9')]), dict(title='Beside the valley line', unit='metres, + right', x=km, y=(-20, 20), lines=[X('off'), Y(F._e)]),
           dict(title='Height above the valley floor', unit='metres', x=km, y=(0, 160), lines=[X('high'), ('version 13, set by each shot', hx, hy, OD)]), dict(title='Speed', unit='m/s', x=km, y=(235, 260), lines=[X('speed'), ('version 13', np.array([0, (SB+300)/1000]), np.array([250., 250.]), OD)]), dict(title='Throttle, afterburner and nozzle', unit='percent; nozzle estimated', x=km, y=(0, 105), lines=[('throttle', s[m]/1000, M['throttle'][m]*100, NW), ('nozzle opening', s[m]/1000, M['nozzle'][m]*100, TH)], limits=[(77, 'afterburner above 77')])]
-    print('graphs:', graph.sheet(os.path.join(OUT, 'flight.png'), 'Step 2: the pilot flies the valley, from the start to 300 m behind the bridge', 'Calculated by film/sim/pilot.py. The film still uses version 13.', P_, columns=2, w=840, h=290)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
+    print('graphs:', graph.sheet(os.path.join(OUT, 'flight.png'), 'The pilot flies the valley, from the start to 300 m behind the bridge', 'Calculated by film/sim/pilot.py, used by the film since version 14.', P_, columns=2, w=840, h=290)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
 if __name__ == '__main__': sys.exit(main())

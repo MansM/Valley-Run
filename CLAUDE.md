@@ -9,7 +9,7 @@ python build.py setup            # once: .venv with bpy (Blender as a Python mod
 python build.py                  # builds what is missing or whose scripts changed
 python build.py pilot            # one part and what it needs        --force = again, even if unchanged
 python build.py list             # state of every part: missing / changed / ready / found (copied in, not built here)
-python build.py check            # compares all parts with the numbers of version 13
+python build.py check            # compares all parts with the numbers in tools/reference.json
 ```
 Windows: use `py -3.13 build.py setup`. After that any Python can start `build.py`; it uses `.venv` by itself. No C compiler is needed: `ziglang` from requirements.txt is used (on Linux and macOS only if there is no gcc or clang; `VR_CC=zig` forces it).
 The complete build was tested on Linux. On Windows 11 every part was built and `build.py check` matched version 13, but over several runs, not yet in one go from a fresh clone. What failed there: `free()` on `_aligned_malloc` memory, deleting a file that is still open, and worker processes that get the `sys.path` bpy has changed. Fix such things for both systems.
@@ -35,8 +35,11 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `build.py` | the parts, their order, their inputs and results (table `STEPS`) |
 | `film/` | everything that makes the film; run scripts with this as the working folder |
 | `film/scene.py`, `route.py`, `scene2.py`, `terrain3.py` | helpers, course of the river, shape of the valley, boulders |
-| `film/flight.py` | flight simulation: bank, g, roll rate, nose angle. HUD, dials, control surfaces, pilot and sound all read from it |
-| `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word |
+| `film/sim/jet.c`, `jet.py` | the aircraft: flight computer, surfaces with real speed limits, engine, air forces from NASA data. It only gets stick, pedals and throttle and knows nothing about the valley, so a player could fly it. Keep it that way |
+| `film/sim/pilot.py` | the film's pilot: flies the valley with that aircraft and writes `flight.npz` (`build.py flight`, 1 s). Four takes: `main`, `low` (shot 02), `exit` (18), `sun` (19) |
+| `film/sim/test.py`, `test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in `film/sim/`. `version13.py` is the old flight, only for comparing |
+| `film/flight.py` | reads `flight.npz`. Cameras, HUD, dials, control surfaces, pilot and sound all get their numbers here |
+| `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word: every shot is a window in a take (table `PLACE`) |
 | `film/film3.py` | puts the valley, forest, rocks, water, haze and aircraft together; `FILES` lists the model files |
 | `film/rig.py`, `fx.py`, `near.py` | moving parts and pilot; spray, trails, water; shift to the zero point |
 | `film/instruments.py`, `displays.py` | HUD and instrument values, and their pictures for every frame (`live4k/`) |
@@ -44,9 +47,9 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/sound_geo.py`, `sound.py` | rough stereo sound from the real distances and speeds |
 | `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
 | `film/assets/<part>/` | model scripts: `airframe`, `cockpit`, `pilot`, `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
-| `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with version 13 |
+| `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with a known good build |
 
-Order when everything is built: terrain → rocks, river; trees; airframe; cockpit → displays; pilot; bridge; sound. `build.py` handles it.
+Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
 
 Inside the parts:
 - **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save`. After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
@@ -78,7 +81,9 @@ Inside the parts:
 - **River level too low**: a change of level needs hours to travel down 12 km of river, so a short simulation is not steady. `simulate.py` corrects the level in rounds and stops if the discharge is not the same everywhere.
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
-## Open points (version 13)
+## Open points (version 14)
+The flight engine is being built in steps, see `docs/plan.md`. Until step 4 the flame at the nozzle is always on, even when the dials show no afterburner, and the wings are stiff (bending and buffet: plan section 4.6, with NASA's measured values and the place for each part in the code); until step 5 the left hand and the throttle do not move.
+
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
 3. **Last shot, 41.5 to 43 s**: the tip of a tree sticks into the lower right corner.

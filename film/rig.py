@@ -87,9 +87,9 @@ class Rig:
                 for k, fn in DIAL.items(): o = s.dial[k]; key(o, f, quat=rest(o)@R(-fn(q), Z))
                 for o in s.ball: key(o, f, quat=rest(o)@R(bank, Z)@R(max(-20, min(20, pit))))
                 key(s.card, f, quat=rest(s.card)@R(q['hdg'], Z))
-            sq = R(d['da']*.40, Y)@R(1.0*min(d['n'], 8)-1); key(s.stick, f, quat=rest(s.stick)@sq); key(s.hand, f, loc=STICK-(sq@STICK), quat=sq)
+            sq = R(d['stick_roll']*3.5, Y)@R(d['stick_pitch']*3.5); key(s.stick, f, quat=rest(s.stick)@sq); key(s.hand, f, loc=STICK-(sq@STICK), quat=sq)
             # pilot: pressed down, thrown against the roll, straining and gasping (breath() also times the sound)
-            n = d['nm']; l = FS.state(nm, t-.06); b = breath(d['s'], d['rate']); tr = ss(4.5, 7., n)*(math.sin(t*88)+.7*math.sin(t*131+1))*.5*(1.6 if b['hold'] else .6); lean = -max(-1.4, min(1.4, l['pdot']*.00055+l['p']*.0016)); turn = -max(-1, min(1, d['bank']/70.))*ss(2., 5., n)
+            n = d['nm']; l = FS.state(nm, t-.06); b = breath(d['take'], d['t']); tr = ss(4.5, 7., n)*(math.sin(t*88)+.7*math.sin(t*131+1))*.5*(1.6 if b['hold'] else .6); lean = -max(-1.4, min(1.4, l['pdot']*.00055+l['p']*.0016)); turn = -max(-1, min(1, d['bank']/70.))*ss(2., 5., n)
             off, val = sag(n, tr, b); nod = NOD*(n-1)+tr*.75+4.2*b['gasp']; yaw = 9*turn+.5*tr; tilt = -.055*d['bank']+7.5*lean+.6*tr
             key(s.head, f, loc=PIV+off+Vector((.018*lean, 0, 0)), quat=R(yaw, Z)@R(tilt, Y)@R(nod))
             val.update({'Leaning': lean, 'Chest out': .9*b['air']*(1.15 if not b['hold'] else 1.)+.10*tr})
@@ -98,9 +98,9 @@ class Rig:
                     if nme in k.key_blocks: k.key_blocks[nme].value = v; k.key_blocks[nme].keyframe_insert('value', frame=f)
             if s.skin: q = s.skin.nodes['Strain'].outputs[0]; q.default_value = val['Strained']; q.keyframe_insert('default_value', frame=f)
 # ------------------------------------------------------------------ breathing
-def _breaths():
-    """list of (start, end, kind) along the flight in seconds. hold = strained breath under g, about 2.6 s; swap = quick exchange while still pulling; gulp = air out and in while the jet is unloaded in the roll; free = ordinary hard breathing"""
-    t, n = F.TAB['t']-F.TAB['t'][0]+F._s[0]/F.V, F.TAB['nm']; hi = n > 3.6; e = np.where(np.diff(hi.astype(int)) != 0)[0]+1; e = list(t[e]); 
+def _breaths(take):
+    """list of (start, end, kind) along one take in seconds. hold = strained breath under g, about 2.6 s; swap = quick exchange while still pulling; gulp = air out and in while the jet is unloaded in the roll; free = ordinary hard breathing"""
+    t, n = F.TAKES[take]['t'], F.TAKES[take]['nm']; hi = n > 3.6; e = np.where(np.diff(hi.astype(int)) != 0)[0]+1; e = list(t[e]); 
     if hi[-1]: e.append(t[-1])
     B = []; x = 0.
     for a, b in zip(e[::2], e[1::2]):
@@ -114,12 +114,12 @@ def _breaths():
         x = b
     while x < t[-1]+8: B.append((x, x+1.25, 'free')); x += 1.25
     return B
-BREATHS = _breaths()
-def breath(s, rate=1.):
-    x = s/F.V; b = next((q for q in BREATHS if q[0] <= x < q[1]), BREATHS[-1]); u = (x-b[0])/max(b[1]-b[0], .01)
+BREATHS = {k: _breaths(k) for k in F.TAKES}
+def breath(take, x):
+    B = BREATHS[take]; b = next((q for q in B if q[0] <= x < q[1]), B[0] if x < B[0][0] else B[-1]); u = (x-b[0])/max(b[1]-b[0], .01)
     if b[2] == 'hold': return dict(hold=True, air=.9-.1*u, gasp=0., kind='hold', u=u)
     if b[2] == 'gulp': return dict(hold=False, air=(.8*(1-u/.4) if u < .4 else 1.*(u-.4)/.6), gasp=math.sin(math.pi*u)*1.2, kind='gulp', u=u)
     if b[2] == 'swap': return dict(hold=False, air=.85*abs(math.cos(math.pi*min(u, 1))), gasp=math.sin(math.pi*u), kind='swap', u=u)
     return dict(hold=False, air=.5-.45*math.cos(2*math.pi*u), gasp=.15*math.sin(2*math.pi*u), kind='free', u=u)
 if __name__ == '__main__':
-    for b in BREATHS: print('%.2f-%.2f %s' % b, end='  ')
+    for b in BREATHS['main']: print('%.2f-%.2f %s' % b, end='  ')

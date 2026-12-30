@@ -18,8 +18,10 @@ N = int(12*SR); OFF = 6.                                            # source clo
 roar = shaped(N, [(5, -40), (25, -14), (60, -4), (130, 0), (260, -2), (600, -8), (1500, -15), (4000, -24), (9000, -34), (20000, -50)], 1)
 imp = np.zeros(N); k = rng.poisson(170*N/SR); imp[rng.integers(0, N, k)] = rng.lognormal(0, .75, k); t_ = np.arange(int(.012*SR))/SR; crack = fftconvolve(imp, np.exp(-t_/.0011)-.42*np.exp(-t_/.0032), 'full')[:N]; crack = hp(crack, 90); crack /= crack.std()      # afterburner crackle: sharp fronts, slow recoveries
 roar = roar*(1+.16*slow(N, 9, 2)); aft = roar+.42*crack; aft = np.tanh(aft*.55+.10*(aft*.55)**2)/.55
+DRY = .50                                                           # without afterburner: half as strong and no crackle (about 6 dB less)
 tone = sum(a*np.sin(2*np.pi*np.cumsum(f*(1+.0022*slow(N, 14, 3+i)))/SR) for i, (f, a) in enumerate(((1180, .5), (1790, .8), (2950, .5), (3420, .25)))); fwd = .55*shaped(N, [(100, -30), (500, -8), (1400, 0), (3200, -3), (6000, -14), (12000, -50)], 5)+.35*tone; fwd = lp(fwd, 6000, 4)
 VER = {'near': (lp(aft, 14000), fwd), 'mid': (lp(aft, 3200), lp(fwd, 3200)), 'far': (lp(aft, 900), lp(fwd, 1100))}
+PLAIN = dict(near=lp(roar, 14000), mid=lp(roar, 3200), far=lp(roar, 900))
 def pick(x, tau): i = (tau+OFF)*SR; i = np.clip(i, 0, N-2); j = i.astype(int); f = i-j; return x[j]*(1-f)+x[j+1]*f
 D = lambda th: db(np.interp(th, [0, 40, 70, 90, 115, 140, 165, 180], [-25, -22, -15, -7, -1, 0, -3, -5]))     # jet noise points backwards
 DF = lambda th: db(np.interp(th, [0, 40, 80, 110, 180], [-2, 0, -8, -24, -40]))                              # intake whine points forwards
@@ -29,8 +31,8 @@ def heard(nm, dur, rate=1., gain=1., early=0.):
     pos = lambda q: np.stack([np.interp(q, gt, J[:, i]) for i in range(3)], 1)
     for _ in range(40): m = (lo+hi)/2; late = m+np.linalg.norm(cam-pos(m), axis=1)/c > tc; hi = np.where(late, m, hi); lo = np.where(late, lo, m)
     p = pos(lo); d = cam-p; r = np.linalg.norm(d, axis=1); fw = np.stack([np.interp(lo, gt, Fw[:, i]) for i in range(3)], 1); th = np.degrees(np.arccos(np.clip((d*fw).sum(1)/r/np.linalg.norm(fw, axis=1), -1, 1))); rt = np.stack([np.interp(tc, gt, Rt[:, i]) for i in range(3)], 1); pan = -(d*rt).sum(1)/r
-    I = lambda a: np.interp(t, tc, a); tau, r_, th_, pan_ = I(lo)*rate, I(r), I(th), I(pan)*.8; w1 = ease((r_-60)/240); w2 = ease((r_-350)/900); W = {'near': 1-w1, 'mid': w1*(1-w2), 'far': w1*w2}; x = 0
-    for k, (a, b) in VER.items(): x = x+W[k]*(pick(a, tau)*D(th_)+.30*pick(b, tau)*DF(th_))
+    I = lambda a: np.interp(t, tc, a); tau, r_, th_, pan_ = I(lo)*rate, I(r), I(th), I(pan)*.8; lit = np.clip(np.interp(I(lo), gt, G[f'{nm}_b']), 0, 1)**.5; w1 = ease((r_-60)/240); w2 = ease((r_-350)/900); W = {'near': 1-w1, 'mid': w1*(1-w2), 'far': w1*w2}; x = 0
+    for k, (a, b) in VER.items(): x = x+W[k]*((pick(a, tau)*lit+pick(PLAIN[k], tau)*(1-lit)*DRY)*D(th_)+.30*pick(b, tau)*DF(th_))
     x = x*(26/np.maximum(r_, 13.))**.92*gain
     # air torn open by the pass itself
     near = np.linalg.norm(np.stack([np.interp(t, gt, Cm[:, i]-J[:, i]) for i in range(3)], 1), axis=1); x = x+.55*bp(rng.normal(0, 1, n), 160, 2600)*np.clip((17/np.maximum(near, 9.))**2.2, 0, 1.4)*(nm not in ('03', '12', '01')); a = (pan_+1)*np.pi/4; return np.stack([x*np.cos(a), x*np.sin(a)], 1)*1.414
@@ -49,9 +51,9 @@ def series(nm, k, dur): t = np.arange(int(dur*SR))/SR; return np.interp(t, G[f'{
 def stereo(a, b, w=.6): m = (a+b)/2; return np.stack([m*(1-w)+a*w, m*(1-w)+b*w], 1)
 def wind(n, seed, pts=((20, -16), (70, -4), (180, 0), (500, -4), (1400, -11), (4000, -22), (12000, -42))): return stereo(shaped(n, pts, seed), shaped(n, pts, seed+1), .7)*(1+.13*slow(n, 11, seed+2))[:, None]
 def outside(nm, dur, t0, eng=.55, air=.8, crackle=0.):
-    n = int(dur*SR); g = series(nm, 'n', dur); p = np.abs(series(nm, 'p', dur)); q = int((OFF+t0*.13 % 2)*SR) % (N-n-1); e = lp(aft[q:q+n], 700)*eng+crackle*aft[q:q+n]; buf = 1+(.05+.045*np.clip(g-2, 0, 6))*slow(n, 26, int(t0*7)+3); return (wind(n, int(t0*10)+20)*air*(.8+.035*g+.0009*p)[:, None]*.35+e[:, None]*.5)*buf[:, None]
+    n = int(dur*SR); g = series(nm, 'n', dur); p = np.abs(series(nm, 'p', dur)); q = int((OFF+t0*.13 % 2)*SR) % (N-n-1); lit = np.clip(series(nm, 'b', dur), 0, 1)**.5; e = (lp(aft[q:q+n], 700)*eng+crackle*aft[q:q+n])*(DRY+(1-DRY)*lit); buf = 1+(.05+.045*np.clip(g-2, 0, 6))*slow(n, 26, int(t0*7)+3); return (wind(n, int(t0*10)+20)*air*(.8+.035*g+.0009*p)[:, None]*.35+e[:, None]*.5)*buf[:, None]
 def cockpit(nm, dur, t0):
-    n = int(dur*SR); g = series(nm, 'n', dur); p = series(nm, 'p', dur); ap = np.abs(p); q = int((OFF+t0*.17 % 2)*SR) % (N-n-1); rum = lp(aft[q:q+n], 210)*.62+lp(roar[q:q+n], 95)*.35
+    n = int(dur*SR); g = series(nm, 'n', dur); p = series(nm, 'p', dur); ap = np.abs(p); q = int((OFF+t0*.17 % 2)*SR) % (N-n-1); lit = np.clip(series(nm, 'b', dur), 0, 1)**.5; rum = (lp(aft[q:q+n], 210)*.62+lp(roar[q:q+n], 95)*.35)*(.7+.3*lit)            # inside, the afterburner is more felt than heard
     hiss = stereo(shaped(n, [(100, -40), (500, -12), (1300, -3), (3000, 0), (6500, -7), (14000, -26)], int(t0*10)+60), shaped(n, [(100, -40), (500, -12), (1300, -3), (3000, 0), (6500, -7), (14000, -26)], int(t0*10)+61), .5); air = wind(n, int(t0*10)+70, ((25, -20), (90, -3), (220, 0), (600, -8), (1500, -20), (6000, -44)))
     b = 1+(.04+.075*np.clip(g-2.2, 0, 6))*slow(n, 23, int(t0*7)+9); x = rum[:, None]*b[:, None]*.44+hiss*.040+air*(.075+.012*np.clip(g-1, 0, 8)+.00022*ap)[:, None]*b[:, None]
     kn = np.maximum(np.gradient(g, 1/SR), 0); suit = bp(rng.normal(0, 1, n), 900, 5200)*np.clip(lp(kn, 6)/14, 0, 1)*.13; x += suit[:, None]                                                      # the g-suit filling
@@ -92,7 +94,7 @@ def pilot():
         elif k == 'gulp':
             q = L*.42; put(y, breathn(.030, 1300, 3000, s, .002, .02), a, .9); put(y, grunt(q*.72, r.uniform(140, 160), AH, s+1, .9, .55, .6), a+.012, 1.35); put(y, breathn(q, 420, 1900, s+2, .02, q*.6), a+.03, .50); put(y, breathn(L-q-.04, 750, 3000, s+3, .09, .05, .9), a+q+.02, .72); put(v, breathn(L-q-.04, 2200, 6000, s+4, .08, .05), a+q+.02, .16)
         else:
-            h = ease((a-34)/2) if a > 30 else 0.; q = L*.50; put(y, breathn(q, 380, 1700, s, .05, q*.6), a, .30+.22*h); h > 0 and put(y, grunt(q*.6, r.uniform(112, 130), UH, s+1, 1.3, .3, .5), a+.02, .42*h); put(y, breathn(L-q-.06, 800, 2800, s+2, .10, .08, .7), a+q+.03, .26+.20*h); put(v, breathn(L-q-.06, 2200, 6000, s+3, .08, .06), a+q+.03, .06)
+            h = ease((a-33)/2) if a > 30 else 0.; q = L*.50; put(y, breathn(q, 380, 1700, s, .05, q*.6), a, .30+.22*h); h > 0 and put(y, grunt(q*.6, r.uniform(112, 130), UH, s+1, 1.3, .3, .5), a+.02, .42*h); put(y, breathn(L-q-.06, 800, 2800, s+2, .10, .08, .7), a+q+.03, .26+.20*h); put(v, breathn(L-q-.06, 2200, 6000, s+3, .08, .06), a+q+.03, .06)
         k != 'hold' and put(v, breathn(.012, 1500, 5000, s+6, .001, .008), a+(L*.45), .22)                          # valve click
     y = mask(y/np.abs(y).max()*1.6)+v; return y/np.abs(y).max()
 VOICE = pilot()
@@ -101,7 +103,7 @@ def river(dur, seed, g=1.): n = int(dur*SR); a = shaped(n, [(60, -30), (250, -10
 def whump(d=.34, seed=1, f=62): n = int(d*SR); t = np.arange(n)/SR; x = np.sin(2*np.pi*(f*t-28*t*t))*np.exp(-t/.075)*ease(t/.008); return x*.9+bp(np.random.default_rng(seed).normal(0, 1, n), 180, 2200)*np.exp(-t/.055)*ease(t/.012)*.55
 # ------------------------------------------------------------------ every shot, cut with the picture
 TAIL = .02; total = sum(d for _, d in SHOTS); mix = np.zeros((int((total+2)*SR), 2)); stems = {k: np.zeros_like(mix) for k in ('jet', 'cockpit', 'pilot', 'valley')}; t0 = 0.
-SOUT = {'04': 10., '05': 12.5, '09': 21.5, '13': 33.2, '17': (META['SB']-74.5)/250}
+SOUT = {k: META['start'][k] for k in ('04', '05', '09', '13', '17')}               # where these shots are in the main flight, seconds
 def add(stem, x, at, d=None, fi=.008, fo=.02):
     n = len(x); x = x*np.minimum(ease(np.arange(n)/SR/fi), ease((n-np.arange(n))/SR/fo))[:, None]; i = int(at*SR); m = min(n, len(mix)-i); stems[stem][i:i+m] += x[:m]
 for nm, d in SHOTS:
