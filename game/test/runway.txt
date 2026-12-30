@@ -1,0 +1,20 @@
+# the test pilot takes off towards the valley, then lands and stops
+0 start 0
+1 takeoff -
+8 view 1
+8 cam 120 6 1500
+11.5 shot roll
+15.2 shot rotate
+19 shot climbing
+20 cam 0 0 0
+22 start 3
+22 land -
+22 view 1
+30 shot approach_cockpit
+70 shot short_final
+92 shot flare
+93 view 1
+93 cam 130 5 1600
+102 shot rolling_out
+140 shot stopped
+146 quit

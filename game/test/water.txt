@@ -1,0 +1,12 @@
+0 start 1
+0.1 eye 385 345 24 425 455 11 60
+1.6 shot rapids
+1.7 eye 400 395 14.5 418 430 11 60
+2.6 shot close
+2.7 eye -140 2480 60 -300 2640 125 60
+3.5 shot cables
+3.6 start 0
+3.6 eye
+3.7 look 0 -20
+4.6 shot runway
+4.7 quit

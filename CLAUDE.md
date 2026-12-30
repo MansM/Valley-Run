@@ -37,7 +37,7 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/scene.py`, `route.py`, `scene2.py`, `terrain3.py` | helpers, course of the river, shape of the valley, boulders |
 | `film/sim/jet.c`, `jet.py` | the aircraft: flight computer, surfaces with real speed limits, engine, air forces from NASA data. It only gets stick, pedals and throttle and knows nothing about the valley, so a player could fly it. Keep it that way |
 | `film/sim/pilot.py` | the film's pilot: flies the valley with that aircraft and writes `flight.npz` (`build.py flight`, 1 s). Four takes: `main`, `low` (shot 02), `exit` (18), `sun` (19) |
-| `film/sim/test.py`, `test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in `film/sim/`. `version13.py` is the old flight, only for comparing |
+| `film/sim/test.py`, `test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in `film/sim/`. `version13.py` is the old flight, only for comparing. `jet.c` also flies the game (landing gear, ground), see below |
 | `film/wing_bend.py` | how far the wings bend, measured by NASA on an F-16C. Used by the model, `flight.py` and `fx.py` |
 | `film/flight.py` | reads `flight.npz`. Cameras, HUD, dials, control surfaces, pilot and sound all get their numbers here |
 | `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word: every shot is a window in a take (table `PLACE`) |
@@ -57,6 +57,32 @@ Inside the parts:
 - **cockpit**: `ck_tex.py` → `cockpit.py build` → `fit_front.py`. `cockpit.py` uses `airframe.py` and `pilot/sdf.py`. `grips.py` makes throttle and stick; the throttle's shape is in `pilot/throttle_shape.py`, because the glove closes round it: after a change there, build cockpit and pilot. `seat_aces.py` is the ejection seat, `live.py` draws HUD and displays.
 - **river**: `simulate.py coarse`, `fine`, `demo` (shallow-water solver `swe.c`) → `demo.py build`. The film uses `river_full.npz` and the water material in `River.blend`. Details: `film/assets/river/README.md`.
 - **rocks**: `rocks.py all`. **trees**: `twigs.py` (renders twigs to a texture sheet) → `trees.py save`.
+
+## The game (Unreal Engine 5.9, folder `game/`)
+The same jet, cockpit and valley, flown with an Xbox controller or the keyboard. Plan, controls and test results: `docs/plan.md`, section 11. It reads the finished parts of the film and never changes them, so run `python build.py` first.
+```
+python game/game.py build        # makes what is missing or changed, in the right order; build <part> = one part and what it needs
+python game/game.py list         # state of every part
+python game/game.py play         # starts the game
+python game/game.py test game/test/valley.txt 2560x1440     # plays a test script without a window; pictures and numbers in game/Saved/Test/<name>
+python game/game.py package      # a folder with ValleyRun.exe that runs without the editor
+```
+| where | what |
+|---|---|
+| `game/game.py` | the parts, their order and results (table `STEPS`), starting, testing, packaging |
+| `game/Source/ValleyRun/` | C++: `JetLib` (door to `film/sim/jet.c`, compiled from there), `VRJet` (controls, ground contact, crash, moving parts, cameras, test pilots), `Live` (HUD and displays, a port of `live.py`), `VRLand` (plants the trees), `VRSound`, `VRMode` (menu, test scripts; the commands are listed in `VRMode.h`) |
+| `game/models/` | run in Blender: `bake.py` bakes the film's materials into textures, `jet_parts.py` cuts out the gear doors, `gear.py` is the landing gear, `bridge.py`, `plants.py` |
+| `game/world/` | `land.py` the land as a function of place (the film's ground, 10 km more river, a plain), `make_world.py` heights, trees, water, map, `airfield.py` |
+| `game/sound/make_sound.py` | all sounds |
+| `game/tools/ue_*.py` | run inside Unreal: import, materials, level |
+| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
+
+- **Nothing is made by hand in the Unreal editor.** `game/Content` is not in git and is overwritten by the next build. Change the scripts instead.
+- **`film/sim/jet.c` serves both.** Everything for the game hangs on `JetGear`; the film passes 0. After a change there, check that the film's flight stays the same (compare `flight.npz`), and run `game/test/test_gear.py`.
+- Structures in `jet.c` and `JetLib.h` must match; the game stops at the start if they don't.
+- Directions: film x east, y north, metres → Unreal X = y, Y = x, centimetres. A model that comes through glTF is turned by 90 degrees (`VR::` functions in `JetLib.h`).
+- The conifers and leaf trees come with Unreal 5.9 (plugin Procedural Vegetation Editor) and need `r.Nanite.Foliage`. `-VROwnTrees` shows the film's trees.
+- Unreal's editor build wants the .NET Framework SDK, although it does not use it here; `game.py` offers an empty stand-in if it is missing. Visual Studio 2026's compiler 14.51 is blocked by Unreal 5.9, the one of Visual Studio 2022 works.
 
 ## Rules
 - Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
@@ -94,6 +120,13 @@ The flight engine is being built in steps, see `docs/plan.md`. Since version 16 
 4. **HUD at 24 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
 5. **Sound** is a rough version. Wanted: real F-16 recordings, a real pilot voice with the G-strain breathing, possibly 5.1.
 6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `film/assets/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
+
+## Open points of the game
+1. Nobody has judged the feel of the controls and the sounds yet.
+2. Estimates in the flight model: section 11.3 of the plan.
+3. The high ground away from the valley is plain; the film never shows it.
+4. One shape of conifer and one of leaf tree, turned and scaled. Unreal can grow more (`ProceduralVegetationEditorSubsystem`).
+5. No weapons, damage, wind, weather or other traffic.
 
 ## How the owner likes to work
 - Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.

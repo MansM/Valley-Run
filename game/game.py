@@ -9,6 +9,7 @@
   python game/game.py py <script> [...]  runs a Python script inside Unreal, without a window
   python game/game.py test <script> [1920x1080]  plays a test script of game/test without a window; pictures and numbers in game/Saved/Test
   python game/game.py play               starts the game
+  python game/game.py package            makes a folder with ValleyRun.exe that runs without the editor
 Unreal is looked up in the list of the Epic launcher; VR_UE=<folder> overrides that."""
 import glob, json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); PROJECT = os.path.join(HERE, 'ValleyRun.uproject'); LOG = os.path.join(ROOT, 'build', 'logs')
@@ -47,11 +48,16 @@ def test(script, *a):
     """plays a test script (game/test/*.txt) in the game without the editor's windows, 60 pictures a second of game time; results in game/Saved/Test"""
     res = next((q for q in a if q[0].isdigit() and 'x' in q), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
     world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
+def package(*a):
+    """a folder that runs on its own: renders/Valley Run game. The first time takes long, because every material is compiled for it"""
+    out = os.path.join(ROOT, 'renders', 'Valley Run game'); r = run(['cmd', '/c', os.path.join(UE, 'Engine', 'Build', 'BatchFiles', 'RunUAT.bat'), 'BuildCookRun', f'-project={PROJECT}', '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed', '-archive', f'-archivedirectory={out}', '-skipbuildeditor', '-nop4', '-utf8output', '-unattended', '-nodebuginfo'], 'game_package.log', environment(), lambda q: any(w in q for w in ('ERROR', 'Error:', 'BUILD SUCCESSFUL', 'BUILD FAILED', 'AutomationTool exiting')))
+    e = glob.glob(os.path.join(out, '*', 'ValleyRun.exe')); print('ready: '+e[0] if e else 'no ValleyRun.exe'); return r
 def play(*a): return subprocess.Popen([os.path.join(BIN, 'UnrealEditor.exe'), PROJECT, '-game', '-fullscreen', *a]) and 0
 # ------------------------------------------------------------------ build: name: (what, needs, scripts it depends on, commands, results). Paths from the root of the repository
 BAKE = ['game/models/bake.py']; LAND = ['game/world/land.py', 'film/scene.py', 'film/route.py', 'film/terrain3.py']; EXP, CON = 'game/export/', 'game/Content/'; FA = 'film/assets/'
 STEPS = {
  'bake cockpit': ('cockpit of the film, textures for Unreal', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'cockpit')], [EXP+'cockpit/parts.json']),
+ 'bake panel': ('front panel of the cockpit, sharp enough to read', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'panel')], [EXP+'panel/parts.json']),
  'bake seat': ('ejection seat', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'seat')], [EXP+'seat/parts.json']),
  'bake pilot': ('pilot', [], BAKE+[FA+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'pilot/parts.json']),
  'bake airframe': ('outside of the jet and landing gear', [], BAKE+['game/models/jet_parts.py', 'game/models/gear.py', FA+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'airframe/parts.json', EXP+'gear/parts.json']),
@@ -59,10 +65,12 @@ STEPS = {
  'plants': ('trees and boulders of the film', [], ['game/models/plants.py', FA+'trees/*.py', FA+'rocks/*.py'], [('blender', 'game/models/plants.py')], [EXP+'plants/plants.json']),
  'land': ('land, water, forest, map', [], LAND+['game/world/make_world.py'], [('python', 'game/world/make_world.py')], [EXP+'world/'+f for f in ('height_south.png', 'height_north.png', 'mask.png', 'far.glb', 'river.json', 'trees.bin', 'stones.bin', 'world.json', 'valley_map.png')]),
  'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
+ 'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
  'code': ('C++ code with film/sim/jet.c', [], ['game/Source/ValleyRun/*', 'film/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
- 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json']),
+ 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json', CON+'Jet/panel/Panel.uasset']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
+ 'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),
  'level': ('the level', ['ground', 'forest', 'jet'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
 }
 FILM_PARTS = [FA+f for f in ('cockpit/F-16 cockpit.blend', 'pilot/Fighter pilot.blend', 'airframe/F-16C Block 52 airframe.blend', 'bridge/Valley bridge.blend', 'trees/Valley trees.blend', 'rocks/River rocks.blend', 'river/river_full.npz')]+['film/boulders.npz']
@@ -88,7 +96,7 @@ def step(c, log):
     if kind == 'compile': return compile()
     if kind == 'unreal': return py(*a)
     vpy = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe'); os.path.exists(vpy) or sys.exit('Run "python build.py setup" first.')
-    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'BRIDGE', 'PLANTS')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
+    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'BRIDGE', 'PLANTS', 'SOUND')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
 def build(*a):
     force = '--force' in a; names = [q for q in a if not q.startswith('-')]; gone = [p for p in FILM_PARTS if not os.path.exists(os.path.join(ROOT, p))]
     if gone: sys.exit('The game uses parts of the film that are not built yet. Run "python build.py" first. Missing:\n  '+'\n  '.join(gone))
@@ -110,5 +118,5 @@ def build(*a):
 def listing(): st = load(); [print(f'{n:14} {status(n, st):8} {STEPS[n][0]}') for n in STEPS]; return 0
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in ('build', 'list', 'compile', 'py', 'test', 'play'): print(__doc__); sys.exit(0 if not a else 1)
+    if not a or a[0] not in ('build', 'list', 'compile', 'py', 'test', 'play', 'package'): print(__doc__); sys.exit(0 if not a else 1)
     sys.exit({'list': listing}.get(a[0], globals().get(a[0]))(*a[1:]))

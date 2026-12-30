@@ -12,7 +12,7 @@ struct FJetPart
 {
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Still; UPROPERTY() TObjectPtr<USkeletalMeshComponent> Soft;             // Soft: has shape keys
-	FVector Loc = FVector::ZeroVector; FQuat Rest = FQuat::Identity; TMap<FName, FName> Keys;                 // name in the film -> name of the morph target in Unreal
+	FVector Loc = FVector::ZeroVector; FQuat Rest = FQuat::Identity; FVector Axis = FVector(1, 0, 0); TMap<FName, FName> Keys;                 // name in the film -> name of the morph target in Unreal
 	USceneComponent* Get() const;
 };
 struct FStart { FString Name; double X = 0, Y = 0, Z = 0, Heading = 0, Speed = 0; bool Gear = false; };                // film coordinates, metres; speed 0 = parked
@@ -35,14 +35,15 @@ public:
 	double Lever = 0, Tipped = 0, FuelLb = 6900, GMax = 1, AglM = 0; bool InBurner = false, Outer = false, Crashed = false, OnGround = false, SBrakeOut = false, Warned = false; FString Message; double MessageTime = 0, CrashTime = 0; FPlayInput In;
 	bool Scripted = false; double ScriptThrottle = -1, CamAz = 0, CamEl = 0, CamDist = 0;                                 // set by the test script (VRTest)
 	FVector Point = FVector::ZeroVector; FString PointName; double EngineSpool() const { return Jet.S.Power; }
+	enum class ETask { None, Route, TakeOff, Land }; ETask Task = ETask::None; void Runway(FPlayInput& I); FVector RwC = FVector::ZeroVector; double RwH = 0, RwL = 2800, LandI = 0, TouchPitch = 0; bool Down = false;          // the runway: middle, degrees left of north, length
 	double Fov = 78, Auto = 0, AutoSpeed = 0; void Pilot(FPlayInput& I);                 // Auto: metres above the river; follows the route by itself (tests, demonstration)
 	UPROPERTY() TObjectPtr<USceneComponent> Root; UPROPERTY() TObjectPtr<USceneComponent> Model; UPROPERTY() TObjectPtr<UCameraComponent> Eye; UPROPERTY() TObjectPtr<UCameraComponent> Chase;
-	UPROPERTY() TObjectPtr<class AVRLand> Land; UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps;
+	double ViewAz() const { return LookAz; } UPROPERTY() TObjectPtr<class UVRSound> Sound; UPROPERTY() TObjectPtr<class AVRLand> Land; UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> GearMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps;
 private:
 	void ReadParts(); void ReadWorld(); void Input(double Dt); void Feel(); void Touch(const FVector& Was); void Animate(double Dt); void Look(double Dt); void Gauges(double Dt);
 	bool Trace(const FVector& FromFilm, const FVector& ToFilm, FHitResult& Hit) const;
 	void Turn(const TCHAR* Name, const FQuat& Q); void Key(const TCHAR* Name, FName K, double V); void Say(const FString& T, double Sec = 3);
-	double Pull = 0, BendL = 0, BendR = 0, BendVL = 0, BendVR = 0, WasP = 0, HeadG = 1, LookAz = 0, LookEl = 0, Clock = 50778, Shake = 0, ViewTime = 0, Loose = 0; bool WasRight = false, ChaseNew = true; FVector ChaseDir = FVector::ForwardVector; FVector Head = FVector::ZeroVector; TArray<double> Bend;
+	double Pull = 0, BendL = 0, BendR = 0, BendVL = 0, BendVR = 0, WasP = 0, HeadG = 1, LookAz = 0, LookEl = 0, Clock = 50778, LeverPos = 0, Shake = 0, ViewTime = 0, Loose = 0; bool WasRight = false, ChaseNew = true; FVector ChaseDir = FVector::ForwardVector; FVector Head = FVector::ZeroVector; TArray<double> Bend;
 	FLeg Legs[3]; void Gear(); void Put(const FString& Name, const FVector& Loc, const FQuat& Q);
 	double HandRail[6] = {-.3, .3, 0, 2.6, 0, .3}; FVector HeadZero = FVector::ZeroVector;
 };

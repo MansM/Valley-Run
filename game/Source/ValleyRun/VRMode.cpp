@@ -16,13 +16,14 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "VRJet.h"
+#include "VRSound.h"
 
 AVRMode::AVRMode() { DefaultPawnClass = AVRJet::StaticClass(); HUDClass = AVRHud::StaticClass(); PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.bTickEvenWhenPaused = true; }
 void AVRMode::BeginPlay()
 {
 	Super::BeginPlay(); FString F; if (!FParse::Value(FCommandLine::Get(), TEXT("VRTest="), F)) return; FString T; if (!FFileHelper::LoadFileToString(T, *F)) { UE_LOG(LogTemp, Error, TEXT("VR: no test script %s"), *F); return; }
 	TArray<FString> L; T.ParseIntoArrayLines(L); for (const FString& S : L) { FString A = S; int C; if (A.FindChar('#', C)) A.LeftInline(C); TArray<FString> W; A.ParseIntoArrayWS(W); if (W.Num() < 2) continue; FLine Q; Q.T = FCString::Atod(*W[0]); Q.What = W[1]; for (int I = 2; I < W.Num(); I++) Q.V.Add(W[I]); Script.Add(Q); }
-	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms\n");
+	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("sink,t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms\n");
 }
 void AVRMode::Do(const FLine& L, AVRJet* J)
 {
@@ -30,7 +31,9 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	if (W == TEXT("pitch")) I.Pitch = V(0); else if (W == TEXT("roll")) I.Roll = V(0); else if (W == TEXT("yaw")) I.Yaw = V(0); else if (W == TEXT("throttle")) J->ScriptThrottle = V(0); else if (W == TEXT("brake")) I.Brake = V(0) > 0; else if (W == TEXT("gear")) I.Gear = true; else if (W == TEXT("sbrake")) I.SBrake = true; else if (W == TEXT("view")) I.View = true; else if (W == TEXT("restart")) I.Restart = true; else if (W == TEXT("next")) I.Next = true;
 	else if (W == TEXT("start")) J->StartAt(int(V(0))); else if (W == TEXT("cam")) { J->CamAz = V(0); J->CamEl = V(1); J->CamDist = V(2); } else if (W == TEXT("look")) { J->CamAz = V(0); J->CamEl = V(1); J->CamDist = 0; } else if (W == TEXT("fov")) { J->Fov = V(0); J->Chase->SetFieldOfView(float(V(0))); } else if (W == TEXT("up")) I.Up = V(0); else if (W == TEXT("down")) I.Down = V(0);
 	else if (W == TEXT("place")) { FStart S; S.Name = TEXT("Test"); S.X = V(0); S.Y = V(1); S.Z = V(2); S.Heading = V(3); S.Speed = V(4); S.Gear = V(5) > 0; J->Starts.Add(S); J->StartAt(J->Starts.Num()-1); } else if (W == TEXT("console")) { FString C = FString::Join(L.V, TEXT(" ")); GEngine->Exec(GetWorld(), *C); }
-	else if (W == TEXT("auto")) { J->Auto = V(0); J->AutoSpeed = V(1); if (V(0) <= 0) I.Pitch = I.Roll = 0; }
+	else if (W == TEXT("auto")) { J->Auto = V(0); J->AutoSpeed = V(1); J->Task = V(0) > 0 ? AVRJet::ETask::Route : AVRJet::ETask::None; if (V(0) <= 0) I.Pitch = I.Roll = 0; }
+	else if (W == TEXT("menu")) { Menu.Begun = V(0) > 0; J->Outside(true); OpenMenu(J, true); }
+	else if (W == TEXT("takeoff")) J->Task = AVRJet::ETask::TakeOff; else if (W == TEXT("land")) J->Task = AVRJet::ETask::Land;
 	else if (W == TEXT("eye"))
 	{
 		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (L.V.Num() < 6) { C->SetViewTarget(J); return; } if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const FVector A = VR::World(FVector(V(0), V(1), V(2))), B = VR::World(FVector(V(3), V(4), V(5))); Free->SetActorLocationAndRotation(A, (B-A).Rotation()); Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > 6 ? float(V(6)) : 60.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free);
@@ -39,15 +42,31 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	else if (W == TEXT("sheet") && L.V.Num()) { UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Hud, Out, L.V[0]+TEXT("_hud.png")); UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Panel, Out, L.V[0]+TEXT("_panel.png")); }
 	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
 }
+// ---- menu: where to start; also the pause
+void AVRMode::OpenMenu(AVRJet* J, bool b)
+{
+	Menu.Open = b; if (b) { Menu.Items.Reset(); if (Menu.Begun) Menu.Items.Add(TEXT("Fly on")); for (const FStart& S : J->Starts) Menu.Items.Add(S.Name); Menu.Items.Add(TEXT("Quit")); Menu.At = 0; if (J->Sound) J->Sound->Hush(); } UGameplayStatics::SetGamePaused(this, b);
+}
+void AVRMode::Choose(AVRJet* J, APlayerController* C)
+{
+	const int First = Menu.Begun ? 1 : 0, K = Menu.At-First; if (Menu.At == Menu.Items.Num()-1) { UKismetSystemLibrary::QuitGame(this, C, EQuitPreference::Quit, false); return; } OpenMenu(J, false); if (K >= 0) { J->StartAt(K); J->Outside(false); Menu.Begun = true; }
+}
+void AVRMode::MenuKeys(AVRJet* J, APlayerController* C)
+{
+	auto Hit = [&](std::initializer_list<FKey> L) { for (const FKey& K : L) if (C->WasInputKeyJustPressed(K)) return true; return false; }; if (!Menu.Begun && !Menu.Open) { J->Outside(true); OpenMenu(J, true); return; }
+	if (Hit({EKeys::Gamepad_Special_Right, EKeys::Escape})) { if (Menu.Open) { if (Menu.Begun) OpenMenu(J, false); } else OpenMenu(J, true); return; } if (!Menu.Open) return;
+	const double Now = FPlatformTime::Seconds(), Y = C->GetInputAnalogKeyState(EKeys::Gamepad_LeftY); int D = Hit({EKeys::Gamepad_DPad_Down, EKeys::Down}) ? 1 : Hit({EKeys::Gamepad_DPad_Up, EKeys::Up}) ? -1 : 0; if (!D && FMath::Abs(Y) > .6 && Now > Repeat) { D = Y < 0 ? 1 : -1; Repeat = Now+.24; } if (FMath::Abs(Y) < .3) Repeat = 0;
+	if (D) { Menu.At = (Menu.At+D+Menu.Items.Num()) % Menu.Items.Num(); if (J->Sound) J->Sound->Once(TEXT("click"), .25f); } if (Hit({EKeys::Gamepad_FaceButton_Bottom, EKeys::Enter, EKeys::SpaceBar})) Choose(J, C);
+}
 void AVRMode::Tick(float Dt)
 {
 	Super::Tick(Dt); APlayerController* C = GetWorld()->GetFirstPlayerController(); AVRJet* J = C ? Cast<AVRJet>(C->GetPawn()) : nullptr; if (!J) return;
-	if (!Testing) { if (C->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || C->WasInputKeyJustPressed(EKeys::Escape)) UGameplayStatics::SetGamePaused(this, !UGameplayStatics::IsGamePaused(this)); return; }
+	if (!Testing) { MenuKeys(J, C); return; }
 	J->Scripted = true; if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
 	while (Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J);
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
 	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos();
-	Log += FString::Printf(TEXT("%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f\n"), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000);
+	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000);
 	Time += Dt;
 }
 
@@ -56,13 +75,16 @@ void AVRHud::DrawHUD()
 	Super::DrawHUD(); AVRJet* J = Cast<AVRJet>(GetOwningPawn()); if (!J || !Canvas) return; const float K = Canvas->ClipY/1080.f; UFont* F = J->Live && J->Live->Fonts.Num() > 1 ? J->Live->Fonts[1].Get() : GEngine->GetMediumFont();
 	auto Put = [&](const FString& T, float X, float Y, float S, const FLinearColor& C, float An) { float W, H; GetTextSize(T, W, H, F, S*K); DrawText(T, FLinearColor(0, 0, 0, .55f*C.A), X-W*An+2*K, Y+2*K, F, S*K); DrawText(T, C, X-W*An, Y, F, S*K); };
 	const FLinearColor Wt(1, 1, 1, .92f), Gn(.45f, 1, .55f, .95f), Rd(1, .35f, .25f, 1);
-	if (J->Outer && !J->Crashed)
+	if (J->Outer && !J->Crashed && !UGameplayStatics::IsGamePaused(this))
 	{
 		const float X = 60*K, Y = Canvas->ClipY-190*K; const FJetGear& G = J->Jet.G; const bool Dn = G.Down[0] >= .99 && G.Down[1] >= .99 && G.Down[2] >= .99, Up = G.Down[0] <= 0 && G.Down[1] <= 0 && G.Down[2] <= 0;
 		Put(FString::Printf(TEXT("%4.0f KT   M %.2f"), J->Jet.Speed()*1.943844, J->Jet.O.Mach), X, Y, 2.0f, Wt, 0); Put(FString::Printf(TEXT("%5.0f FT  %4.1f G"), J->AglM*3.28084, J->Jet.O.G), X, Y+36*K, 2.0f, Wt, 0);
 		Put(J->InBurner ? FString::Printf(TEXT("AFTERBURNER %3.0f %%"), (J->Lever-.77)/.23*100) : FString::Printf(TEXT("POWER %3.0f %%"), J->Lever/.77*100), X, Y+72*K, 2.0f, J->InBurner ? FLinearColor(1, .7f, .3f) : Wt, 0); Put(FString::Printf(TEXT("FUEL %5.0f LB"), J->FuelLb), X, Y+108*K, 2.0f, J->FuelLb < 1200 ? Rd : Wt, 0);
 		if (!Up) Put(Dn ? TEXT("GEAR DOWN") : TEXT("GEAR MOVING"), X+330*K, Y+108*K, 2.0f, Dn ? Gn : Rd, 0); if (G.SBrake > 3) Put(TEXT("SPEED BRAKE"), X+330*K, Y+72*K, 2.0f, Wt, 0);
 	}
-	if (J->MessageTime > 0) Put(J->Message, Canvas->ClipX/2, Canvas->ClipY*.17f, 2.6f, Wt.CopyWithNewOpacity(float(FMath::Min(1., J->MessageTime*2))), .5f);
-	if (UGameplayStatics::IsGamePaused(this)) Put(TEXT("PAUSED"), Canvas->ClipX/2, Canvas->ClipY*.42f, 4, Wt, .5f);
+	if (J->MessageTime > 0 && !UGameplayStatics::IsGamePaused(this)) Put(J->Message, Canvas->ClipX/2, Canvas->ClipY*.17f, 2.6f, Wt.CopyWithNewOpacity(float(FMath::Min(1., J->MessageTime*2))), .5f);
+	const AVRMode* M = GetWorld()->GetAuthGameMode<AVRMode>(); if (!M || !M->Menu.Open) return;
+	DrawRect(FLinearColor(.01f, .015f, .02f, .62f), 0, 0, Canvas->ClipX*.44f, Canvas->ClipY); const float X = 90*K; Put(TEXT("VALLEY RUN"), X, 110*K, 5.2f, Wt, 0); Put(TEXT("F-16C  Block 52"), X, 200*K, 2.0f, Wt.CopyWithNewOpacity(.6f), 0);
+	for (int I = 0; I < M->Menu.Items.Num(); I++) { const bool S = I == M->Menu.At; if (S) DrawRect(FLinearColor(.2f, .75f, .35f, .28f), X-24*K, (296+I*52)*K, Canvas->ClipX*.44f-X-20*K, 46*K); Put(M->Menu.Items[I], X, (303+I*52)*K, 2.3f, S ? FLinearColor(.75f, 1, .8f) : Wt.CopyWithNewOpacity(.75f), 0); }
+	const TCHAR* Help[] = {TEXT("left stick      pitch and roll"), TEXT("RT / LT         throttle; RT again at full: afterburner"), TEXT("LB / RB         rudder, nose wheel"), TEXT("A               landing gear"), TEXT("X  /  hold B    speed brakes  /  brakes"), TEXT("Y               cockpit or outside"), TEXT("right stick     look, press: ahead"), TEXT("View  /  Menu   start again  /  this menu")}; for (int I = 0; I < 8; I++) Put(Help[I], X, Canvas->ClipY-(330-I*32)*K, 1.45f, Wt.CopyWithNewOpacity(.62f), 0);
 }

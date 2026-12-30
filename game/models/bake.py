@@ -5,10 +5,12 @@ Metres and jet axes as in the film (+X right wing, +Y nose, +Z up)."""
 import bpy, json, math, os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); FA = os.path.join(ROOT, 'film', 'assets'); OUT = os.path.join(ROOT, 'game', 'export')
 LIVE = ('Live ias', 'Live alt', 'Live oil', 'Live noz', 'Live rpm', 'Live ftit', 'Live fuel a', 'Live fuel b', 'Live main ball', 'Live standby ball', 'Live compass card')
-GLASS = {'F-16 HUD glass': 'HudGlass', 'F-16 HUD lens': 'Glass', 'F-16 Instrument glass': 'DialGlass', 'F-16 HUD exit lens': 'Glass', 'F-16 HUD symbols': 'HudSymbols', 'F-16 Live': 'Live', 'F-16 RWR': 'Rwr', 'F-16 Decal': 'Decal', 'F16 Canopy glass': 'Canopy', 'Pilot visor JHMCS': 'Visor'}       # these keep a material of their own
+GLASS = {'F-16 HUD glass': 'HudGlass', 'F-16 HUD lens': 'Glass', 'F-16 Instrument glass': 'DialGlass', 'F-16 HUD exit lens': 'Glass', 'F-16 HUD symbols': 'HudSymbols', 'F-16 Live': 'Live', 'F-16 RWR': 'Rwr', 'F-16 Decal': 'Decal', 'F16 Canopy glass': 'Canopy', 'Pilot visor JHMCS': 'Visor', 'Gear light': 'GearGreen', 'Gear lever lamp': 'GearRed'}       # these keep a material of their own
+PANEL = ('Main panel structure', 'MFD', 'Threat', 'Data entry', 'Standby', 'Misc arm', 'Engine gauges', 'Up-front', 'Centre pedestal', 'Eyebrow', 'Indexers', 'Left auxiliary', 'Right auxiliary')+LIVE          # what the player looks at all the time: a texture of its own, about 6 pixels a millimetre
 # file, collections, texture size, parts that move, how much sharper than the average (by start of the name)
 GROUPS = {
- 'cockpit': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, LIVE+('Side stick', 'Throttle grip', 'HUD_Glass', 'HUD_Symbols'), {'Live': 2.4, 'MFD': 2.2, 'Engine gauges': 2.4, 'Centre pedestal': 2.4, 'Standby': 2.4, 'Up-front': 2.2, 'Data entry': 2., 'Threat': 2., 'Misc arm': 2.2, 'Left aux': 2.2, 'Right aux': 2.2, 'Left console panels': 1.9, 'Right console panels': 1.9, 'Eyebrow': 1.8, 'Indexers': 1.8, 'Throttle': 1.5, 'Side stick': 1.5, 'Glareshield': 1.2, 'Cockpit tub': .7, 'Aft bulk': .4, 'Magnetic': .4, 'Rudder': .7}),
+ 'cockpit': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, ('Side stick', 'Throttle grip', 'HUD_Glass', 'HUD_Symbols'), {'Left console panels': 2.2, 'Right console panels': 2.2, 'Throttle': 1.7, 'Side stick': 1.7, 'Glareshield': 1.2, 'Cockpit tub': .7, 'Aft bulk': .4, 'Magnetic': .4, 'Rudder': .7}),
+ 'panel': ('cockpit/F-16 cockpit.blend', ['F16_Cockpit'], 8192, LIVE, {'Main panel': .5, 'Eyebrow': .8, 'Centre pedestal': .9}),
  'seat': ('cockpit/F-16 cockpit.blend', ['F16_Seat'], 4096, (), {'Seat rails': .5}),
  'pilot': ('pilot/Fighter pilot.blend', ['F16_Pilot'], 8192, ('Left hand', 'Right hand'), {'Left hand': 1.9, 'Right hand': 1.9, 'Flight suit': 1., 'Visor': .3, 'Eye': 2., 'Name tape': 1.5, 'Shoulder': 1.5}),
  'airframe': ('airframe/F-16C Block 52 airframe.blend', ['F16_Airframe', 'F16_Canopy', 'F16_Missiles'], 8192, None, {'Nozzle': .8, 'Augmentor': .6, 'Fan': .5, 'Intake': .8}),
@@ -124,6 +126,7 @@ def part(name, ob, group, info, where=None):
     info[name] = dict(file=file, group=group, loc=[round(v, 6) for v in l], quat=[round(v, 7) for v in q], keys=keys, materials=[m.name[3:] if m else None for m in o.data.materials], triangles=sum(len(p.vertices)-2 for p in o.data.polygons)); log('part', name, info[name]['triangles'], keys or '')
 def load(group):
     f, cols, size, move, sharp = GROUPS[group]; bpy.ops.wm.open_mainfile(filepath=os.path.join(FA, f)); ob = [o for c in cols for o in bpy.data.collections[c].all_objects if o.type == 'MESH']
+    if group in ('cockpit', 'panel'): ob = [o for o in ob if o.name.startswith(PANEL) == (group == 'panel')]
     for o in ob: o.hide_set(False); o.hide_viewport = o.hide_select = o.hide_render = False
     for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name.startswith('Studio')
     for o in ob:
@@ -131,18 +134,39 @@ def load(group):
         bpy.context.view_layer.objects.active = o
         for m in list(o.modifiers): o.modifiers.remove(m)                                 # the hooks only follow the head; at rest they do nothing
     return ob, size, move, sharp
+def gear_lever(ob):
+    """takes the landing gear lever and the three green lights out of the left auxiliary console, so that they can move and glow. They are found by their size and material -> {part: axis of its turn}"""
+    import bmesh; from mathutils import Vector; o = next(q for q in ob if q.name == 'Left auxiliary console'); me = o.data; b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table(); b.faces.ensure_lookup_table(); names = [m.name if m else '' for m in me.materials]; seen = set(); L = []
+    for v in b.verts:
+        if v.index in seen: continue
+        st, isle = [v], []; seen.add(v.index)
+        while st: q = st.pop(); isle.append(q); [(seen.add(e.other_vert(q).index), st.append(e.other_vert(q))) for e in q.link_edges if e.other_vert(q).index not in seen]
+        fs = {f.index for q in isle for f in q.link_faces}
+        if fs: c = np.array([q.co for q in isle]); L.append(dict(f=fs, c=c.mean(0), p=c, m=names[b.faces[next(iter(fs))].material_index], w=np.sort(np.linalg.svd(c-c.mean(0), full_matrices=False)[1]/math.sqrt(len(c)))))
+    d = lambda q: float(np.linalg.norm(q['p']-q['c'], axis=1).max())*1000; wheel = max((q for q in L if q['m'] == 'F-16 Rubber' and 14 < d(q) < 20), key=lambda q: len(q['f'])); n = np.linalg.svd(wheel['p']-wheel['c'], full_matrices=False)[2][2]; n = n if n[0] > 0 else -n; near = lambda q: float(np.linalg.norm(q['c']-wheel['c']))*1000
+    red = [q for q in L if q['m'] == 'F-16 Lamp' and near(q) < 14]; tube = [q for q in L if q['m'] == 'F-16 Metal' and np.linalg.norm(q['p']-wheel['c'], axis=1).min()*1000 < 14 and d(q) < 40]; green = [q for q in L if q['m'] == 'F-16 Lamp' and 3 < d(q) < 7.5 and near(q) > 30]; log('gear lever: tube', len(tube), 'red lamps', len(red), 'round lamps', [(round(d(q), 1), q['c'].round(3).tolist()) for q in green])
+    base = max(tube[0]['p'], key=lambda p: np.linalg.norm(p-wheel['c'])); top = sorted(green, key=lambda q: -q['c'][2])[:3]; nose = top[0]; lr = sorted(top[1:], key=lambda q: q['c'][0]); R = {}; b.free(); LM = {k: bpy.data.materials.new(k) for k in ('Gear light', 'Gear lever lamp')}
+    for m, c in ((LM['Gear light'], (.01, .06, .02)), (LM['Gear lever lamp'], (.35, .02, .01))): m.use_nodes = True; next(q for q in m.node_tree.nodes if q.type == 'BSDF_PRINCIPLED').inputs['Base Color'].default_value = (*c, 1)
+    for nm, isles, at, mat in (('Gear lever', [wheel, *tube, *red], base, None), ('Gear light nose', [nose], nose['c'], 'Gear light'), ('Gear light left', [lr[0]], lr[0]['c'], 'Gear light'), ('Gear light right', [lr[1]], lr[1]['c'], 'Gear light')):
+        ids = set().union(*(q['f'] for q in isles)); rid = set().union(*(q['f'] for q in red)); p = o.copy(); p.data = me.copy(); p.name = nm; bpy.context.scene.collection.objects.link(p); k = bmesh.new(); k.from_mesh(p.data); k.faces.ensure_lookup_table(); extra = len(p.data.materials); p.data.materials.append(LM[mat] if mat else LM['Gear lever lamp'])
+        for f in k.faces:
+            if (mat and f.index in ids) or (not mat and f.index in rid): f.material_index = extra
+        bmesh.ops.delete(k, geom=[f for f in k.faces if f.index not in ids], context='FACES'); at = Vector([float(x) for x in at]); bmesh.ops.translate(k, verts=k.verts, vec=-at); k.to_mesh(p.data); k.free(); p.location = p.location+at; ob.append(p); R[nm] = [round(float(x), 5) for x in n]; o_ids = globals().setdefault('_taken', set()); o_ids |= ids
+    k = bmesh.new(); k.from_mesh(me); k.faces.ensure_lookup_table(); bmesh.ops.delete(k, geom=[f for f in k.faces if f.index in globals()['_taken']], context='FACES'); k.to_mesh(me); k.free(); bpy.context.view_layer.update(); return R
 def main(group, size=None):
     os.makedirs(os.path.join(OUT, group), exist_ok=True); info = {}
     if group == 'airframe': sys.path.insert(0, HERE); import jet_parts; ob, sz, move, sharp = load(group); return jet_parts.run(sys.modules[__name__], ob, int(size or sz), sharp)
-    ob, sz, move, sharp = load(group); log(group, len(ob), 'objects', sum(len(o.data.polygons) for o in ob), 'faces'); bake(group, ob, int(size or sz), sharp); final_materials(ob, group)
+    ob, sz, move, sharp = load(group); more = gear_lever(ob) if group == 'panel' else {}; log(group, len(ob), 'objects', sum(len(o.data.polygons) for o in ob), 'faces'); bake(group, ob, int(size or sz), sharp); final_materials(ob, group)
     if group == 'pilot':
         head = [o for o in ob if o.parent and o.parent.name == 'Pilot_Head']; hands = [o for o in ob if o.name in move]; info['_head'] = [round(v, 6) for v in bpy.data.objects['Pilot_Head'].matrix_world.translation]; info['_rail'] = list(bpy.data.objects['Left hand']['rail'])
-        neck = [o for o in ob if o.name in ('Neck', 'Undershirt (hose)')]; body = [o for o in ob if o not in head and o not in hands and o not in neck]; [part(o.name, [o], group, info) for o in hands]; part('Head', head, group, info); part('Neck', neck, group, info); part('Body', body, group, info)
+        neck = [o for o in ob if o.name in ('Neck', 'Undershirt (hose)', 'Suit collar', 'Oxygen hose', 'Comms cord') or '(hose)' in o.name]          # hidden when the player looks out of the pilot's eyes
+        body = [o for o in ob if o not in head and o not in hands and o not in neck]; [part(o.name, [o], group, info) for o in hands]; part('Head', head, group, info); part('Neck', neck, group, info); part('Body', body, group, info)
     else:
         for n in move:
             o = bpy.data.objects.get(n)
             if o: part(n, [o], group, info)
             else: log('MISSING', n)
-        part({'cockpit': 'Cockpit', 'seat': 'Seat'}[group], [o for o in ob if o.name not in move], group, info)
+        for n, ax in more.items(): part(n, [bpy.data.objects[n]], group, info); info[n]['axis'] = ax
+        part({'cockpit': 'Cockpit', 'seat': 'Seat', 'panel': 'Panel'}[group], [o for o in ob if o.name not in move and o.name not in more], group, info)
     json.dump(info, open(os.path.join(OUT, group, 'parts.json'), 'w'), indent=1); log('done', group)
 if __name__ == '__main__': main(*sys.argv[sys.argv.index('--')+1:])

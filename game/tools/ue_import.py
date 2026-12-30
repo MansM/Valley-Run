@@ -16,6 +16,7 @@ def texture(path, dest, kind, size=None):
     if not t: log('NOT IMPORTED', path); return None
     t.set_editor_property('srgb', kind in ('colour', 'glow')); C = U.TextureCompressionSettings; t.set_editor_property('compression_settings', {'normal': C.TC_NORMALMAP, 'mask': C.TC_MASKS, 'grey': C.TC_GRAYSCALE}.get(kind, C.TC_BC7 if kind == 'colour' else C.TC_DEFAULT)); t.set_editor_property('lod_group', U.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if kind == 'normal' else U.TextureGroup.TEXTUREGROUP_WORLD); t.set_editor_property('mip_gen_settings', U.TextureMipGenSettings.TMGS_SHARPEN1 if kind == 'colour' else U.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
     if size: t.set_editor_property('max_texture_size', size)
+    if '/Jet/' in dest: t.set_editor_property('never_stream', True)          # always sharp in the cockpit
     EA.save_loaded_asset(t); return t
 # ------------------------------------------------------------------ materials
 class Mat:
@@ -76,6 +77,7 @@ def specials():
         fr = m('Fresnel', exponent=power, base_reflect_fraction=refl); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[c*.02 for c in col], 1)), metal=0., spec=.5, rough=rough, opacity=m('Add', {'A': fr, 'B': m('Constant', r=tint)}))
     glass('Canopy', .035, .02, 4.5, .03, (1.2, 1., .6)); glass('Glass', .03, .03, 4.); glass('DialGlass', .0, .025, 4.); glass('HudGlass', .02, .015, 4.5, .02, (.6, 1.2, .8))
     m = Mat(d+'/M_Visor', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); fr = m('Fresnel', exponent=3., base_reflect_fraction=.3); R['Visor'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.30, .15, .035, 1)), metal=1., rough=.09)
+    for n, c in (('GearGreen', (.02, 1., .16)), ('GearRed', (1., .04, .02))): m = Mat(f'{d}/M_{n}'); m.usage('NANITE'); R[n] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[q*.10 for q in c], 1)), rough=.3, glow=m('Multiply', {'A': m('Constant3Vector', constant=U.LinearColor(*c, 1)), 'B': m('ScalarParameter', parameter_name='Glow', default_value=0.)}))
     m = Mat(d+'/M_Rwr', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); p = os.path.join(FILM, 'assets', 'cockpit', 'tex', 'rwr.png')
     if os.path.exists(p): t = texture(p, '/Game/Jet/live', 'colour'); q = m('TextureSample', {'UVs': m('TextureCoordinate', coordinate_index=1)}, texture=t, sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Rwr'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .008, 1)), rough=.28, glow=m('Multiply', {'A': (q, 'RGB'), 'B': m('Constant', r=2.5)}))
     # afterburner: light only. UV 1: round the flame, along it (0 at the nozzle). Edges fade with the angle of view
@@ -118,14 +120,14 @@ def pick(slot, mats, group):
 def data():
     os.makedirs(os.path.join(DATA, 'Fonts'), exist_ok=True)
     for f in ('B612Mono-Regular.ttf', 'B612Mono-Bold.ttf', 'BarlowCondensed-SemiBold.ttf', 'OFL B612Mono.txt', 'OFL Barlow.txt'): shutil.copy(os.path.join(FILM, 'assets', 'cockpit', 'fonts', f), os.path.join(DATA, 'Fonts', f))
-    for g in ('airframe', 'gear', 'cockpit', 'seat', 'pilot'):
+    for g in ('airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot'):
         p = os.path.join(EXP, g, 'parts.json')
         if os.path.exists(p): shutil.copy(p, os.path.join(DATA, g+'.json'))
     for n, k in (('mfd_stores', 'colour'), ('valley_map', 'colour')):
         p = os.path.join(EXP, 'world', n+'.png'); p = p if os.path.exists(p) else os.path.join(FILM, 'assets', 'cockpit', 'tex', n+'.png')
         if os.path.exists(p): texture(p, '/Game/Jet/live', k)
 def main():
-    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Jet/special') else {n[2:]: EA.load_asset('/Game/Jet/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Jet/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
+    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Jet/special') else {n[2:]: EA.load_asset('/Game/Jet/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Jet/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
     for g in groups:
         if not os.path.exists(os.path.join(EXP, g, 'parts.json')): log('nothing exported for', g); continue
         m, _ = baked(g); log(g, 'textures'); models(g, {**mats, g: m, 'Decal': m})
