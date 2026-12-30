@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done and approved; steps 3 and 4 are approved too; step 5 is built, and the owner decides whether shot 04 shows it (6.5).** The film uses the new flight since version 14.
+Status: **approved. Steps 0, 1 and 2 are done and approved; steps 3 and 4 are approved too; step 5 is in the film since version 16 (6.5); step 6, the whole film, follows.** The film uses the new flight since version 14.
 
 ## 1. What we want
 
@@ -15,7 +15,7 @@ The film's pilot is a program. Later a player can take his place, without change
 | | Decision | Where it comes from |
 |---|---|---|
 | 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player | owner |
-| 2 | The 19 shots and about 46 seconds stay. Small timing changes are allowed | default, not objected to |
+| 2 | The 19 shots and about 46 seconds stay. Small timing changes are allowed. Changed on 30 December 2026: two shots added, 21 shots and 47.4 seconds (6.5) | default, not objected to; the change: owner |
 | 3 | If a move is not possible, the flying changes, not the physics. Exceptions are listed in this file | default, not objected to |
 | 4 | The code may become public, so no GPL code or data goes into the project | default, not objected to |
 | 5 | The flight engine is planned in detail; hillsides, Unreal and browser only in outline | default, not objected to |
@@ -303,12 +303,23 @@ Version 14: all 19 shots fly with the new flight. The whole film was rendered at
 
 ### 6.5 Step 5: the hands
 
-- **Left hand and throttle** slide along the quadrant to its own marks: idle, full power without afterburner, afterburner. The elbow, sleeve and cuff follow: both arm bones keep their length and the elbow moves as little as possible (`film/assets/pilot/arms.py`, shape keys `Throttle forward`, `Throttle back`).
+- **Left hand and throttle** swing along the curved rail in the side wall to its marks: idle, full power without afterburner (MIL), afterburner. The elbow, sleeve and cuff follow: both arm bones keep their length and the elbow moves as little as possible (`film/assets/pilot/arms.py`, shape keys `Throttle forward`, `Throttle back`, `Throttle tipped`).
+- **The step to the afterburner:** he pushes to full power, waits against the step for about a quarter of a second, tips the grip outboard by 14 degrees, slides across, lets it down and pushes on. This is part of the flight (`Lever` in `film/sim/pilot.py`, column `tipped`), so the engine lights at the right moment. It happens five times. The path of the flight changes by less than half a metre. An accident report of the US Air Force describes the outboard turn of the grip for the cutoff stop; that it is also needed for the afterburner, the angle and the times are ESTIMATES.
 - **Right hand:** the stick only tips up to 3.5 degrees, because the real one mainly measures force. Wrist and sleeve follow (`Stick back`, `Stick right`). Earlier the stick followed the flaperons and moved up to 7 degrees.
-- Checked with pictures: throttle far back, at full power and in full afterburner, and the stick in a hard roll. No gaps.
+- **Throttle and stick are new** (`film/assets/cockpit/grips.py`, shape of the throttle in `film/assets/pilot/throttle_shape.py`, because the glove closes round it). The first version was made for a distant view and looked wrong in a close-up. Outline and look come from the owner's photos and the drawings in the flight manual. Sizes and directions of the switches were measured on Spock's printable F-16 throttle (printables.com/model/552322, CC BY-NC); no file or part of it is in this project.
 - **Not included:** visible tension in the muscles of the right forearm. The sleeve hides it.
+- **Still to fix:** the gloved left hand on the throttle is not correct yet according to the owner. Parked for now, see the open points in `CLAUDE.md`.
 
-**The hands are not visible in any of the 19 shots.** They are just below the picture in shot 04, and 7 to 9 pixels wide through the canopy in shots 07, 10 and 14. Proposal: shot 04 starts with 1.1 seconds of close-up on the throttle, just when he pushes it from 72 % into full afterburner, and then cuts to the view it has now. The film stays 46 seconds long. The close-up would also cover the light stripes on the hillside in the first second.
+**In the film since version 16.** Up to version 15 no shot showed the hands. Shot 04 (2.5 s) became three shots, and shot 05 starts later:
+
+| Shot | Shows | Flight, seconds of the main take | Length |
+|---|---|---|---|
+| 04a | the push over the step, seen from above the throttle | 9.64 to 11.02 | 1.4 s |
+| 04b | the whole jet from inside the turn, the afterburner lights | 10.49 to 12.20 | 1.7 s |
+| 04 | over the pilot's shoulder, as before but later in the turn | 12.20 to 13.91 | 1.7 s (was 2.5) |
+| 05 | the pilot's face, as before | 13.46 to 14.58 | 1.1 s (was 2.0) |
+
+At three cuts up to about half a second of the flight is seen twice, so that the movement runs on over the cut. New sounds: the grip against and behind the step, and a thump when the afterburner lights.
 
 ## 7. What could go wrong
 

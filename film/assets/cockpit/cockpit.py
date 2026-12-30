@@ -5,7 +5,7 @@ Collections: F16_Cockpit, F16_Seat, both parented to the empty 'F-16 cockpit'. O
 import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import bpy, sys, os, math, time, numpy as np, addon_utils
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, ROOT_]
-from ck_lib import *; import ck_lib, ck_tex, live
+from ck_lib import *; import ck_lib, ck_tex, live, grips as GP
 from scipy.interpolate import PchipInterpolator as PC
 from mathutils import Vector
 E = np.array((0, 2.50, .865)); X, Y, Z = np.eye(3); RNG = np.random.default_rng(16)
@@ -345,9 +345,7 @@ def consoles():
     def blank(p): p.line([(-34, 0), (34, 0)], .2, (70, 72, 70))
     e1 = col(g, B, -1, -.3435, yb, ((82, fuel), (120, ext), (62, epu), (88, elec), (50, avtr), (110, ecm), (84, gvalve))); e2 = col(g, B, -1, -.2575, yb, ((82, jet), (100, aud1), (74, aud2), (48, mpo), (140, uhf), (70, gvalve), (80, blank))); print('left console ends', round(e1, 3), round(e2, 3))
     # throttle quadrant
-    g = Geo('Throttle quadrant'); F = frame((-.3545, 2.725, .300), X, Y); p = Panel(g, F, 64, 278, B, t=13, c=DGR, r=4, b=1.8, screws=5); g.use('Rubber', (.012, .012, .012), .6); prism(g, sub(p.F, 6, 0), rr(15, 238, 6, 4), .6, .2); p.line([(-6, 118), (-6, -118)], .4)
-    for v, t in ((-108, 'OFF'), (-78, 'IDLE'), (-20, ''), (38, 'MIL'), (52, ''), (112, 'MAX AB')): p.line([(-9, v), (-3, v)], .7); p.text(-19, v, t, 2.9)
-    p.text(-25, 0, 'THROTTLE', 3., rz=90); p.g.use('Paint', BLK, .5); p.text(23, -122, 'FRICTION', 2.2); lathe(g, sub(p.F, 23, -108), [(6, 0), (6, 9), (5, 10)], 20, flute=(.5, 0, 1))
+    g = Geo('Throttle quadrant'); F = frame((-.3545, 2.725, .300), X, Y); p = Panel(g, F, 64, 278, B, t=13, c=DGR, r=4, b=1.8, screws=5); p.text(14, 0, 'THROTTLE', 3., rz=90); p.g.use('Paint', BLK, .5); p.text(20, -122, 'FRICTION', 2.2); lathe(g, sub(p.F, 20, -108), [(6, 0), (6, 9), (5, 10)], 20, flute=(.5, 0, 1)); GP.install(A); GP.throttle(g)          # the rail in the side wall belongs to the grip
     # ---- right console
     g = Geo('Right console panels')
     def sens(p): p.text(0, 28, 'SNSR PWR', 3.); [p.tog(-30+20*i, 2, t, 'OFF', '', 1, sz=1.9) for i, t in enumerate(('LEFT HDPT', 'RIGHT HDPT', 'FCR', 'RDR ALT'))]
@@ -370,68 +368,8 @@ def consoles():
 def cushion(g, F, w, h, t, hf=None, nu=30, nv=30, p=7., lap=0.):
     u = np.linspace(-1, 1, nu); v = np.linspace(-1, 1, nv); u, v = np.sign(u)*(1-(1-abs(u))**1.7), np.sign(v)*(1-(1-abs(v))**1.7); U, V = np.meshgrid(u, v); e = np.clip(1-np.abs(U)**p, 0, 1)**.42*np.clip(1-np.abs(V)**p, 0, 1)**.42; W = -t+t*e+(hf(U, V)*e if hf is not None else 0); n = TF(F, np.stack([U*w/2, V*h/2, W], -1).reshape(-1, 3)).reshape(nv, nu, 3); grid(g, n)
 
-# ================================================================== throttle and side stick
+# ================================================================== throttle and side stick: see grips.py
 def sup(hx, hz, ex, n=28): a = np.linspace(0, TAU, n, endpoint=False); c, s = np.cos(a), np.sin(a); return hx*np.sign(c)*np.abs(c)**(2/ex), hz*np.sign(s)*np.abs(s)**(2/ex)
-def tab(rows, n): r = np.array(rows, float); t = np.linspace(0, len(r)-1, n); return PC(np.arange(len(r)), r)(t)
-def hat(g, F, r=5.5, c=(.030, .031, .032), h=6., n=4):
-    g.use('Rubber', SOOT, .5); lathe(g, F, [(r*1.25, -1), (r*1.25, .8), (r*.9, 1.4)], 20); g.use('Rubber', c, .4); a = np.linspace(0, TAU, 32, endpoint=False); R = r*(1-.20*np.abs(np.cos(a*n/2+math.pi/2))**3); o = np.c_[R*np.cos(a), R*np.sin(a)]; prism(g, F, o, h, 1., 1.); g.use('Rubber', tuple(q*.6 for q in c), .5); lathe(g, sub(F, 0, 0, h+1), [(r*.45, -.05), (r*.40, .5), (.05, .15)], 12)
-def _sdf():
-    import sys as _s; _s.path.append(ROOT_+'/assets/pilot'); import sdf; return sdf
-def solid(g, f, lo, hi, R, C, h=.0010, n=16000):
-    """mesh of a distance field given in the grip's own axes (metres), placed at C"""
-    S = _sdf(); v, F = S.surf(f, lo, hi, h); v, F = S.decimate(v, F, n); g.add(v@np.asarray(R).T+C, F)
-def poly2(P, y, z):
-    """signed distance to a polygon in the y-z plane"""
-    P = np.asarray(P, float)*mm; d = np.full(len(y), 1e9); s = np.zeros(len(y), bool); q = np.stack([y, z], 1).astype(float)
-    for a, b in zip(P, np.roll(P, -1, 0)):
-        e = b-a; w = q-a; t = np.clip(w@e/(e@e), 0, 1); d = np.minimum(d, ((w-t[:, None]*e)**2).sum(1)); c = ((a[1] <= q[:, 1]) & (b[1] > q[:, 1])) | ((b[1] <= q[:, 1]) & (a[1] > q[:, 1])); x = a[0]+(q[:, 1]-a[1])/np.where(abs(e[1]) < 1e-12, 1e-12, e[1])*e[0]; s ^= c & (q[:, 0] < x)
-    return np.sqrt(d)*np.where(s, -1, 1)
-def sfr(R, C, o, right, up): R = np.asarray(R); return frame(np.asarray(C)+R@(np.asarray(o, float)*mm), R@np.asarray(right, float), R@np.asarray(up, float))
-STK = (np.array((.295, 2.800, .395)), 6.); THR = (np.array((-.295, 2.760, .400)), 10., 55.)
-def stick():
-    """side stick grip after the flight manual drawing: slim column on a round flange, head leaning forward, four switches on the sloping back face"""
-    S = _sdf(); C, l = STK; a = math.radians(l); R = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]); GR = (.058, .062, .066)
-    HEAD = [(-14, 38), (22, 91), (30, 96.5), (41, 96), (69, 63), (71, 56), (66, 50.5), (56, 49), (30, 47.5), (16, 38)]
-    def f(p):
-        x, y, z = p[:, 0].astype(float), p[:, 1].astype(float), p[:, 2].astype(float); hw = (28.5-7.5*S.ss(25*mm, 70*mm, y))*mm; r = 6.5*mm; w1 = poly2(HEAD, y, z)+r; w2 = np.abs(x+6*mm)-hw+r; hd = np.hypot(np.maximum(w1, 0), np.maximum(w2, 0))+np.minimum(np.maximum(w1, w2), 0)-r
-        hx = (17.5+1.8*np.exp(-((z+.050)/.013)**2))*mm; hy = (21.5+2.5*np.exp(-((z+.050)/.013)**2))*mm; yc = -1.5*mm+.05*np.minimum(z, 0); co = (((np.abs(x)/hx)**2.9+(np.abs(y-yc)/hy)**2.9)**(1/2.9)-1)*.0185; co = S.smax(co, np.maximum(z-.056, -.0585-z), .003); d = S.smin(hd, co, .013)
-        d = S.smin(d, S.cone(p, (-.012, -.009, -.006), (-.0245, -.0095, .0185), .0062, .0078), .005); return d.astype(np.float32)
-    g = Geo('Side stick', pivot=frame((.295, 2.796, .310), X, Y)); g.use('Paint', GR, .44); solid(g, f, (-.045, -.032, -.064), (.035, .080, .102), R, C, .0010, 18000)
-    # flange, collar, neck and the ring on the console
-    b = np.array((.295, 2.7935, .3005)); g.use('Paint', GR, .42); lathe(g, frame(b+(0, .001, .0335), X, Y), [(24, 0), (38.5, 0), (40, 1.2), (40, 4.2), (38.6, 5.6), (17, 5.8)], 48, wear=(0, 0, 1, 1, 0, 0), cap=False); lathe(g, frame(b+(0, 0, .0225), X, Y), [(25, 0), (27.5, 1.2), (27.5, 11.5)], 40, cap=False)
-    g.use('Metal', (.36, .37, .37), .34); lathe(g, frame(b, X, Y), [(21.5, 3), (21.5, 9), (20.6, 9.6), (20.6, 11.4), (21.5, 12), (21.5, 23)], 40, cap=False); g.use('Paint', DGR, .5); lathe(g, frame(b, X, Y), [(36, 0), (36, 3), (34.6, 4.4), (24, 4.8), (22, 6.2)], 44, wear=(0, 1, 1, 0, 0), cap=False)
-    for k in range(6): lathe(g, sub(frame(b, X, Y), 30*math.cos(k*TAU/6+.3), 30*math.sin(k*TAU/6+.3), 4.6), [(2.6, -.4), (2.6, .7), (1.6, 1.3)], 10)
-    # switches on the back face
-    up = np.array((0, 36, 53.))/math.hypot(36, 53); F0 = lambda u, z, w=0.: sub(sfr(R, C, (0, -14+36*(z-38)/53., z), (1, 0, 0), up), u, 0, w)
-    q = F0(8.5, 84, -.4); g.use('Rubber', SOOT, .5); lathe(g, q, [(12.4, -1), (12.4, 1.2), (11.4, 2)], 32); g.use('Rubber', (.50, .50, .47), .42); lathe(g, q, [(9.8, 1.6), (10.4, 3.4), (10., 5.0), (8.6, 5.4), (8.4, 6.6), (6.8, 7.), (6.6, 8.2), (4.9, 8.6), (4.7, 9.6), (2.8, 9.9), (.1, 9.6)], 32)            # trim: stepped cone
-    q = F0(-22, 84.5, -.4); g.use('Paint', GR, .42); lathe(g, q, [(9.4, -1), (9.2, 2.4), (7.8, 3.6), (6.6, 3.6)], 28); g.use('Paint', (.50, .018, .012), .34); lathe(g, q, [(6.0, 1), (6.0, 6.6), (5.2, 7.7), (2.6, 8.2), (.1, 8.3)], 24)            # weapon release
-    q = F0(-21.5, 62, -.4); g.use('Rubber', SOOT, .48); lathe(g, q, [(10.6, -1), (10.6, 1.4), (9.6, 2.2)], 30); g.use('Rubber', (.050, .052, .054), .42); prism(g, sub(q, 0, 0, 1.6, rz=20), rr(13.5, 13.5, 3.2, 4), 4.6, 1.2, base=False); [prism(g, sub(q, 0, 0, 6.0, rz=20), rr(12, 1.5, .6, 2, 0, v), .9, .3) for v in (-4.4, -2.2, 0, 2.2, 4.4)]            # target management
-    q = F0(8.5, 60, -.4); g.use('Rubber', SOOT, .48); lathe(g, q, [(10.2, -1), (10.2, 1.4), (9.2, 2.2)], 30); g.use('Rubber', (.050, .052, .054), .42); lathe(g, q, [(7.6, 1.6), (7.8, 3.6), (6.8, 4.2), (.1, 3.6)], 28); [prism(g, sub(q, 5.6*math.cos(t), 5.6*math.sin(t), 3.4, rz=math.degrees(t)), rr(3.2, 5., .9, 2), 2.6, .6) for t in np.arange(4)*TAU/4]            # display management
-    # countermeasures switch on the inboard side, missile step button on the outboard side, trigger, paddle, pinky switch
-    ax = nrm(np.array((-12.5, -.5, 24.5))); s = sfr(R, C, np.array((-24.5, -9.5, 18.5))+ax*6.2, np.cross((0, 1., 0), ax), (0, 1, 0)); g.use('Rubber', SOOT, .5); lathe(g, s, [(7.4, -2), (7.4, 1.2), (6.6, 1.9)], 24); g.use('Rubber', (.46, .46, .43), .42); prism(g, sub(s, 0, 0, 1.4), rr(10, 6, 2, 3), 4.6, 1.); prism(g, sub(s, 0, 0, 1.4), rr(5.2, 10.5, 2, 3), 3.6, .9)
-    g.use('Paint', GR, .42); s = sfr(R, C, (20.5, 27, 80), (0, 1, 0), (0, 0, 1)); lathe(g, s, [(7.6, -2), (7.4, 1.6), (6.4, 2.4)], 24); g.use('Rubber', SOOT, .45); lathe(g, s, [(5, 1), (5, 5.4), (4, 6.2), (.1, 6.3)], 20)
-    L = lambda P: [C+R@(np.array(p, float)*mm) for p in P]; g.use('Metal', (.20, .20, .20), .38); sweep(g, spl(L([(-2, 25.5, 47), (-2, 29.5, 41), (-2, 28.5, 33), (-2, 23, 26.5), (-2, 18, 24)]), 18), rsec(11.5, 4, 1.4, 2), up=(0, 1, .1))
-    g.use('Paint', GR, .45); sweep(g, spl(L([(0, 34, -57), (0, 47, -57), (0, 51.5, -49), (0, 53, -34), (0, 57, -17)]), 16), rsec(20, 3.2, 1.2, 2), up=(0, 1, .1)); g.use('Metal', (.40, .40, .39), .36); s = sfr(R, C, (-12, 47.5, -54), (0, 1, 0), (0, 0, 1)); s = sub(s, 0, 0, 0); lathe(g, s, [(3.2, -1), (3.2, 25), (2.4, 25.6)], 14)
-def throttle():
-    """throttle grip after the flight manual drawing: mount on the outboard side, handle rising inboard, horn with the switches"""
-    S = _sdf(); C, l, th = THR; a = math.radians(l); t = math.radians(th); Ry = np.array([[math.cos(t), 0, math.sin(t)], [0, 1, 0], [-math.sin(t), 0, math.cos(t)]]); R = Ry@np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]); GR = (.030, .031, .033)      # own axes: z along the handle (inboard and up), y forward, x inboard-down
-    HB = np.array((-5., -2., 61.))*mm; T = np.array((-.0535, -.004, -.0215))
-    def f(p):
-        d = S.cone(p, (0, 0, -.046), (0, 0, .046), .0215, .0205); w = p@R.T.astype(np.float32); d = S.smin(d, S.rbox(w, T+[.0040, 0, 0], (.0115, .0215, .0300), .0085), .014)
-        d = S.smin(d, S.rbox(p, HB, (.0245, .0190, .0150), .0095), .011); d = S.smin(d, S.ell(p, (-.004, -.003, .070), (.0190, .0155, .0100)), .008); return S.smax(d, np.float32(T[0])-w[:, 0], .0012).astype(np.float32)
-    g = Geo('Throttle grip'); g.use('Rubber', GR, .46); solid(g, f, (-.050, -.034, -.078), (.050, .034, .088), R, C, .0010, 18000)
-    W = lambda *p: C+np.array(p, float)*mm
-    # mount: clamp plate and tube, ear with a hole, lever down into the quadrant slot
-    m = frame(C+T, -Y, Z); g.use('Paint', DGR, .45); prism(g, sub(m, 0, 0, -.5), rr(38, 56, 8, 5), 4.5, 1., base=True); g.use('Metal', (.33, .33, .32), .36); lathe(g, sub(m, 0, -2, 3), [(15, 0), (15, 5.5), (13.6, 6.2)], 32); g.use('Paint', DGR, .5); lx = C[0]+T[0]-.0125; sweep(g, spl([(lx+.0035, C[1]-.0165, .3085), (lx+.003, C[1]-.013, .338), (lx+.001, C[1]-.004, C[2]-.030), (lx, C[1]-.002, C[2]-.004)], 18), rsec(30, 7, 2, 2), up=(-1, 0, 0)); prism(g, frame((lx+.0035, C[1]-.016, .3135), X, Y), rr(15, 40, 4, 3), 6, 2)
-    prism(g, sub(m, 9, 30, 0), rr(13, 17, 5, 5), 4, 1., base=True); g.use('Rubber', SOOT, .6); lathe(g, sub(m, 9, 33, 4), [(2.6, -.3), (2.6, .2), (.1, .1)], 14); g.use('Metal', (.30, .30, .29), .4); [screw(g, sub(m, 0, 0, 4), u, v, .1, 2.) for u, v in ((-13, -21), (13, -21), (-13, 21))]
-    # switches (o in the grip's own axes, mm)
-    L = lambda o, right, up: sfr(R, C, o, right, up)
-    s = L((-27.0, -3, 58), (0, 1, 0), (0, 0, 1)); s = L((-28.5, -3, 57), (0, -1, 0), (0, 0, 1)); g.use('Rubber', SOOT, .5); lathe(g, s, [(9.6, -4), (9.6, 1.4), (8.4, 2.2)], 28); g.use('Rubber', (.055, .056, .058), .42); prism(g, sub(s, 0, 0, 1.6, rz=45), rr(9.5, 9.5, 1.2, 2), 8.5, 1.4)                                      # communications: small cube on a round base, on top
-    ax = nrm(np.array((-.62, -.10, .78))); u = nrm(np.cross((0, 1., 0), ax)); s = L(np.array((-19, -3, 73.))+ax*1.0, u, np.cross(ax, u)); g.use('Rubber', GR, .46); lathe(g, s, [(11.2, -7), (10.8, 1.0), (9.8, 1.8)], 30); g.use('Rubber', (.020, .020, .021), .42); lathe(g, s, [(8.6, 1.5), (8.6, 11), (7.4, 12.2), (.1, 12.3)], 36, flute=(.7, 0, 1))                                     # manual range knob
-    s = L((1.0, 6, 74.), (0, 0, 1), (1, 0, 0)); s = L((1.0, 4, 72.5), (0, 0, 1), (1, 0, 0)); g.use('Rubber', (.020, .020, .021), .45); lathe(g, sub(s, 0, 0, -4), [(10.4, 0), (10.8, .6), (10.8, 7.4), (10.4, 8)], 40, flute=(.6, 0, 1))                                                                      # antenna elevation wheel
-    s = L((9, -18.6, 65), (1, 0, 0), (0, 0, 1)); g.use('Paint', (.040, .041, .043), .4); prism(g, s, rr(12, 17, 3, 3), 2, .6, base=True); g.use('Rubber', (.055, .056, .058), .42); prism(g, sub(s, 0, 2, 1.6), rr(8, 7, 1.5, 2), 4.6, 1.); [prism(g, sub(s, 0, 2+q, 5.8), rr(7, .9, .3, 1), .7, .2) for q in (-2, 0, 2)]                # dogfight switch
-    s = L((17.5, -7, 58), (0, 1, 0), (0, 0, 1)); s = L((18.6, -8, 57), (0, 1, 0), (0, 0, 1)); g.use('Rubber', SOOT, .5); lathe(g, s, [(10., -4), (10., 1.6), (9., 2.4)], 30); g.use('Rubber', (.045, .046, .048), .4); lathe(g, s, [(7.4, 1.6), (7.6, 4.0), (6.4, 5.), (.1, 4.4)], 28)                                             # cursor control under the thumb
-    g.use('Paint', WHT, .5); [prism(g, L((o, -20.9, z), (.819, 0, -.574), (-.574, 0, -.819)), rr(w_, .5, .2, 1), .15, .05) for o, z, w_ in ()]
 def rail(sg, y): w_, z_ = [float(q) for q in CAN(y)[:2]]; return np.array((sg*(w_-.050), y, z_))
 def mtu():
     """magnetic transmitter of the helmet sight: small cube with cut corners on a curved arm on the left canopy frame, just behind the pilot's shoulder; cable loops down to an in-line plug on the frame"""
@@ -457,7 +395,7 @@ def handles():
     g.use('Rubber', (.013, .014, .017), .34); lathe(g, F, [(16.2, -20), (17., -18), (17., 30), (17.6, 31), (17.6, 43), (16.8, 45), (15.2, 45), (14.8, 41)], 48, cap=False, flute=(.35, 4, 5)); lathe(g, F, [(17.2, -44), (18.2, -42), (18.2, -27), (17.2, -26)], 40, flute=(.35, 1, 3)); lathe(g, F, [(0.1, -44.2), (17.2, -44)], 40); g.use('Metal', (.46, .46, .45), .16); lathe(g, F, [(.1, 22), (6, 24), (11, 30), (14.6, 41)], 40, cap=False); g.use('Paint', (.62, .60, .50), .2); lathe(g, F, [(3.2, 23), (3.4, 29), (2.2, 32), (.1, 33)], 18); g.use('HUD lens'); lathe(g, F, [(14.9, 42.2), (10, 43.4), (5, 44.1), (.1, 44.4)], 40, cap=False)
     g.use('Rubber', (.014, .014, .015), .5); lathe(g, F, [(17.4, -25), (21., -24), (21.4, -22.5), (21.4, -13), (20.8, -11.5), (17.4, -11)], 48); B_ = frame(H, X, Y); g.use('Paint', (.030, .031, .033), .45); box(g, frame(H+np.array((-.002, 0, .003)), X, Y), 0, 0, 27, 20, 27, -14, 2.4, 3); g.use('Metal', (.40, .40, .38), .36); lathe(g, sub(frame(H+np.array((-.016, 0, -.004)), Y, Z), 0, 0, 0, ry=180), [(6.4, 0), (6.4, 8), (5.6, 9.4), (.1, 9.6)], 22, flute=(.5, 0, 2))
     e = at(F, 0, 0, -44); q0 = e+np.array((.006, -.018, -.004)); q1 = np.array((.372, 2.640, .420)); n = 260; t = np.linspace(0, 1, n); ax2 = nrm(q1-q0); u_ = nrm(np.cross(ax2, (1., 0, 0))); v_ = np.cross(ax2, u_); k = np.minimum(np.minimum(t, 1-t)/.05, 1); a = TAU*15*t; cl = q0+(q1-q0)*t[:, None]+np.array((-1., 0, 0))*(np.sin(np.pi*t)*.004)[:, None]; g.use('Rubber', (.015, .015, .016), .45); tube(g, np.r_[[e, e+(q0-e)*.6], cl+(u_*np.cos(a)[:, None]+v_*np.sin(a)[:, None])*(.0055*k)[:, None]], 1.7, 8)
-def grips(): stick(); throttle(); mtu(); handles()
+def grips(): GP.stick(); mtu(); handles()
 
 # ================================================================== tub, sills, pedals
 def tub():

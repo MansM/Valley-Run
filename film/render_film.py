@@ -9,7 +9,7 @@ except (OSError, IndexError): VER = '2'
 SIZE, FOLDER = ('4K', '4k') if W == 3840 else (f'{W} wide', f'{W}')
 R = os.environ['VR_OUT']; NAME = f'film {FOLDER} version {VER}' if mode != 'test' else f'film {FOLDER} test version {VER}'; OUT = os.path.join(R, NAME); CMD = os.path.join(OUT, 'fly_cmd.json'); os.makedirs(OUT, exist_ok=True)
 SOUND = os.path.join(R, 'Valley run rough sound.wav'); MOVIE = os.path.join(R, f'Valley run film {SIZE} version {VER} with rough sound.mp4')
-GROUPS = {0: ('01', '02', '03'), 1: ('04', '05', '06', '07'), 2: ('08', '09', '10', '11', '12', '13'), 3: ('14', '15', '16', '17', '18', '19')}
+import groups; GROUPS = dict(enumerate(map(tuple, groups.GROUPS)))
 def say(*t): print(time.strftime('  %H:%M '), *t, flush=True)
 def awake(on):
     """the PC stays awake while this window works; nothing is changed in the Windows settings"""
@@ -25,7 +25,9 @@ def launch(k, todo):
     return subprocess.Popen([bpy.app.binary_path, '--background', '--factory-startup', '--python-exit-code', '1', '--python', os.path.join(HERE, 'win_run.py'), '--', 'fly.py', str(k), str(W), str(SPP), '350000'], stdout=log, stderr=subprocess.STDOUT, env=env)
 def clock(s): return f'{int(s//3600)} h {int(s % 3600//60):02d} min' if s >= 3600 else f'{max(1, round(s/60))} min'
 def frames():
-    import instruments as IN; return {k: [IN.FIRST[n]+i for n in g for i in range(round(IN.SHOTS[n][1]*24))] for k, g in GROUPS.items()}
+    import instruments as IN; lost = set(IN.SHOTS) ^ {n for g in GROUPS.values() for n in g}
+    if lost: sys.exit(f'groups.py and the shot list do not agree about: {sorted(lost)}')
+    return {k: [IN.FIRST[n]+i for n in g for i in range(round(IN.SHOTS[n][1]*24))] for k, g in GROUPS.items()}
 def test():
     t0 = time.time(); [os.remove(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.startswith(('still', 'log'))]
     say(f'Version {VER}: building the valley and rendering 6 test pictures ({SIZE}). This takes about {5 if W > 2500 else 3} minutes.'); do = {'round': 1, 'do': 'stills', 'shots': ['04', '05', '07', '09', '10', '13']}
@@ -36,7 +38,7 @@ def test():
             if len(q) == 5 and q[1] == 'still' and q[4] == 's': T.append(float(q[3]))
     n = len([f for f in os.listdir(OUT) if f.startswith('still')])
     if any(rc) or n < 6: say(f'The test did not finish ({n} of 6 pictures). Details are in the log files in', OUT); return 1
-    e = 1104*sum(T)/len(T)/2+4*120; say(f'Test done in {clock(time.time()-t0)}. Look at the pictures in:', OUT); say(f'One picture takes about {sum(T)/len(T):.0f} seconds, two at a time. The whole film: about {clock(e*.9)} to {clock(e*1.25)}.'); return 0
+    N = sum(map(len, frames().values())); e = N*sum(T)/len(T)/2+4*120; say(f'Test done in {clock(time.time()-t0)}. Look at the pictures in:', OUT); say(f'One picture takes about {sum(T)/len(T):.0f} seconds, two at a time. The whole film: about {clock(e*.9)} to {clock(e*1.25)}.'); return 0
 def film():
     F = frames(); N = sum(map(len, F.values())); bad = [i for g in F.values() for i in g if os.path.exists(pic(i)) and not whole(pic(i))]; [os.remove(pic(i)) for i in bad]
     left = lambda k: [i for i in F[k] if not os.path.exists(pic(i))]; have = N-sum(len(left(k)) for k in F); free = shutil.disk_usage(R).free/1e9
@@ -77,5 +79,5 @@ def video(N):
     os.replace(tmp, MOVIE); say(f'READY: {MOVIE}  ({os.path.getsize(MOVIE)/1e6:.0f} MB)'); return 0
 if True:
     awake(True)
-    try: rc = {'test': test, 'film': film, 'video': lambda: video(1104)}[mode]()
+    try: rc = {'test': test, 'film': film, 'video': lambda: video(sum(map(len, frames().values())))}[mode]()
     finally: awake(False)

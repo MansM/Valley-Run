@@ -10,8 +10,8 @@
  },
  "cockpit": {
   "objects": 55,
-  "triangles": 603545,
-  "materials": 24,
+  "triangles": 679186,
+  "materials": 27,
   "collections": 3,
   "size_x": 0.8269,
   "size_y": 2.622,
@@ -19,16 +19,16 @@
  },
  "pilot": {
   "objects": 82,
-  "triangles": 915547,
+  "triangles": 958574,
   "materials": 42,
   "collections": 2,
-  "size_x": 0.787,
+  "size_x": 0.7807,
   "size_y": 1.381,
   "size_z": 1.1587
  },
  "rocks": {
   "objects": 208,
-  "triangles": 4427616,
+  "triangles": 4426854,
   "materials": 12,
   "collections": 61,
   "size_x": 525.0237,
@@ -37,7 +37,7 @@
  },
  "trees": {
   "objects": 40,
-  "triangles": 752340,
+  "triangles": 753298,
   "materials": 7,
   "collections": 41,
   "size_x": 180.0,
@@ -55,7 +55,7 @@
  },
  "river demo": {
   "objects": 10,
-  "triangles": 1246186,
+  "triangles": 1250462,
   "materials": 5,
   "collections": 5,
   "size_x": 2358.0554,
@@ -63,21 +63,21 @@
   "size_z": 770.709
  },
  "river": {
-  "vertices": 812493,
-  "level_m": -0.0206,
-  "depth_m": 1.1816,
-  "speed_m_s": 1.3099,
-  "fast_m_s": 4.0082,
-  "foam": 0.0341
+  "vertices": 814163,
+  "level_m": -0.0131,
+  "depth_m": 1.1855,
+  "speed_m_s": 1.315,
+  "fast_m_s": 4.0138,
+  "foam": 0.034
  },
  "flight": {
-  "seconds": 36.7938,
-  "speed_mean": 250.0201,
-  "g_max": 8.4054,
-  "g_mean": 5.2571,
-  "off_max": 11.1018,
-  "burner_share": 0.6716,
-  "bridge_height": 53.5207,
+  "seconds": 36.8021,
+  "speed_mean": 249.9691,
+  "g_max": 8.3974,
+  "g_mean": 5.2543,
+  "off_max": 11.2848,
+  "burner_share": 0.6692,
+  "bridge_height": 53.548,
   "low_height": 14.5596,
   "exit_lowest": 7.2201,
   "sun_g_max": 3.8909
@@ -85,11 +85,11 @@
  "other": {
   "boulders": 1610,
   "boulder_radius_sum": 1158.0702,
-  "displays": 432,
+  "displays": 373,
   "cliff_rock_brightness": 110.1953,
-  "forest_floor_brightness": 72.3176,
-  "gravel_bar_brightness": 123.817,
-  "riverbed_brightness": 91.2819,
-  "scree_brightness": 109.529
+  "forest_floor_brightness": 72.3355,
+  "gravel_bar_brightness": 123.9622,
+  "riverbed_brightness": 91.134,
+  "scree_brightness": 109.4169
  }
 }

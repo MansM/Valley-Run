@@ -9,7 +9,7 @@ import math, os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
 import route as R, scene as S, terrain3 as T; from jet import Jet, KEYS, DT
 V, G, SB = 250., 9.80665, R.SB; OUT = os.path.join(ROOT_, 'flight.npz'); SLOPE = T.K
-EXTRA = ['x', 'y', 'z', 's', 'off', 'high', 'stick_pitch', 'stick_roll', 'pedal', 'throttle', 'want_bank', 'want_g', 'qw', 'qx', 'qy', 'qz']        # off: metres right of the valley line, high: metres above the valley floor line
+EXTRA = ['x', 'y', 'z', 's', 'off', 'high', 'stick_pitch', 'stick_roll', 'pedal', 'throttle', 'tipped', 'want_bank', 'want_g', 'qw', 'qx', 'qy', 'qz']        # off: metres right of the valley line, high: metres above the valley floor line
 EYE = 1.                                                                 # how much being beside the line counts against flying in a wrong direction
 ROLL, BOLD, LEAD, NEAR, FAR, EMPTY = 95., 120., .22, 40., 70., .4        # his roll hand: ROLL degrees for full stick in small corrections, bolder beyond 12 degrees; LEAD: seconds he feels the roll ahead;
                                                                          # he pulls again between FAR and NEAR degrees before the new bank; EMPTY: the g he holds while rolling
@@ -30,10 +30,25 @@ def bends():
         if p < 2e-4 or s[a] > 8235: continue
         q = np.where(np.abs(k[a:b]) > (.10 if s[a] < 1200 else .5)*p)[0]; out.append((float(s[a+q[0]]), float(s[a+q[-1]]), float(np.sign(k[a+q[0]])*p)))
     return out
+def ease01(x): return x*x*(3-2*x)
 class Hand:
     """an arm: follows what he wants with a short delay, never faster than a limit"""
     def __init__(s, x=0., tau=.05, rate=8.): s.x, s.tau, s.rate = x, tau, rate
     def to(s, want, dt): s.x += clip((want-s.x)*(1-math.exp(-dt/s.tau)), -s.rate*dt, s.rate*dt); return s.x
+class Lever(Hand):
+    """the left hand on the throttle. Between full power and afterburner is a step: he pushes against it, tips the grip outboard, slides across and lets it down again. On the way back nothing holds it. Times: ESTIMATE"""
+    LOW, TOP = .77, .785
+    def __init__(s, x): super().__init__(x, .12, 1.6); s.tipped, s.press, s.held = 0., 0., False
+    def to(s, want, dt):
+        up = want > s.TOP; s.held = s.held and up; s.tipped = clip(s.tipped+(dt/.16 if s.held and s.press > .10 else -dt/.20), 0, 1)
+        if s.held:
+            s.press += dt
+            if s.tipped >= 1: s.x += .13*dt; s.held = s.x < s.TOP
+        elif s.x > s.LOW+1e-9: super().to(max(want, s.TOP) if want > s.LOW else want, dt)                   # above the step, or on the way down
+        else:
+            super().to(min(want, s.LOW+.05), dt)
+            if s.x >= s.LOW: s.x = s.LOW; s.held, s.press = up, 0.
+        return s.x
 class Valley:
     """guidance for the three takes that follow the valley"""
     def __init__(p, heights, offs, bridge=True, speed=V, soft=320.):
@@ -92,7 +107,7 @@ def fly(guide, pos, heading, seconds, speed=V, seed=4, rough=.8, until=None, cli
     """one take. rough: strength of the bumps, m/s"""
     j = Jet(speed, z=pos[2], heading=heading); S_, o = j.S, j.O; S_.pos[0], S_.pos[1] = pos[:2]; c, a = math.radians(heading)/2, math.radians(o.pitch+climb)/2; S_.quat[:] = (math.cos(c)*math.cos(a), math.cos(c)*math.sin(a), math.sin(c)*math.sin(a), math.sin(c)*math.cos(a)); n = int(seconds/DT); r = np.random.default_rng(seed)
     noise = lambda f: (lambda w: (lambda a: a/a.std())(np.convolve(r.normal(0, 1, n+len(w)), w, 'same')[:n]))(np.hanning(int(1/f/DT)))
-    gr, gu, tr = noise(1.4)*rough, noise(1.8)*rough, noise(3.)*.006; P, Q_, L = Hand(), Hand(), Hand(j.throttle, .12, 1.6); A = np.empty((n, len(KEYS)+len(EXTRA)), np.float64); wb = wg = 0.; far = 0.
+    gr, gu, tr = noise(1.4)*rough, noise(1.8)*rough, noise(3.)*.006; P, Q_, L = Hand(), Hand(), Lever(j.throttle); A = np.empty((n, len(KEYS)+len(EXTRA)), np.float64); wb = wg = 0.; far = 0.
     if isinstance(guide, Valley): guide.s = float(np.interp(pos[1], R.PY, R.SS)) if np.all(np.diff(R.PY) > 0) else float(R.SS[np.argmin((R.PX-pos[0])**2+(R.PY-pos[1])**2)])
     if isinstance(guide, Valley) and guide.s > PUSH: S_.power, S_.nozzle, L.x = 100., 1., 1.                  # this take starts with the afterburner already burning
     for i in range(n):
@@ -106,7 +121,7 @@ def fly(guide, pos, heading, seconds, speed=V, seed=4, rough=.8, until=None, cli
             if fixed and len(fixed) > 2: pw = clip((fixed[1]-1)/(8 if fixed[1] > 1 else 4), -1, 1)
             drag = .30+.021*min(wg, 9)**1.55; lw = 1. if getattr(guide, 'push', False) else clip(drag+.075*(guide.speed-v), .12, 1.)
         a, b, l = P.to(pw, DT), Q_.to(rw, DT), L.to(lw, DT); j.step(a, b, 0., l, gust=(gr[i], gu[i])); q = S_.quat
-        A[i] = [*(getattr(o, k) for k in KEYS), *S_.pos, guide.s, guide.off, guide.high, a, b, 0., l, wb, wg, *q]
+        A[i] = [*(getattr(o, k) for k in KEYS), *S_.pos, guide.s, guide.off, guide.high, a, b, 0., l, ease01(L.tipped), wb, wg, *q]
         if until and until(guide): A = A[:i+1]; break
     return dict(zip(KEYS+EXTRA, A.T))
 def start(s, off, high): h = float(np.interp(s, R.SS, R.HEAD)); x = float(np.interp(s, R.SS, R.PX))+math.cos(h)*off; y = float(np.interp(s, R.SS, R.PY))+math.sin(h)*off; return (x, y, high+float(T.floor(x, y))), math.degrees(h)
