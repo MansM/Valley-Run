@@ -1,4 +1,4 @@
-"""The land of the game: the valley of the film, longer. Between 0 and 11 km along the river it is the same ground to the millimetre (film/terrain3.py makes it); upstream follow about 10 km of new bends, downstream the valley opens into a plain with an airfield.
+"""The land of the game: the valley of the film, longer. Between 0 and 11 km along the river it is the same ground to the millimetre (film/terrain3.py makes it), except under the two tunnel entrances of the bridge; upstream follow about 10 km of new bends, downstream the valley opens into a plain with an airfield.
 Film coordinates: metres, x east, y north. Everything here is a function of place, so models, trees, water and the map picture always agree."""
 import os, sys, math, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); FILM = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'film'); sys.path.insert(0, FILM); _d = os.getcwd(); os.chdir(FILM)
@@ -42,11 +42,15 @@ def ground0(x, y, os_):
     """river bed, banks and valley floor without the slopes: the first half of terrain3.height"""
     o, s = os_; d = np.abs(o); plain = 1.9+st(0, 40, d-46)*1.3+.9*fbm(x, y, 1/45., 4)*st(30, 50, d); n = o-T.centre(s); w = T.halfwidth(s); near = np.abs(n) < w+26; b = np.where(near, T.bed(s, n), 0.); return T.floor(x, y)+np.maximum(np.where(near, b+st(w+4, w+24, np.abs(n))*(plain-1.9), plain), -6)
 def alpine(x, y): return T.floor(x, y)+500+300*fbm(x+4000, y-900, 1/2300., 5, True, .46)+150*fbm(x-700, y, 1/800., 4, False, .45)+52*fbm(x, y+300, 1/270., 5, True, .45)+9*fbm(x, y, 1/40., 4)           # film3.py
-def height(x, y, os_=None, far=False):
+ROAD = 114.05; HOLES = ((-336., -315.), (-42.5, -28.))                             # x from, to: here the ground is cut away under the tunnel entrances of the bridge (tunnels.py), the only place in the film's valley that differs
+def height(x, y, os_=None, holes=True):
     x, y = np.asarray(x, float), np.asarray(y, float); os_ = T.locate(x, y) if os_ is None else os_; o = np.abs(os_[0]); w = st(300, 760, o); g0 = ground0(x, y, os_)
     H = T.height(x, y, os_)*(1-w)+alpine(x, y)*w+st(2500, 9000, o)*(420*fbm(x-9000, y+3000, 1/7000., 4, True)-60); M = open_(x, y); H = g0+(H-g0)*M
-    f = flat(x, y); roll = 14*fbm(x+50, y, 1/900., 4)*(1-M)*st(60, 400, np.abs(os_[0]-T.centre(os_[1]))); H = H+roll; return H*(1-f)+(RW_Z-.12)*f
+    f = flat(x, y); roll = 14*fbm(x+50, y, 1/900., 4)*(1-M)*st(60, 400, np.abs(os_[0]-T.centre(os_[1]))); H = H+roll; H = H*(1-f)+(RW_Z-.12)*f
+    if holes:
+        for a, b in HOLES: H = np.where((x > a) & (x < b) & (np.abs(y-BY) < 8.2), np.minimum(H, ROAD-2.6), H)
+    return H
 def slope(x, y, e=3.): h = height(x, y); return h, (height(x+e, y)-h)/e, (height(x, y+e)-h)/e
 if __name__ == '__main__':
     print('river from', round(T.SMIN), 'to', round(T.SMAX), 'm; ends at', _X[0].round(), _Y[0].round(), 'and', _X[-1].round(), _Y[-1].round(), 'x', _X.min().round(), _X.max().round()); print('runway', RW_S.round(), RW_N.round(), 'height', round(RW_Z, 2), 'heading', round(-RW_H, 1))
-    r = np.random.default_rng(1); s = r.uniform(-300, 9500, 4000); o = r.uniform(-280, 280, 4000); x, y, _, _ = T.frame(s, o); a = height(x, y); import importlib; new = (T._X, T._Y, T._S, T._tx, T._ty, T._KN, T._T); importlib.reload(T); b = T.height(x, y); q = (y < 3500) & (np.abs(T.locate(x, y)[0]) < 299); print('same ground as in the film, largest difference:', np.abs(a-b)[q].max(), 'm at', int(q.sum()), 'points')
+    r = np.random.default_rng(1); s = r.uniform(-300, 9500, 4000); o = r.uniform(-280, 280, 4000); x, y, _, _ = T.frame(s, o); a = height(x, y, holes=False); import importlib; new = (T._X, T._Y, T._S, T._tx, T._ty, T._KN, T._T); importlib.reload(T); b = T.height(x, y); q = (y < 3500) & (np.abs(T.locate(x, y)[0]) < 299); print('same ground as in the film, largest difference:', np.abs(a-b)[q].max(), 'm at', int(q.sum()), 'points')

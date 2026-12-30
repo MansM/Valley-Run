@@ -15,6 +15,15 @@ On Linux or macOS the steps are the same with `python3.13` instead of `py -3.13`
 
 The whole build took about 40 minutes on a small two-core Linux machine with 8 GB of memory and no graphics card, using the same C compiler as on Windows. The river takes longest.
 
+## The game
+The same jet and valley as a game for Unreal Engine 5.9: take off from an airfield, fly the valley, go under the bridge and land, with an Xbox controller or the keyboard. After the film's parts are built:
+
+1. Install Unreal Engine 5.9 with the Epic Games Launcher, and Visual Studio 2022 or its Build Tools with "Desktop development with C++". Blender 5.3 or newer is needed too.
+2. `python game/game.py build`   makes the game; the first time takes about an hour or two.
+3. `python game/game.py play`
+
+The controls are in the menu. It was made on an RTX 5090; it has not been tried on a smaller graphics card.
+
 ## With Claude Code
 Start `claude` in this folder. It reads `CLAUDE.md`, which explains the structure, the rules, how to check the work and what is still open. For example:
 - "Set up the project and build everything from scratch"

@@ -62,13 +62,14 @@ STEPS = {
  'bake pilot': ('pilot', [], BAKE+[FA+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'pilot/parts.json']),
  'bake airframe': ('outside of the jet and landing gear', [], BAKE+['game/models/jet_parts.py', 'game/models/gear.py', FA+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'airframe/parts.json', EXP+'gear/parts.json']),
  'bridge': ('bridge', [], ['game/models/bridge.py', 'film/bridge.py'], [('blender', 'game/models/bridge.py')], [EXP+'bridge/place.json']),
+ 'tunnels': ('tunnels at the ends of the bridge', [], LAND+['game/world/tunnels.py', 'game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/tunnels.py')], [EXP+'tunnels/place.json']),
  'plants': ('trees and boulders of the film', [], ['game/models/plants.py', FA+'trees/*.py', FA+'rocks/*.py'], [('blender', 'game/models/plants.py')], [EXP+'plants/plants.json']),
  'land': ('land, water, forest, map', [], LAND+['game/world/make_world.py'], [('python', 'game/world/make_world.py')], [EXP+'world/'+f for f in ('height_south.png', 'height_north.png', 'mask.png', 'far.glb', 'river.json', 'trees.bin', 'stones.bin', 'world.json', 'valley_map.png')]),
  'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
  'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
  'code': ('C++ code with film/sim/jet.c', [], ['game/Source/ValleyRun/*', 'film/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
  'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json', CON+'Jet/panel/Panel.uasset']),
- 'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'Data/trees.bin']),
+ 'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
  'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),
  'level': ('the level', ['ground', 'forest', 'jet'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
@@ -96,7 +97,7 @@ def step(c, log):
     if kind == 'compile': return compile()
     if kind == 'unreal': return py(*a)
     vpy = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe'); os.path.exists(vpy) or sys.exit('Run "python build.py setup" first.')
-    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'BRIDGE', 'PLANTS', 'SOUND')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
+    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'TUNNEL', 'BRIDGE', 'PLANTS', 'SOUND')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
 def build(*a):
     force = '--force' in a; names = [q for q in a if not q.startswith('-')]; gone = [p for p in FILM_PARTS if not os.path.exists(os.path.join(ROOT, p))]
     if gone: sys.exit('The game uses parts of the film that are not built yet. Run "python build.py" first. Missing:\n  '+'\n  '.join(gone))
