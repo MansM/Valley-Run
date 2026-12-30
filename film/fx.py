@@ -1,7 +1,7 @@
 """Air and water that react to the jet: wing-tip trails that stay in the air, mist over the wings under g, spray and wind marks on the river."""
 import os, bpy, math, numpy as np
 from mathutils import Vector, Matrix
-import scene as S, fly_shots as FS, flight as F
+import scene as S, fly_shots as FS, wing_bend as WB
 TIP = 4.88, -4.08, .012
 def frame_value(n, expr='frame'):
     v = n('ShaderNodeValue'); d = v.outputs[0].driver_add('default_value').driver; d.type = 'SCRIPTED'; d.expression = expr; return v.outputs[0]
@@ -28,9 +28,9 @@ def trails(nm, dur, fn, f0):
     r = FS.RATE.get(nm, 1.); step = 1/120/max(r, .4)*(1 if r == 1 else 1); T = np.arange(-1.15/r, dur+.03, step); out = []; gn = np.array([FS.state(nm, t)['n'] for t in T]); amt = S.sstep(2.9, 5.2, gn) if nm != '19' else np.full(len(T), .55)
     if amt.max() < .02: return out
     trail_material().node_tree.nodes['Near fade'].outputs[0].default_value = 1. if nm == '03' and os.environ.get('VR_FIX', '1') == '1' else 0.
-    J = [fn(t, t/dur)[0] for t in T]; k = 10; a = np.linspace(0, 2*math.pi, k, endpoint=False); born = f0+T*24; rnd = np.random.default_rng(9)
+    J = [fn(t, t/dur)[0] for t in T]; up = {sg: float(WB.rise(TIP[0], TIP[1]))*np.array([FS.state(nm, t)['bend_r' if sg > 0 else 'bend_l'] for t in T]) for sg in (-1, 1)}; k = 10; a = np.linspace(0, 2*math.pi, k, endpoint=False); born = f0+T*24; rnd = np.random.default_rng(9)
     for sg in (-1, 1):
-        P = np.array([tuple(j@Vector((sg*TIP[0], TIP[1], TIP[2]))) for j in J]); L = np.arange(len(T))/12.; P += .10*np.stack([np.sin(L*1.3+sg)+.6*np.sin(L*3.1), np.cos(L*1.7)+.5*np.sin(L*2.7+2), np.sin(L*1.1+3*sg)+.5*np.cos(L*2.3)], 1); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
+        P = np.array([tuple(j@Vector((sg*TIP[0], TIP[1], TIP[2]+u))) for j, u in zip(J, up[sg])]); L = np.arange(len(T))/12.; P += .10*np.stack([np.sin(L*1.3+sg)+.6*np.sin(L*3.1), np.cos(L*1.7)+.5*np.sin(L*2.7+2), np.sin(L*1.1+3*sg)+.5*np.cos(L*2.3)], 1); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
         u = np.cross(d, (0, 0, 1.)); u /= np.linalg.norm(u, axis=1)[:, None]; w = np.cross(u, d); V = P[:, None]+.40*(np.cos(a)[None, :, None]*u[:, None]+np.sin(a)[None, :, None]*w[:, None]); i, j = np.meshgrid(np.arange(len(T)-1), np.arange(k), indexing='ij'); j2 = (j+1) % k; f = np.stack([i*k+j, i*k+j2, (i+1)*k+j2, (i+1)*k+j], -1).reshape(-1, 4)
         o = S.mesh_np('Tip trail '+('R' if sg > 0 else 'L'), V.reshape(-1, 3), f, trail_material()); o.visible_shadow = False
         for nme, q in (('born', born), ('amt', amt)): o.data.attributes.new(nme, 'FLOAT', 'POINT').data.foreach_set('value', np.repeat(q, k).astype(np.float32))
@@ -45,11 +45,12 @@ class WingMist:
         for sg in (-1, 1):
             for h, k in ((.10, 1.), (.26, .8), (.44, .55)):
                 U, W = np.meshgrid(np.linspace(0, 1, 26), np.linspace(0, 1, 30), indexing='ij'); x = .62+3.3*U*k**.4; le = .70-.86*x*.92; y = le-.25-W*(3.3-.45*x)*k**.3; b = np.sin(np.pi*np.clip(W, 0, 1))**.8; z = .10+h*b*(1.15-.55*U); e = (np.sin(np.pi*np.clip(W*1.02, 0, 1)**.72)**2.1)*S.sstep(0, .22, U)*(1-S.sstep(.12, .95, U)); v = np.stack([sg*x, y, z], -1).reshape(-1, 3); i = np.arange(25*30).reshape(25, 30)[:, :-1].ravel(); f = np.stack([i, i+30, i+31, i+1], 1)
-                o = S.mesh_np('Wing vapour', v, f, m, col); o.parent = root; o.visible_shadow = False; o.data.attributes.new('edge', 'FLOAT', 'POINT').data.foreach_set('value', (e*k).ravel().astype(np.float32)); s.o.append(o)
+                o = S.mesh_np('Wing vapour', v, f, m, col); o.parent = root; o.visible_shadow = False; o.data.attributes.new('edge', 'FLOAT', 'POINT').data.foreach_set('value', (e*k).ravel().astype(np.float32)); s.o.append(o); o.shape_key_add(name='Basis', from_mix=False); q = o.shape_key_add(name='Wing bend', from_mix=False); q.slider_max = 3.; w = v.copy(); w[:, 2] += WB.rise(v[:, 0], v[:, 1]); q.data.foreach_set('co', w.astype(np.float32).ravel()); o['side'] = 'r' if sg > 0 else 'l'
     def shot(s, nm, f0, frames):
         nt = s.m.node_tree; nt.animation_data and [nt.animation_data.action.fcurve_ensure_for_datablock] if False else None
         for i in frames:
             x = FS.state(nm, i/24); s.v.outputs[0].default_value = float(S.sstep(4.6, 7.4, x['n']))*(1. if nm != '19' else 0.); s.v.outputs[0].keyframe_insert('default_value', frame=f0+i)
+            for o in s.o: q = o.data.shape_keys.key_blocks['Wing bend']; q.value = x['bend_'+o['side']]; q.keyframe_insert('value', frame=f0+i)
 # ------------------------------------------------------------------ water thrown up by the low pass
 def flight_nodes(mat):
     """drops and mist: thrown up where the jet passed, slowed by the air, falling back; nothing is attached to the jet"""

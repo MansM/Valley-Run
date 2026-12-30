@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is built and waits for the full render and approval.** The film uses the new flight since version 14.
+Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is approved too; step 4 is built and waits for approval.** The film uses the new flight since version 14.
 
 ## 1. What we want
 
@@ -186,7 +186,7 @@ Along the wing at 5 g, front spar and rear spar:
 **What to watch**
 - The flaps and flaperons turn on hinges inside the bent wing. Check for gaps at full deflection.
 - The paint must stay in place. It uses the rest position (`P0`), so it should.
-- The angle of attack where buffet begins is still to be read from NASA TP-1538, appendix C.
+- Buffet: NASA TP-1538 (appendix C) puts its start near 15° in slow flight. Our jet stays below 12°. At higher Mach numbers it starts earlier, but I found no figure for an F-16 at Mach 0.75. So it is an **estimate**: a light trembling from 8.5° on.
 - It shows best in shots 07, 10, 14 and 18, where the camera is fixed to the jet, and in 08 and 11 from outside.
 
 ## 5. Which existing files change
@@ -280,6 +280,27 @@ These limits are my proposals. If one turns out to be unrealistic, I report it i
 
 **For step 3:** a real jet needs a radius of about 1,600 m to climb into the sun at 4 g, so the path of shot 19 differs from version 13. The jet first sinks about 8° below the sun and then climbs towards it. The shot should start about a third of a second later, or its camera must be aimed again.
 
+### 6.3 Result of step 3
+
+Version 14: all 19 shots fly with the new flight. The whole film was rendered at 1280 wide and compared with version 13: the framing holds, no odd frames, calmer cameras at the bridge. Found: the pilot did not need the afterburner for the whole bridge scene (shots 12 to 18), so it lost power in picture and sound. Solved in step 4.
+
+### 6.4 Result of step 4
+
+| Part | Wanted | Result |
+|---|---|---|
+| Wing tip at 1, 3 and 5 g | NASA's values within 2 cm | 7.3, 19.5 and 29.7 cm; along the span within 1 cm |
+| Nozzle closed | NASA's graph for the F100 | throat 28.5 cm and exit 29.5 cm radius; open 40.8 and 45.3 cm |
+| Bridge | at least 8 m free | 32 m beside, 52 m below the deck |
+| All checks of the aircraft and the flight | pass | pass |
+
+- **Nozzle:** closed at full power without afterburner, open with it. The graph is for the F100-PW-100; the -229 has the same kind of nozzle. The opening between those two, and at idle, is an estimate.
+- **Flame:** length and brightness follow the afterburner. It is off for parts of shots 01, 03, 06, 09 and 12.
+- **Afterburner run:** from the last bend on (shot 12) he lets it burn and accelerates through the bridge: 268 m/s there, 278 m/s 300 m behind it. The speed limit of 260 m/s in checks B now only counts before that; after it the limit is 285.
+- **Shot 19:** full afterburner, one slow roll, ending in front of the sun. The camera is aimed a little away from the tree in the corner.
+- **Wings, estimates:** everything above 5.7 g, 6 swings a second, how the tips lag in a roll, and the buffet.
+
+**Still different from the real jet:** inside, a real F100 nozzle is almost white with streaks of soot; ours looks very dark when it is closed. I found no photo of a closed F100 nozzle to compare with, only NASA's drawing.
+
 ## 7. What could go wrong
 
 | Risk | What we do |
@@ -308,7 +329,8 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 
 - Aerodynamics, flight computer, surface limits, thrust: [NASA TP-1538 (1979)](https://ntrs.nasa.gov/citations/19800005879)
 - Simplified F-16 model and engine delays: [NASA TM-2003-212145](https://ntrs.nasa.gov/citations/20030013626)
+- Nozzle areas of the F100: [J. R. Kozlin, Pratt & Whitney: F100 exhaust nozzle area control (1980), NASA archive N80-23513](https://ntrs.nasa.gov/citations/19800015022), figure 8
 - Wing bending, measured in flight on an F-16C: [NASA TM-4646 (1995)](https://ntrs.nasa.gov/citations/19950012629)
 - Comparison only: [JSBSim](https://github.com/JSBSim-Team/jsbsim)
 - Stick travel of about 6 mm: [MiGFlug](https://migflug.com/afterburner/f-16-sidestick-force-sensing-controller-explained-yf-16-airbus/), a secondary source
-- Still to find: thrust and nozzle positions of the F100-PW-229, weight with this load, video of the throttle hand
+- Still to find: thrust and nozzle positions of the F100-PW-229 itself, the start of buffet at Mach 0.75, weight with this load, video of the throttle hand

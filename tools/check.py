@@ -1,4 +1,4 @@
-"""Compares the finished parts with the numbers in tools/reference.json: models, valley and water of version 13, the flight of version 14.   python build.py check
+"""Compares the finished parts with the numbers in tools/reference.json: models, valley and water of version 13, the flight of version 15.   python build.py check
 python tools/check.py --write   makes the present parts the new reference. Do that only after you have looked at them."""
 import json, os, sys, bpy, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.join(os.path.dirname(HERE), 'film')+'/'; REF = HERE+'/reference.json'

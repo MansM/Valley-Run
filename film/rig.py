@@ -19,6 +19,10 @@ def key(o, frame, loc=None, quat=None):
         p = o.get('_kq'); q = quat.copy()
         if p is not None and q.dot(Quaternion(p)) < 0: q.negate()
         o['_kq'] = tuple(q); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = q; o.keyframe_insert('rotation_quaternion', frame=frame)
+def put(k, name, v, frame):
+    b = k.key_blocks.get(name)
+    if b: b.value = v; b.keyframe_insert('value', frame=frame)
+def o_lef(o): return o.name.startswith('Leading')
 def seq(path): im = bpy.data.images.load(path, check_existing=True); im.source = 'SEQUENCE'; return im
 def follow(o):
     """per vertex 0..1: how much the object is hooked to the head"""
@@ -34,6 +38,8 @@ class Rig:
         s.surf = {n: g(n) for n in ('Flaperon L', 'Flaperon R', 'Stabilator L', 'Stabilator R', 'Rudder', 'Leading-edge flap L', 'Leading-edge flap R')}
         s.dial = {k: g('Live '+k) for k in DIAL}; s.ball = [g('Live main ball'), g('Live standby ball')]; s.card = g('Live compass card'); s.stick = g('Side stick'); s.hand = g('Right hand'); s.head = g('Pilot_Head')
         miss = [k for d in (s.surf, s.dial) for k, o in d.items() if o is None]+[n for n, o in (('ball', s.ball[0]), ('ball2', s.ball[1]), ('card', s.card), ('stick', s.stick), ('hand', s.hand), ('head', s.head)) if o is None]; print('RIG missing:', miss or 'nothing', flush=True)
+        s.shapes = [(k, o.name[-1].lower(), s.surf.get(o.name)) for o in ob if o.type == 'MESH' and o.name[-2:] in (' L', ' R') and (k := o.data.shape_keys) and 'Wing bend' in k.key_blocks]; s.nozzle = [k for o in ob if o.type == 'MESH' and (k := o.data.shape_keys) and 'Nozzle closed' in k.key_blocks]
+        s.lit = [n for m in bpy.data.materials if m.node_tree for n in m.node_tree.nodes if n.name.startswith('Afterburner')]; print('RIG wing parts', len(s.shapes), 'nozzle parts', len(s.nozzle), 'flame lights', len(s.lit), flush=True)
         s.moving = [o for o in [*s.surf.values(), *s.dial.values(), *s.ball, s.card, s.stick, s.hand, s.head] if o]
         for o in s.moving:
             if 'rest' not in o: o['rest'] = list(o.matrix_basis.to_quaternion())
@@ -68,7 +74,8 @@ class Rig:
         for u in s.users: u.use_cyclic = False; u.use_auto_refresh = True
     def clear(s):
         for o in s.moving: o.animation_data_clear(); o.pop('_kq', None); o.location = o['rloc']
-        for k in s.keys: k.animation_data_clear()
+        for k in s.keys+s.nozzle+[q[0] for q in s.shapes]: k.animation_data_clear()
+        for m in {n.id_data for n in s.lit}: m.animation_data_clear()
         if s.skin: s.skin.animation_data_clear()
     def shot(s, nm, f0, frames):
         """key every moving part for these frames of a shot"""
@@ -82,6 +89,13 @@ class Rig:
         for i in frames:
             t = i/24; d = FS.state(nm, t); f = f0+i; R = lambda a, ax=X: Quaternion(ax, RAD(a))
             for n, a in (('Flaperon R', -d['da']), ('Flaperon L', d['da']), ('Stabilator R', d['de']-d['dt']), ('Stabilator L', d['de']+d['dt']), ('Rudder', d['dr']), ('Leading-edge flap R', -d['lef']), ('Leading-edge flap L', -d['lef'])): o = s.surf[n]; key(o, f, quat=rest(o)@R(a))
+            # wings bend with the load, the nozzle follows the engine, the flame the afterburner
+            for k, side, hinge in s.shapes:
+                v = d['bend_'+side]; a = RAD(-d['lef'] if o_lef(hinge) else (-d['da'] if side == 'r' else d['da'])) if hinge else 0.; put(k, 'Wing bend', v*math.cos(a), f)
+                if hinge: put(k, 'Wing bend, flap turned', v*math.sin(a), f)
+            for k in s.nozzle: put(k, 'Nozzle closed', 1-d['nozzle'], f); put(k, 'Short flame', max(0., 1-1.4*d['burner']), f)
+            ab = min(1., 1.25*d['burner'])**.7*(1+.05*math.sin(t*61)+.04*math.sin(t*97+2)) if d['burner'] > .01 else 0.
+            for n in s.lit: n.outputs[0].default_value = ab; n.outputs[0].keyframe_insert('default_value', frame=f)
             if ck:
                 q = IN.basic(nm, t); import live as LV; bank, pit = LV.euler(q['M'])
                 for k, fn in DIAL.items(): o = s.dial[k]; key(o, f, quat=rest(o)@R(-fn(q), Z))

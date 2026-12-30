@@ -4,7 +4,7 @@ import math, numpy as np
 from mathutils import Matrix, Quaternion, Vector
 import flight as F
 V, SB = F.V, F.SB; K_SLOPE = .0052
-CUR = dict(n=1., p=0.)
+CUR = dict(n=1., p=0., buffet=0.)
 # shot: (take, the jet passes this place ..., ... at this second of the shot). 16 is in slow motion
 PLACE = {'01': ('main', 48, 0), '02': ('low', 1000, 0), '03': ('main', 1625, 0), '04': ('main', 2500, 0), '05': ('main', 3125, 0), '06': ('main', 3625, 0), '07': ('main', 4250, 0), '08': ('main', 4875, 0), '09': ('main', 5375, 0), '10': ('main', 6125, 0), '11': ('main', 6650, 0),
          '12': ('main', 7625, 0), '13': ('main', 8300, 0), '14': ('main', 8470, 0), '15': ('main', SB-126, .8), '16': ('main', SB+23, .7), '17': ('main', SB+38, .45), '18': ('exit', SB+45, 0), '19': ('sun', 125, 0)}
@@ -17,7 +17,7 @@ def state(nm, t):
     d = F.at(PLACE[nm][0], clock(nm, t)); d['rate'] = RATE.get(nm, 1.); d['take'] = PLACE[nm][0]; return d
 def jet(nm, t):
     """where the jet is at time t of a shot, as a matrix; the cameras shake with what it feels"""
-    d = state(nm, t); CUR.update(n=d['n'], p=d['p']); m = Quaternion(F.quat(d['take'], clock(nm, t))).to_matrix().to_4x4(); m.translation = Vector((d['x'], d['y'], d['z'])); return m
+    d = state(nm, t); CUR.update(n=d['n'], p=d['p'], buffet=d['buffet']); m = Quaternion(F.quat(d['take'], clock(nm, t))).to_matrix().to_4x4(); m.translation = Vector((d['x'], d['y'], d['z'])); return m
 def head(nm, t):
     """where the pilot's own eye goes: pressed down by g, thrown against the roll, head tipped a little towards the horizon. metres in the jet's frame, roll in degrees"""
     d = state(nm, t); l = state(nm, t-.05); return Vector((-.0000062*l['pdot']-.00003*l['p'], 0, -.0021*(l['nm']-1))), max(-7, min(7, -.05*l['bank']-.012*l['p']))
@@ -26,7 +26,7 @@ def calm(nm, t, key, sec, late=0.):
     c = clock(nm, t)-late; w = (.5, 1., 1.5, 2., 1.5, 1., .5); return sum(a*F.at(PLACE[nm][0], c+sec*(i-3)/6)[key] for i, a in enumerate(w))/8
 def install(Q):
     if getattr(Q, '_flown', False): return
-    Q._flown = True; base = Q.shake; Q.shake = lambda t, a: base(t, a*(.45+.17*max(0, CUR['n']-1)+.0022*abs(CUR['p'])))          # the airframe shakes with the load
+    Q._flown = True; base = Q.shake; Q.shake = lambda t, a: base(t, a*(.45+.14*max(0, CUR['n']-1)+.9*CUR['buffet']+.0022*abs(CUR['p'])))          # the airframe shakes with the load, more when the air over the wing gets rough
 def get(Q):
     if not hasattr(Q, '_g'): Q._g = (Q.G8, Q.G11)
     install(Q); Q.G8, Q.G11 = Q._g[0]+26, Q._g[1]+14                    # the two long-lens cameras stand clear of the treetops
@@ -45,7 +45,7 @@ def get(Q):
     def s1(t, s):                                                       # we fly with the jet, then it pulls away and the valley opens up
         j = jet('01', t); q = state('01', t)['s']; k = ease(0, 1, t/4); return j, Q.look(Q.pt(2+214*t, 11-6*k, 163+6*t), j.translation.lerp(Q.pt(q+300, 0, 100), .06+.26*k), 0), None
     def s19(t, s):                                                      # it climbs away from us, straight into the sun
-        S = Q.S; d = S.SUN.copy(); side = d.cross(Vector((0, 0, 1))).normalized(); up = side.cross(d); c = Vector((Q.X0-6, Q.BY+330, 22)); return jet('19', t), Q.look(c, c+d*400-up*(20-7*ease(0, 1, t/4.5))+side*(26-9*ease(0, 1, t/4.5))), None
+        S = Q.S; d = S.SUN.copy(); side = d.cross(Vector((0, 0, 1))).normalized(); up = side.cross(d); c = Vector((Q.X0-6, Q.BY+330, 22)); return jet('19', t), Q.look(c, c+d*400-up*(16-7*ease(0, 1, t/4.5))+side*(20-7*ease(0, 1, t/4.5))), None          # aimed a little away from the tree at the lower right
     X0, BY = Q.X0, Q.BY
     fn = {'01': s1, '02': fixed('02', lambda j, t: (Q.pt(1405, 5.5, 1.1), Q.pt(1330, -2, 11).lerp(j.translation, .85)-Vector((0, 0, 1.0)), -5)),
           '03': lambda t, s: (jet('03', t), chase('03', t, 27-2*s, 3.0, 4.6, 45, -6.6, .20), None), '04': riding('04', (.283, 2.285, .990), (.065, 3.30, .63), .0013),

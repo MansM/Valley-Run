@@ -12,7 +12,7 @@ import glob, hashlib, json, os, subprocess, sys, time
 ROOT = os.path.dirname(os.path.abspath(__file__)); F = os.path.join(ROOT, 'film'); LOG = os.path.join(ROOT, 'build', 'logs'); STATE = os.path.join(ROOT, 'build', 'state.json')
 VENV = os.path.join(ROOT, '.venv'); VPY = os.path.join(VENV, 'Scripts', 'python.exe') if os.name == 'nt' else os.path.join(VENV, 'bin', 'python')
 CORE = ['cc.py', 'scene.py', 'scene2.py', 'route.py', 'terrain3.py']                                        # the shape of the valley
-FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'flight.py', 'fly_shots.py']       # the route, the flight, the cameras and the shot list
+FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'wing_bend.py', 'flight.py', 'fly_shots.py']       # the route, the flight, the cameras and the shot list
 # name: (what it is, needs, scripts it depends on, commands (folder, arguments), results). All paths are inside film/
 STEPS = {
  'terrain':  ('where every boulder in the river lies', [], CORE, [('.', ['-c', 'import terrain3 as T; T.boulders()'])], ['boulders.npz']),
@@ -20,7 +20,7 @@ STEPS = {
  'rocks':    ('boulders, cobbles and five ground textures', ['terrain'], CORE+['assets/rocks/*.py', 'assets/rocks/rk.c'], [('assets/rocks', ['rocks.py', 'all'])], ['assets/rocks/River rocks.blend', 'assets/rocks/tex/meta.json', 'assets/rocks/tex/forest_floor_hgt.png']),
  'trees':    ('nine kinds of trees and undergrowth', [], ['scene.py', 'assets/trees/*.py'], [('assets/trees', ['twigs.py']), ('assets/trees', ['trees.py', 'save'])], ['assets/trees/Valley trees.blend']),
  'river':    ('the simulated water', ['terrain'], CORE+['assets/river/*.py', 'assets/river/swe.c'], [('assets/river', ['simulate.py', 'coarse']), ('assets/river', ['simulate.py', 'fine']), ('assets/river', ['simulate.py', 'demo']), ('assets/river', ['demo.py', 'build', 'River.blend'])], ['assets/river/river_full.npz', 'assets/river/River.blend']),
- 'airframe': ('the F-16C Block 52', [], ['assets/airframe/*.py', 'fonts/*.ttf'], [('assets/airframe', ['airframe.py'])], ['assets/airframe/F-16C Block 52 airframe.blend']),
+ 'airframe': ('the F-16C Block 52', [], ['assets/airframe/*.py', 'wing_bend.py', 'fonts/*.ttf'], [('assets/airframe', ['airframe.py'])], ['assets/airframe/F-16C Block 52 airframe.blend']),
  'cockpit':  ('cockpit, ejection seat, HUD', ['terrain', 'flight'], FLIGHT+['instruments.py', 'assets/cockpit/*.py', 'assets/cockpit/fonts/*.ttf', 'assets/airframe/airframe.py', 'assets/pilot/sdf.py'], [('assets/cockpit', ['ck_tex.py']), ('assets/cockpit', ['cockpit.py', 'build']), ('assets/cockpit', ['fit_front.py'])], ['assets/cockpit/F-16 cockpit.blend']),
  'pilot':    ('pilot with simulated suit, helmet, mask, gloves', [], ['cc.py', 'scene.py', 'assets/pilot/*.py', 'assets/pilot/cloth.c', 'fonts/*.ttf'], [('assets/pilot', [s+'.py']) for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1')]+[('assets/pilot', ['pilot.py', '--save'])], ['assets/pilot/Fighter pilot.blend']),
  'bridge':   ('the cable-stayed bridge as its own file', [], CORE+['film3.py', 'bridge.py'], [('.', ['bridge.py', 'bridge'])], ['assets/bridge/Valley bridge.blend']),
