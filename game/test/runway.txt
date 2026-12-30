@@ -6,15 +6,15 @@
 11.5 shot roll
 15.2 shot rotate
 19 shot climbing
-20 cam 0 0 0
-22 start 3
-22 land -
-22 view 1
-30 shot approach_cockpit
-70 shot short_final
-92 shot flare
-93 view 1
-93 cam 130 5 1600
-102 shot rolling_out
-140 shot stopped
-146 quit
+22 cam 0 0 0
+24 start 3
+24 land -
+24 view 1
+32 shot approach_cockpit
+72 shot short_final
+94 shot flare
+95 view 1
+95 cam 130 5 1600
+104 shot rolling_out
+142 shot stopped
+148 quit
