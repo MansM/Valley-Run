@@ -14,7 +14,7 @@ The film's pilot is a program. Later a player can take his place, without change
 
 | | Decision | Where it comes from |
 |---|---|---|
-| 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player | owner |
+| 1 | Film first. Nothing interactive is built now, but the aircraft must be ready for a player. **Changed on 30 December 2026:** the game is built now, beside the film (section 11) | owner |
 | 2 | The 19 shots and about 46 seconds stay. Small timing changes are allowed. Changed on 30 December 2026: two shots added, 21 shots and 47.4 seconds (6.5) | default, not objected to; the change: owner |
 | 3 | If a move is not possible, the flying changes, not the physics. Exceptions are listed in this file | default, not objected to |
 | 4 | The code may become public, so no GPL code or data goes into the project | default, not objected to |
@@ -343,7 +343,7 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 3. **Interactive.** The player replaces the film pilot and follows the route with some freedom. Needs input, a live HUD, ground contact and an answer to the valley being only about 48 seconds long.
 4. **Browser demo.** The same aircraft code, lighter models and baked light. Recognisable, but not the same picture quality.
 
-**Not part of this plan:** take-off, landing, stalls and spins, weapons, damage, other aircraft.
+**Not part of this plan:** stalls and spins, weapons, damage, other aircraft. (Take-off and landing were on this list until the game, section 11.)
 
 ## 10. Sources
 
@@ -354,3 +354,57 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 - Comparison only: [JSBSim](https://github.com/JSBSim-Team/jsbsim)
 - Stick travel of about 6 mm: [MiGFlug](https://migflug.com/afterburner/f-16-sidestick-force-sensing-controller-explained-yf-16-airbus/), a secondary source
 - Still to find: thrust and nozzle positions of the F100-PW-229 itself, the start of buffet at Mach 0.75, weight with this load, video of the throttle hand
+
+## 11. The game
+
+Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller. HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
+
+**The film stays as it is.** The game lives in `game/` and on its own branch. It reads the models and the aircraft of the film and changes neither. `film/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
+
+### 11.1 Steps
+
+| Step | Result |
+|---|---|
+| 1 | the jet flies with the controller, seen from outside and from the cockpit, over a simple ground |
+| 2 | landing gear: model, animation, controls, flight |
+| 3 | HUD, dials, displays, stick, throttle, surfaces, nozzle and flame follow the flight |
+| 4 | the valley with river, forest and bridge, a larger map with an airfield, crash and restart |
+| 5 | materials, light and water, compared with the film |
+| 6 | sound, menu, a version that starts without the editor |
+
+### 11.2 Controls
+
+| Xbox | Keyboard | Does |
+|---|---|---|
+| left stick | arrow keys | pitch and roll; back = nose up |
+| right / left trigger | Shift / Ctrl | more / less throttle; it stays where it is left |
+| right trigger again at full power | Shift again | over the step into the afterburner |
+| LB / RB | Q / E | rudder; steers the nose wheel on the ground |
+| A | G | landing gear |
+| B, held | B | in the air: speed brakes; on the ground: wheel brakes too |
+| X | X | speed brakes stay out / go in |
+| Y | V | cockpit or outside view |
+| right stick | mouse | look around; press it to look ahead |
+| View | R | restart; held: choose airfield or valley |
+| Menu | Esc | pause |
+
+### 11.3 Landing gear in the flight model
+
+`python game/test/test_gear.py` lets a simple automatic pilot stand, taxi, take off, land and brake (2 seconds).
+
+| Check | Result | Real F-16 |
+|---|---|---|
+| Height on its wheels | fin tip at 5.10 m | 5.09 m, published |
+| Wheelbase, track, tyres | 4.0 m, 2.37 m, 18 x 5.7 and 27.75 x 8.75 inches | published |
+| Take-off run, afterburner / without | 448 m / 713 m, off at 168 / 161 knots | |
+| Approach at 11 degrees of angle of attack | 159 knots | |
+| Landing run | 1,610 m, nose held up, brakes below 120 knots | |
+| Fastest at sea level | Mach 1.23 | about Mach 1.2, published |
+
+**ESTIMATES, because no public F-16 numbers were found:** drag of gear, flaps and speed brakes (from the size of the parts), lift of the flaps, springs and dampers of the legs, grip of the tyres, 3.6 seconds to extend, centre of gravity, all gains of the flight computer with the gear down.
+
+**Helps for the player, not real:** the nose wheel turns less the faster the jet rolls, so it does not fall over; below about 200 m/s the flight computer asks for no more load and roll than the air can give. Without that the film's version loses control in slow, wild flying (the film never flies that slowly).
+
+**Limits set wider than first planned:** touch-down at most 2.5 m/s (2.0), landing run at most 1,800 m (1,500), angle of attack in wild flying at most 33 degrees (30).
+
+**Not in the model:** ground effect, stores under the wings, wind, a blown tyre.
