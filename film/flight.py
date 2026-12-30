@@ -1,7 +1,7 @@
 """The flight, as the film's pilot flew it (sim/pilot.py with the aircraft sim/jet.c; 'python build.py flight' writes flight.npz). HUD, dials, control surfaces, pilot, cameras and sound all read it from here.
 There are four takes: main (the valley and the bridge), low (shot 02), exit (shot 18), sun (shot 19). Time t is seconds from the start of a take.
 Signs: bank + = right wing down, p + = rolling right, off + = right of the valley line, psi = heading of the flight path, radians left of north as in route.py."""
-import math, os, numpy as np, route as R
+import math, os, numpy as np, route as R, wing_bend as W
 HERE = os.path.dirname(os.path.abspath(__file__)); FILE = HERE+'/flight.npz'; V, G, DT = 250., 9.80665, 1/480.            # V: the speed he aims for; the real one is at(...)['speed']
 SB = R.SB; MSL0 = 2000*.3048                     # assumed: the river under the bridge lies 2,000 ft above sea level
 if not os.path.exists(FILE): raise SystemExit('film/flight.npz is missing. Run: python build.py flight')
@@ -10,7 +10,11 @@ def _take(z, nm):
     a = {k[len(nm)+1:]: z[k].astype(float) for k in z.files if k.startswith(nm+'_')}; n = a['g']; T = dict(t=a['time'], s=a['s'], e=a['off'], high=a['high'], x=a['x'], y=a['y'], z=a['z'], speed=a['speed'], mach=a['mach'], psi=np.unwrap(np.radians(a['heading'])), climb=np.radians(a['climb']), vz=a['vz'], bank=a['bank'], p=a['p'], n=n, nm=smooth(n, .05), alpha=a['alpha'], beta=a['beta'], pdot=np.gradient(smooth(a['p'], .03), DT), gmax=np.maximum.accumulate(n),
         da=a['flaperon'], dt=a['dtail'], de=a['tail'], dr=a['rudder'], lef=a['lef'], stick_pitch=a['stick_pitch'], stick_roll=a['stick_roll'], throttle=a['throttle'], power=a['power'], burner=a['burner'], nozzle=a['nozzle'])
     # what the engine dials show for this power. ESTIMATE from typical F-16 values: rpm %, turbine temperature in 100 C, fuel flow in lb an hour
-    u = np.clip(T['power']/50, 0, 1); T.update(rpm=72+24.5*u**.8+.6*T['burner'], ftit=5.6+3.9*u**1.3+.25*T['burner'], flow=1500+9500*u**1.6+45000*T['burner']); T['used'] = np.cumsum(T['flow'])/3600*DT; Q = np.stack([a['q'+k] for k in 'wxyz'], 1)
+    u = np.clip(T['power']/50, 0, 1); T.update(rpm=72+24.5*u**.8+.6*T['burner'], ftit=5.6+3.9*u**1.3+.25*T['burner'], flow=1500+9500*u**1.6+45000*T['burner']); T['used'] = np.cumsum(T['flow'])/3600*DT
+    # wings: 1 = bent as at 5 g. While the jet is thrown into a roll the heavy wing tips lag behind (ESTIMATE). They tremble when the air over the wing gets rough. NASA TP-1538 puts the start of that at 15 degrees in slow flight; faster it starts
+    # earlier, but there is no figure for Mach .74, so 8.5 degrees and a light trembling are an ESTIMATE
+    b = np.clip((T['alpha']-8.5)/6.5, 0, 1); r = np.random.default_rng(len(nm)); f = lambda hz: (lambda w: (lambda x: x/x.std())(np.convolve(r.normal(0, 1, len(n)+len(w)), w, 'same')[:len(n)]))(np.hanning(int(1/hz/DT))); c = W.lift(n)/W.lift(5.); lag = .10*T['pdot']/1000
+    T.update(buffet=b, bend_r=W.spring(c+lag, DT)+.055*b*f(9.), bend_l=W.spring(c-lag, DT)+.055*b*f(9.)); Q = np.stack([a['q'+k] for k in 'wxyz'], 1)
     for i in np.where((Q[1:]*Q[:-1]).sum(1) < 0)[0]: Q[i+1:] *= -1
     return T, Q
 with np.load(FILE) as _z: _all = {nm: _take(_z, nm) for nm in ('main', 'low', 'exit', 'sun')}

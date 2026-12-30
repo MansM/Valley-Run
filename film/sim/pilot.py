@@ -14,8 +14,12 @@ EYE = 1.                                                                 # how m
 ROLL, BOLD, LEAD, NEAR, FAR, EMPTY = 95., 120., .22, 40., 70., .4        # his roll hand: ROLL degrees for full stick in small corrections, bolder beyond 12 degrees; LEAD: seconds he feels the roll ahead;
                                                                          # he pulls again between FAR and NEAR degrees before the new bank; EMPTY: the g he holds while rolling
 FLICK = -160., -35., 63., 1.8                                            # the quick roll between the pylons: from and to (metres from the bridge), bank he goes for, pull
+PUSH = 7950.                                                             # from here on he lets the afterburner burn and runs through the bridge as fast as it goes
+HOLD, ENDS = 1.0, 1.5                                                    # how much he holds the nose up in the roll; the pull ends this many degrees from the direction of the sun
+AIM = -20., 8.                                                            # metres to the right of and above the line into the sun that he aims for
+ROLLS = 165., 200.                                                       # the slow roll on the way to the sun: starts this many metres along the line; degrees a second
 CALM = .4, 1.3                                                           # how firmly he corrects sideways errors on the last, straighter part
-PULL = 27., 470.                                                         # the climb into the sun: how hard (m/s2), and how many metres before the line he starts
+PULL = 27., 475.                                                         # the climb into the sun: how hard (m/s2), and how many metres before the line he starts
 clip = lambda x, a, b: a if x < a else b if x > b else x
 ease = lambda x: (lambda q: q*q*(3-2*q))(clip(x, 0., 1.))
 def bends():
@@ -34,7 +38,7 @@ class Valley:
     """guidance for the three takes that follow the valley"""
     def __init__(p, heights, offs, bridge=True, speed=V, soft=320.):
         g = np.arange(-900., 11200., 5.); w = np.hanning(int(soft/5)); h = np.convolve(np.pad(np.interp(g, *np.array(heights, float).T), len(w), 'edge'), w/w.sum(), 'same')[len(w):-len(w)]; d = np.gradient(h, 5.); p.H = g, h, d, np.gradient(d, 5.)          # height plan, its slope and its bend
-        p.O, p.bridge, p.speed = np.array(offs, float).T, bridge, speed; p.B = bends(); p.i = None; p.k = 0.; p.s = p.t0 = None
+        p.O, p.bridge, p.speed = np.array(offs, float).T, bridge, speed; p.B = bends(); p.push = False; p.i = None; p.k = 0.; p.s = p.t0 = None
     def height(p, s, k=1): return float(np.interp(s, p.H[0], p.H[k]))
     def where(p, x, y):
         for _ in range(2): h = float(np.interp(p.s, R.SS, R.HEAD)); X, Y = float(np.interp(p.s, R.SS, R.PX)), float(np.interp(p.s, R.SS, R.PY)); p.s += (x-X)*-math.sin(h)+(y-Y)*math.cos(h)
@@ -47,7 +51,7 @@ class Valley:
         return e*EYE-v*he
     def want(p, t, o, pos, vel):
         """-> pull he wants, m/s2: to the left and up"""
-        v = o.speed; h, e = p.where(pos[0], pos[1]); p.off = e; s = p.s; e -= float(np.interp(s, *p.O)); psi = math.radians(o.heading); he = (psi-h+math.pi) % (2*math.pi)-math.pi; al = 0.; kt = p.k
+        v = o.speed; h, e = p.where(pos[0], pos[1]); p.off = e; s = p.s; p.push = s > PUSH; e -= float(np.interp(s, *p.O)); psi = math.radians(o.heading); he = (psi-h+math.pi) % (2*math.pi)-math.pi; al = 0.; kt = p.k
         if p.i is None: p.i = -1 if s < p.B[0][0] else len(p.B)                 # a take starts before the bends or after them
         nxt = p.B[p.i+1] if p.i+1 < len(p.B) else (8235., 1e9, -.00043)          # after the last bend the valley still curves gently to the right
         if s > nxt[0]-420 and p.i < len(p.B):
@@ -73,27 +77,34 @@ def practised():
     return _known
 class Sun:
     """guidance for the last take: onto a straight line that climbs into the sun"""
-    def __init__(p, speed=205.): d = S.SUN.copy(); p.d = np.array(d); a = np.cross(p.d, (0, 0, 1.)); p.side = a/np.linalg.norm(a); p.up = np.cross(p.side, p.d); x0 = float(S.cx(S.BY)); p.c = np.array((x0-6, S.BY+330, 22.)); p.speed = speed; p.s = p.off = p.high = 0.; p.part = 0
+    def __init__(p, speed=205.): d = S.SUN.copy(); p.d = np.array(d); a = np.cross(p.d, (0, 0, 1.)); p.side = a/np.linalg.norm(a); p.up = np.cross(p.side, p.d); x0 = float(S.cx(S.BY)); p.c = np.array((x0-6, S.BY+330, 22.)); p.speed = speed; p.s = p.off = p.high = 0.; p.part = 0; p.push = False; p.turned = None; p.last = 0.
     def want(p, t, o, pos, vel):
-        q = np.array(pos)-p.c; p.s = float(q@p.d); p.off = float(q@p.side); p.high = float(q@p.up); vs, vu = float(np.dot(vel, p.side)), float(np.dot(vel, p.up)); al = -(.35*(1.-p.off)-1.15*vs); far = -float(q[:2]@p.d[:2])/math.hypot(p.d[0], p.d[1])+q[2]*math.hypot(p.d[0], p.d[1])/p.d[2]; el = math.degrees(math.asin(p.d[2]))
+        q = np.array(pos)-p.c; p.s = float(q@p.d); p.off = float(q@p.side); p.high = float(q@p.up); vs, vu = float(np.dot(vel, p.side)), float(np.dot(vel, p.up)); al = -(.35*(AIM[0]-p.off)-1.15*vs); far = -float(q[:2]@p.d[:2])/math.hypot(p.d[0], p.d[1])+q[2]*math.hypot(p.d[0], p.d[1])/p.d[2]; el = math.degrees(math.asin(p.d[2]))
+        p.push = far < PULL[1]+260                                              # full afterburner for the climb, lit a second before the pull
         if p.part == 0 and far < PULL[1]: p.part = 1
-        if p.part == 1 and o.climb > el-6.5: p.part = 2
-        return al, (-1.5*vel[2], PULL[0], clip(.35*(1.5-p.high)-1.2*vu, -4, 9))[p.part], None                                  # level, one planned pull, then along the line
+        if p.part == 1 and o.climb > el+ENDS: p.part = 2
+        if p.part == 2 and p.s > ROLLS[0]:                                      # once round, slowly, light in the straps
+            if p.turned is None: p.turned, p.last = 0., o.bank
+            p.turned += (o.bank-p.last+180) % 360-180; p.last = o.bank
+            if p.turned < 360-.30*ROLLS[1]: return al, 0., (o.bank, HOLD*math.cos(math.radians(o.bank)), ROLLS[1]/296.)          # upright he pulls a little, upside down he pushes, so the nose stays where it is
+        return al, (-1.5*vel[2], PULL[0], clip(.35*(AIM[1]-p.high)-1.2*vu, -4, 9))[p.part], None                                  # level, one planned pull, then along the line
 def fly(guide, pos, heading, seconds, speed=V, seed=4, rough=.8, until=None, climb=0.):
     """one take. rough: strength of the bumps, m/s"""
     j = Jet(speed, z=pos[2], heading=heading); S_, o = j.S, j.O; S_.pos[0], S_.pos[1] = pos[:2]; c, a = math.radians(heading)/2, math.radians(o.pitch+climb)/2; S_.quat[:] = (math.cos(c)*math.cos(a), math.cos(c)*math.sin(a), math.sin(c)*math.sin(a), math.sin(c)*math.cos(a)); n = int(seconds/DT); r = np.random.default_rng(seed)
     noise = lambda f: (lambda w: (lambda a: a/a.std())(np.convolve(r.normal(0, 1, n+len(w)), w, 'same')[:n]))(np.hanning(int(1/f/DT)))
     gr, gu, tr = noise(1.4)*rough, noise(1.8)*rough, noise(3.)*.006; P, Q_, L = Hand(), Hand(), Hand(j.throttle, .12, 1.6); A = np.empty((n, len(KEYS)+len(EXTRA)), np.float64); wb = wg = 0.; far = 0.
     if isinstance(guide, Valley): guide.s = float(np.interp(pos[1], R.PY, R.SS)) if np.all(np.diff(R.PY) > 0) else float(R.SS[np.argmin((R.PX-pos[0])**2+(R.PY-pos[1])**2)])
+    if isinstance(guide, Valley) and guide.s > PUSH: S_.power, S_.nozzle, L.x = 100., 1., 1.                  # this take starts with the afterburner already burning
     for i in range(n):
         t = i*DT
         if i % 4 == 0:                                                      # he decides 120 times a second; hand and aircraft make it smooth
             c = S_.quat; v = o.speed; hd, cl = math.radians(o.heading), math.radians(o.climb); f = (-math.sin(hd)*math.cos(cl), math.cos(hd)*math.cos(cl), math.sin(cl)); vel = (v*f[0], v*f[1], v*f[2]); al, az, fixed = guide.want(t, o, S_.pos, vel)
-            up = az+G*math.cos(cl); ph = math.atan2(al, max(up, 6-12*clip(abs(al)/35, 0, 1))); wb, wg = fixed or (-math.degrees(ph), (al*math.sin(ph)+up*math.cos(ph))/G); wg = clip(wg, 0., 8.6);          # to go down a little he pushes, he does not roll on his back
+            up = az+G*math.cos(cl); ph = math.atan2(al, max(up, 6-12*clip(abs(al)/35, 0, 1))); wb, wg = fixed[:2] if fixed else (-math.degrees(ph), (al*math.sin(ph)+up*math.cos(ph))/G); wg = clip(wg, 0., 8.6);          # to go down a little he pushes, he does not roll on his back
             err = (wb-o.bank+180) % 360-180; far = abs(err)
             load = max(.2, wg*math.cos(math.radians(min(far, 90)))) if wg < 2.5 else wg if far < NEAR else 1.+(wg-1.)*max(0., (FAR-far)/(FAR-NEAR)) if far < FAR else EMPTY                                            # lets go for the roll, pulls again as the wings come round
-            pw = clip(((load-1)/8 if load > 1 else (load-1)/4)+tr[i], -1, 1); x = err-LEAD*o.p; rw = clip(x/ROLL+math.copysign(max(0., abs(x)-12)/BOLD, x)+tr[-i-1], -1, 1)
-            drag = .30+.021*min(wg, 9)**1.55; lw = clip(drag+.075*(guide.speed-v), .12, 1.)
+            pw = clip(((load-1)/8 if load > 1 else (load-1)/4)+tr[i], -1, 1); x = err-LEAD*o.p; rw = fixed[2] if fixed and len(fixed) > 2 else clip(x/ROLL+math.copysign(max(0., abs(x)-12)/BOLD, x)+tr[-i-1], -1, 1)
+            if fixed and len(fixed) > 2: pw = clip((fixed[1]-1)/(8 if fixed[1] > 1 else 4), -1, 1)
+            drag = .30+.021*min(wg, 9)**1.55; lw = 1. if getattr(guide, 'push', False) else clip(drag+.075*(guide.speed-v), .12, 1.)
         a, b, l = P.to(pw, DT), Q_.to(rw, DT), L.to(lw, DT); j.step(a, b, 0., l, gust=(gr[i], gu[i])); q = S_.quat
         A[i] = [*(getattr(o, k) for k in KEYS), *S_.pos, guide.s, guide.off, guide.high, a, b, 0., l, wb, wg, *q]
         if until and until(guide): A = A[:i+1]; break
@@ -105,8 +116,8 @@ OFFS = [(0, 0), (7700, 0), (8200, -8), (9900, -8)]                        # metr
 def takes():
     p, h = start(0., 0., 150.); yield 'main', fly(Valley(HIGH, OFFS), p, h, 45, until=lambda g: g.s > SB+400)
     p, h = start(150., -3., 14.); yield 'low', fly(Valley([(0, 14), (1, 14)], [(0, -3), (1, -3)]), p, h, 9, seed=5, until=lambda g: g.s > 1900)
-    p, h = start(8540., -5., 38.); yield 'exit', fly(Valley([(8000, 74.5), (SB+165, 9), (SB+480, 9), (SB+700, 15), (SB+1500, 60)], [(8000, -5), (9900, -5)], bridge=False, soft=240.), p, h, 6, climb=-3.95, seed=6, until=lambda g: g.s > SB+900)
-    g = Sun(); f = g.d*np.array((1, 1, 0)); f /= np.linalg.norm(f); q = g.c-f*900-g.side*80; q[2] = 30.; yield 'sun', fly(g, tuple(q), math.degrees(math.atan2(-f[0], f[1])), 8.5, speed=205., seed=7)
+    p, h = start(8540., -5., 38.); yield 'exit', fly(Valley([(8000, 74.5), (SB+175, 11), (SB+480, 11), (SB+700, 17), (SB+1500, 60)], [(8000, -5), (9900, -5)], bridge=False, soft=240.), p, h, 6, climb=-3.95, speed=264., seed=6, until=lambda g: g.s > SB+900)
+    g = Sun(); f = g.d*np.array((1, 1, 0)); f /= np.linalg.norm(f); q = g.c-f*900-g.side*80; q[2] = 30.; yield 'sun', fly(g, tuple(q), math.degrees(math.atan2(-f[0], f[1])), 10., speed=205., seed=7)
 def main():
     t0 = time.time(); D = {}
     for nm, f in takes(): D.update({f'{nm}_{k}': a.astype(np.float32 if k not in ('x', 'y', 'z', 's', 'time') else np.float64) for k, a in f.items()}); print(f"{nm:5} {f['time'][-1]:5.1f} s, speed {f['speed'].min():.0f} to {f['speed'].max():.0f} m/s, g {f['g'].min():.2f} to {f['g'].max():.2f}, off the line {f['off'].min():.1f} to {f['off'].max():.1f} m, height {f['high'].min():.0f} to {f['high'].max():.0f} m, afterburner {100*(f['burner'] > .02).mean():.0f} % of the time", flush=True)

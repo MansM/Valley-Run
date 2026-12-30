@@ -10,7 +10,7 @@ import bpy, bmesh, math, os, sys, numpy as np
 from mathutils import Vector, Matrix
 from scipy.interpolate import PchipInterpolator as PC
 HERE = os.path.dirname(os.path.abspath(__file__)); TX = HERE+'/tex/'
-sys.path.insert(0, HERE)
+sys.path.insert(0, HERE); sys.path.append(ROOT_); import wing_bend
 rad, pi = math.radians, math.pi
 RNG = np.random.default_rng(16)
 ROOT = None; NTRI = {}
@@ -828,13 +828,16 @@ def flicker(n, P, stretch, det, rate):
     q = n('ShaderNodeVectorMath', {0: P, 1: stretch}, operation='MULTIPLY').outputs[0]; x = n('ShaderNodeTexNoise', {'Vector': q, 'Scale': 1., 'Detail': det, 'Roughness': .58}, noise_dimensions='4D'); d = x.inputs['W'].driver_add('default_value').driver; d.type = 'SCRIPTED'; d.expression = f'frame * {rate}'; return x.outputs[0]
 def adds(n, c, k):
     lp = n('ShaderNodeLightPath').outputs['Is Shadow Ray']; n.out(n('ShaderNodeAddShader', {0: n('ShaderNodeBsdfTransparent').outputs[0], 1: n('ShaderNodeEmission', {0: c, 1: n.math('MULTIPLY', k, n.math('SUBTRACT', 1., lp))}).outputs[0]}).outputs[0])
+def lit(n, strength):
+    """strength of a burner light times the value 'Afterburner' (0 off, 1 full), which film/rig.py sets"""
+    v = n('ShaderNodeValue'); v.name = 'Afterburner'; v.outputs[0].default_value = 1.; return n.math('MULTIPLY', v.outputs[0], strength)
 def glow(name, strength):
     """hot metal inside the nozzle: strongest at the throat, fading to the lip; flaps, seals, dents and liner rings stay readable"""
     m, n = new(name); M = n.math; P = n('ShaderNodeTexCoord').outputs['Object']; u, s = nzuv(n, P, False); q, d = flaplay(n, u, s); seal = M('GREATER_THAN', q, 1.); st = n.noise(P, 1., 6., (24., 2.0, 24.)); b = n.noise(P, 1., 4., (6., 2., 6.), 3.); t = n.rng(s, -1.25, 1.04)
     c = ramp(n, t, ((0, (1., .55, .18)), (.45, (1., .42, .105)), (.735, (.95, .34, .070)), (.775, (1., .33, .062)), (.85, (.58, .140, .026)), (.93, (.21, .036, .010)), (1, (.075, .010, .008))))
     g = n.rng(s, .52, .86, .30, 1.15); arch = n.rng(M('SUBTRACT', q, g), .16, -.22, .22, 1.); fl = M('MULTIPLY', arch, M('ADD', 1., M('MULTIPLY', d, .55))); se = M('MULTIPLY', n.rng(st, .38, .60, .30, 1.05), n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.28)), .05, .0, 1., .55)); dv = n('ShaderNodeMix', {0: seal, 2: fl, 3: se}).outputs[0]
     dv = M('MULTIPLY', dv, n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.)), 0., .05, .35, 1.)); cv = M('MULTIPLY', n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.)), 0., .07, .55, 1.), n.rng(st, .3, .7, .75, 1.1)); li = M('MULTIPLY', n.rng(M('COSINE', M('MULTIPLY', s, 2*pi/.0705)), -1., .4, .45, 1.), n.rng(b, .3, .7, .6, 1.15))
-    k = n('ShaderNodeMix', {0: M('GREATER_THAN', s, .5085), 2: n('ShaderNodeMix', {0: M('GREATER_THAN', s, .245), 2: li, 3: cv}).outputs[0], 3: dv}).outputs[0]; k = M('MULTIPLY', k, n.rng(M('ABSOLUTE', M('SUBTRACT', s, .513)), .004, .010, .12, 1.)); adds(n, c, M('MULTIPLY', M('MULTIPLY', k, n.rng(b, .3, .7, .80, 1.12)), strength)); return m
+    k = n('ShaderNodeMix', {0: M('GREATER_THAN', s, .5085), 2: n('ShaderNodeMix', {0: M('GREATER_THAN', s, .245), 2: li, 3: cv}).outputs[0], 3: dv}).outputs[0]; k = M('MULTIPLY', k, n.rng(M('ABSOLUTE', M('SUBTRACT', s, .513)), .004, .010, .12, 1.)); adds(n, c, M('MULTIPLY', M('MULTIPLY', k, n.rng(b, .3, .7, .80, 1.12)), lit(n, strength))); return m
 def flame(name, stops, strength, c0=.30, base=.10, noise=.5, cell=0., endon=0., spokes=0, stretch=(6.5, .8, 6.5), rate=.61):
     """light added to what is behind it. c0: a thin luminous layer, brightest just inside its outline, soft at the outline itself; c0 < 0: a soft body, power -c0"""
     m, n = new(name); M = n.math; t = n.attr('rnd'); P = n('ShaderNodeTexCoord').outputs['Object']; c = M('SUBTRACT', 1., n('ShaderNodeLayerWeight', {0: .5}).outputs['Facing'])
@@ -845,7 +848,7 @@ def flame(name, stops, strength, c0=.30, base=.10, noise=.5, cell=0., endon=0., 
     if cell: a = M('MULTIPLY', a, n.rng(M('COSINE', M('MULTIPLY', M('SUBTRACT', s, LIP+.52*CELL), 2*pi/CELL)), -1., 1., 1-cell, 1.))
     if spokes: a = M('MULTIPLY', a, n.rng(M('ADD', M('COSINE', M('MULTIPLY', u, 2*pi*spokes/NP)), M('MULTIPLY', M('SUBTRACT', ns, .5), 5.)), -.9, .6, .30, 1.))
     if endon: d = n('ShaderNodeVectorTransform', {0: n('ShaderNodeNewGeometry').outputs['Incoming']}, vector_type='VECTOR', convert_from='WORLD', convert_to='OBJECT').outputs[0]; d = M('ABSOLUTE', n('ShaderNodeSeparateXYZ', {0: d}).outputs[1]); a = M('MULTIPLY', a, M('SUBTRACT', 1., M('MULTIPLY', M('POWER', d, 6.), endon)))   # calmer when seen along the jet
-    adds(n, ramp(n, t, stops, 'EASE'), M('MULTIPLY', a, strength)); return m
+    adds(n, ramp(n, t, stops, 'EASE'), M('MULTIPLY', a, lit(n, strength))); return m
 def materials(scheme):
     s = simple; lamp = lambda nm, c, e: s(nm, c, .12, 0., .05, 9., (c, e))
     M = dict(paint=paint(scheme=scheme), black=s('F16 Anti-glare black', (.018, .019, .020), .75), trough=s('F16 Gun trough', (.060, .060, .058), .55, .5), dark=s('F16 Dark void', (.006, .006, .0065), .85), duct=s('F16 Duct paint', (.50, .505, .485), .38, 0., .10, 5., bump=.05, stretch=(1, .3, 1)), divert=s('F16 Diverter', (.155, .165, .170), .5), strut=s('F16 Gun metal', (.24, .24, .235), .42, .5), fan=s('F16 Fan blades', (.12, .125, .13), .35, .85),
@@ -861,6 +864,41 @@ def materials(scheme):
               b_core=flame('Burner core', ((0, (0, 0, 0)), (.07, (.14, .11, .18)), (.18, (.44, .34, .52)), (.5, (.58, .28, .20)), (1, (0, 0, 0))), .16, .5, .20, .5, .5, .5),
               b_dia=[flame(f'Shock diamond glow {i+1}', ((0, (0, 0, 0)), (.12, (.10, .05, .03)), (.34, (.52, .27, .13)), (.50, (1., .60, .32)), (.60, (.62, .31, .14)), (.85, (.16, .07, .03)), (1, (0, 0, 0))), .80*.80**i, -2.9, 0, .55, 0, .75) for i in range(6)]); return M
 
+# =============================================================================================== moving shapes: nozzle and wings
+# Nozzle closed, as at full power without afterburner. J. R. Kozlin, F100 exhaust nozzle area control (1980, NASA archive N80-23513), fig. 8, graph for the F100 below Mach 1.1: the throat goes from about 6.2 down to 2.75 square feet, the exit is
+# 1.24 and 1.07 times as large. The model is built open (5.6 square feet at the throat, exit 1.24 times that). That graph is for the F100-PW-100; the -229 has the same kind of nozzle. All in table units (s, r) as in nozzle().
+S0, ST, SL = .270, .509, 1.038; RT, RL = .289, .299; ST_ = S0+math.sqrt((ST-S0)**2+(IR(S0)-IR(ST))**2-(IR(S0)-RT)**2); SL_ = ST_+math.sqrt((SL-ST)**2+(IR(SL)-IR(ST))**2-(RL-RT)**2)      # the flaps keep their length
+def shut(s, r):
+    """gas side and everything fixed to it: two stiff flaps per petal, hinged at S0 and at the throat"""
+    s, r = np.asarray(s, float), np.asarray(r, float); a, b = np.clip((s-S0)/(ST-S0), 0, 1), np.clip((s-ST)/(SL-ST), 0, 1.02); d = r-IR(np.clip(s, -2., SL)); q = np.where(s < ST, IR(S0)+(RT-IR(S0))*a+(IR(np.clip(s, S0, ST))-(IR(S0)+(IR(ST)-IR(S0))*a))*(1-a), RT+(RL-RT)*b)
+    return np.where(s < S0, s, np.where(s < ST, S0+(ST_-S0)*a, ST_+(SL_-ST_)*b)), np.where(s < S0, r, q+d)
+def shut_outer(s, r):
+    """outer petals, their straps, labels and rollers: they turn on the hinge at the shroud and lie on the back of the inner flaps"""
+    h, g, end, k = .3075, PR(.3075), .9845, .965; L = math.hypot(end-h, PR(end)-g)*k; t = math.asin((g-.3136)/L)-math.atan2(g-PR(end), end-h); x, y = np.asarray(s)-h, np.asarray(r)-g; return np.where(x < 0, s, h+k*(x*math.cos(t)+y*math.sin(t))), np.where(x < 0, r, g+k*(y*math.cos(t)-x*math.sin(t)))
+def shut_flame(s, r):
+    """the flame leaves through the smaller opening"""
+    s = np.asarray(s, float); q = np.clip(s, -2., SL); a, b = shut(q, IR(q)); return a+(s-q), r*b/IR(q)
+def shape(o, name, f):
+    """add a shape key: f takes points in aircraft space and gives them back moved"""
+    if not o.data.shape_keys: o.shape_key_add(name='Basis', from_mix=False)
+    n = len(o.data.vertices); v = np.empty(n*3, np.float32); o.data.vertices.foreach_get('co', v); M = np.array(o.matrix_world, float); R_, T_ = M[:3, :3], M[:3, 3]; P = v.reshape(-1, 3)@R_.T+T_; Q = (np.asarray(f(P), float)-T_)@np.linalg.inv(R_).T; k = o.shape_key_add(name=name, from_mix=False); k.slider_min, k.slider_max = -1., 3.; k.data.foreach_set('co', Q.astype(np.float32).ravel()); k.value = 0.; return k
+def round_(g):
+    """a rule for (s, r) as a rule for points in aircraft space"""
+    def f(P):
+        x, z = P[:, 0]/NK, (P[:, 2]-NZ)/NK; r = np.hypot(x, z); s = (NY-P[:, 1])/NK; a, b = g(s, r); q = b/np.maximum(r, 1e-6); return np.c_[NK*x*q, NY-NK*np.asarray(a), NZ+NK*z*q]
+    return f
+FLAPS = 'Leading-edge flap', 'Flaperon'; WINGS = 'Wing box', 'Wing tip panel', 'Static wicks', 'Tip rail and missile', *FLAPS
+def shapes():
+    """'Nozzle closed' 0 = open .. 1 = closed; 'Short flame' 1 = 45 % of the length; 'Wing bend' 1 = 5 g (film/wing_bend.py). Flaps turn on their hinges, so they get the bend in two directions and rig.py mixes them"""
+    bpy.context.view_layer.update(); O = bpy.data.objects
+    for n in ('Nozzle convergent-divergent liner', 'Nozzle divergent flaps outer', 'Burner nozzle heat'): shape(O[n], 'Nozzle closed', round_(shut))
+    for n in ('Nozzle outer flaps', 'Nozzle seals'): shape(O[n], 'Nozzle closed', round_(shut_outer))
+    for o in O:
+        if o.name.startswith(('Burner sheath', 'Burner flame', 'Burner core', 'Burner combustion', 'Shock diamond')): shape(o, 'Nozzle closed', round_(shut_flame)); shape(o, 'Short flame', round_(lambda s, r: (np.where(s > LIP, LIP+(s-LIP)*.45, s), r)))
+        k = o.name[:-2]
+        if k in WINGS and o.name[-1] in 'LR':
+            up = lambda P: wing_bend.rise(np.full(len(P), 4.63) if k == 'Tip rail and missile' else P[:, 0], P[:, 1]); shape(o, 'Wing bend', lambda P: P+np.c_[0*P[:, 0], 0*P[:, 0], up(P)])
+            if k in FLAPS: y = np.array(o.matrix_world, float)[:3, 1]; shape(o, 'Wing bend, flap turned', lambda P: P+up(P)[:, None]*y)
 # =============================================================================================== build and save
 DESC = {'F16_Airframe': 'F-16C Block 52 exterior: small-mouth intake, F100-PW-229 nozzle, hinged control surfaces. Empty cockpit. Nose +Y, wing plane z=0.', 'F16_Canopy': 'Single-seat bubble canopy, clear ahead of and above the pilot. One frame behind the seat, small fixed rear glass.', 'F16_Missiles': 'Wing-tip rails with two short-range missiles.', 'F16_Burner': 'Full afterburner flame with shock diamonds. Hide for a cold nozzle.'}
 def build(scheme=0.):
@@ -869,7 +907,7 @@ def build(scheme=0.):
     C = {}
     for k in DESC: c = bpy.data.collections.new(k); bpy.context.scene.collection.children.link(c); C[k] = c
     ROOT = bpy.data.objects.new('F-16', None); ROOT.empty_display_size = 5; ROOT.empty_display_type = 'PLAIN_AXES'; C['F16_Airframe'].objects.link(ROOT); M = materials(scheme); a = C['F16_Airframe']
-    fuselage(a, M); intake(a, M); wings(a, M); nozzle(a, M); details(a, M); canopy(C['F16_Canopy'], a, M); missiles(C['F16_Missiles'], M); burner(C['F16_Burner'], M)
+    fuselage(a, M); intake(a, M); wings(a, M); nozzle(a, M); details(a, M); canopy(C['F16_Canopy'], a, M); missiles(C['F16_Missiles'], M); burner(C['F16_Burner'], M); shapes()
     for k, c in C.items():
         NTRI[k] = sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in c.objects if o.type == 'MESH')
     return ROOT, C

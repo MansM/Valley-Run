@@ -38,6 +38,7 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/sim/jet.c`, `jet.py` | the aircraft: flight computer, surfaces with real speed limits, engine, air forces from NASA data. It only gets stick, pedals and throttle and knows nothing about the valley, so a player could fly it. Keep it that way |
 | `film/sim/pilot.py` | the film's pilot: flies the valley with that aircraft and writes `flight.npz` (`build.py flight`, 1 s). Four takes: `main`, `low` (shot 02), `exit` (18), `sun` (19) |
 | `film/sim/test.py`, `test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in `film/sim/`. `version13.py` is the old flight, only for comparing |
+| `film/wing_bend.py` | how far the wings bend, measured by NASA on an F-16C. Used by the model, `flight.py` and `fx.py` |
 | `film/flight.py` | reads `flight.npz`. Cameras, HUD, dials, control surfaces, pilot and sound all get their numbers here |
 | `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word: every shot is a window in a take (table `PLACE`) |
 | `film/film3.py` | puts the valley, forest, rocks, water, haze and aircraft together; `FILES` lists the model files |
@@ -59,7 +60,7 @@ Inside the parts:
 
 ## Rules
 - Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
-- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, and material names like `F-16 HUD symbols` and `F-16 Live`. Search for a name before you rename it.
+- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame` and `Wing bend`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
 - No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder).
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
@@ -81,12 +82,12 @@ Inside the parts:
 - **River level too low**: a change of level needs hours to travel down 12 km of river, so a short simulation is not steady. `simulate.py` corrects the level in rounds and stops if the discharge is not the same everywhere.
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
-## Open points (version 14)
-The flight engine is being built in steps, see `docs/plan.md`. Until step 4 the flame at the nozzle is always on, even when the dials show no afterburner, and the wings are stiff (bending and buffet: plan section 4.6, with NASA's measured values and the place for each part in the code); until step 5 the left hand and the throttle do not move.
+## Open points (version 15)
+The flight engine is being built in steps, see `docs/plan.md`. Until step 5 the left hand and the throttle do not move.
 
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
-3. **Last shot, 41.5 to 43 s**: the tip of a tree sticks into the lower right corner.
+3. **Shot 04, 10 to 11 s**: smooth, light stripes on the hillside that look artificial. The brown hillsides in shots 04 and 10 lack detail. Cause of the stripes unknown.
 4. **HUD at 23 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
 5. **Sound** is a rough version. Wanted: real F-16 recordings, a real pilot voice with the G-strain breathing, possibly 5.1.
 
