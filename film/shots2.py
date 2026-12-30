@@ -50,7 +50,7 @@ def s19(t, s):
     return Matrix.Translation(p) @ Matrix.Rotation(-.25, 4, 'Z') @ Matrix.Rotation(math.radians(66), 4, 'X') @ Matrix.Rotation(math.radians(205), 4, 'Y'), look(c, c+d*400-up*20+side*26), None
 A = dict(ext=1, ck=1, pilot=1); X = dict(A, fx=1); C = dict(A, lights=1); P = dict(ext=1, ck=1, lights=1)
 # name, seconds, still, lens, (focus, f-stop), exposure, visible groups, function
-SHOTS = [('01', 4.0, 1.0, 32, None, .5, X, s1), ('02', 2.5, 1.35, 46, None, .5, dict(X, spray=1), s2), ('03', 3.5, 1.15, 27, None, .6, dict(X, vap=1), s3), ('04', 2.5, 1.2, 17, None, .6, C, s4), ('05', 2.0, 1.0, 25, (.45, 4.), 1.2, C, s5),
+SHOTS = [('01', 4.0, 1.0, 32, None, .5, X, s1), ('02', 2.5, 1.35, 46, None, .5, dict(X, spray=1), s2), ('03', 3.5, 1.15, 27, None, .6, dict(X, vap=1), s3), ('04a', 33/24, .95, 38, None, .6, C, s4), ('04b', 41/24, .9, 27, None, .6, dict(X, vap=1), s4), ('04', 41/24, .8, 17, None, .6, C, s4), ('05', 27/24, .5, 25, (.45, 4.), 1.2, C, s5),
  ('06', 2.5, 1.12, 33, None, .6, dict(X, vap=1), s6), ('07', 2.5, 1.2, 20, None, .35, A, s7), ('08', 2.0, 1.0, 185, (None, 4.), 1.0, dict(X, vap=1), s8), ('09', 3.0, 1.08, 20, None, .75, P, s9), ('10', 2.5, 1.95, 18, None, .35, A, s10),
  ('11', 2.0, 1.0, 190, (None, 5.6), .8, dict(X, vap=1), s11), ('12', 3.0, 2.65, 44, None, .30, A, s12), ('13', 2.0, 1.28, 22, None, .5, P, s13), ('14', 1.0, .65, 38, None, .25, X, s14), ('15', 1.5, .8, 38, None, .25, dict(X, vap=1), s15),
  ('16', 1.5, .7, 17, None, .55, dict(X, vap=1), s16), ('17', 1.0, .45, 17, None, .6, C, s17), ('18', 2.5, 1.0, 17, None, .3, dict(X, spray=1), s18), ('19', 4.5, 2.4, 58, None, -.7, dict(X, vap=1), s19)]

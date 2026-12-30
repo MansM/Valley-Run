@@ -1,6 +1,6 @@
 # Valley Run
 
-A 46-second film of an F-16C Block 52 flying through a river valley and between the pylons of a bridge. Everything in it is made by the scripts in this repository: jet, cockpit, pilot, valley, trees, rocks, simulated water, bridge, textures, flight, cameras and rough sound.
+A 47-second film of an F-16C Block 52 flying through a river valley and between the pylons of a bridge. Everything in it is made by the scripts in this repository: jet, cockpit, pilot, valley, trees, rocks, simulated water, bridge, textures, flight, cameras and rough sound.
 
 ## Build it from scratch (Windows)
 You need Git, about 12 GB of free disk space, an internet connection for the first step, and **Python 3.13** (from python.org or `winget install Python.Python.3.13`; other versions don't work with the Blender module). You don't need a C compiler.

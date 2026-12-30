@@ -1,6 +1,6 @@
 # Valley Run
 
-A 46-second photorealistic Blender film (19 shots, 1,104 frames, 24 fps, 2.39:1): a single-seat US Air Force F-16C Block 52 flies low and fast through a curving river valley and between the pylons of a bridge.
+A 47-second photorealistic Blender film (21 shots, 1,138 frames, 24 fps, 2.39:1): a single-seat US Air Force F-16C Block 52 flies low and fast through a curving river valley and between the pylons of a bridge.
 **Every model, texture, simulation, camera move and sound is made by the scripts in this repository.** There are no downloaded models or photo textures. Nothing that can be built is stored in git.
 
 ## Commands
@@ -44,7 +44,7 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/film3.py` | puts the valley, forest, rocks, water, haze and aircraft together; `FILES` lists the model files |
 | `film/rig.py`, `fx.py`, `near.py` | moving parts and pilot; spray, trails, water; shift to the zero point |
 | `film/instruments.py`, `displays.py` | HUD and instrument values, and their pictures for every frame (`live4k/`) |
-| `film/fly.py`, `render_film.py`, `win_run.py` | renders one stretch of the film; runs the whole film; starts a script inside Blender |
+| `film/fly.py`, `render_film.py`, `groups.py`, `win_run.py` | renders one stretch of the film; runs the whole film; starts a script inside Blender |
 | `film/sound_geo.py`, `sound.py` | rough stereo sound from the real distances and speeds |
 | `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
 | `film/assets/<part>/` | model scripts: `airframe`, `cockpit`, `pilot`, `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
@@ -53,14 +53,14 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
 
 Inside the parts:
-- **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save`. After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
-- **cockpit**: `ck_tex.py` → `cockpit.py build` → `fit_front.py`. `cockpit.py` uses `airframe.py` and `pilot/sdf.py`. `seat_aces.py` is the ejection seat, `live.py` draws HUD and displays.
+- **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save` (also adds the moving arms from `arms.py`). After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
+- **cockpit**: `ck_tex.py` → `cockpit.py build` → `fit_front.py`. `cockpit.py` uses `airframe.py` and `pilot/sdf.py`. `grips.py` makes throttle and stick; the throttle's shape is in `pilot/throttle_shape.py`, because the glove closes round it: after a change there, build cockpit and pilot. `seat_aces.py` is the ejection seat, `live.py` draws HUD and displays.
 - **river**: `simulate.py coarse`, `fine`, `demo` (shallow-water solver `swe.c`) → `demo.py build`. The film uses `river_full.npz` and the water material in `River.blend`. Details: `film/assets/river/README.md`.
 - **rocks**: `rocks.py all`. **trees**: `twigs.py` (renders twigs to a texture sheet) → `trees.py save`.
 
 ## Rules
 - Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
-- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame` and `Wing bend`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
+- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame`, `Wing bend`, `Throttle forward`, `Throttle back`, `Throttle tipped`, `Stick back` and `Stick right`, the objects `Throttle grip`, `Left hand` and `Right hand`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
 - No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder).
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
@@ -74,6 +74,9 @@ Inside the parts:
 2. Look at `tools/jet_shot.py` pictures of shots 04, 05 and 17 (pilot and cockpit), 09 and 13 (HUD), 07 and 16 (outside).
 3. Then the `test` render: six pictures in the full valley. Some faults show only there. Bright sky alone hides reflections in the canopy.
 
+## Adding or changing a shot
+The picture numbers of everything after it shift. Touch these places: `SHOTS` in `shots2.py` (length, lens), `PLACE`, `fn`, `ex` and `ln` in `fly_shots.py`, `groups.py` (`render_film.py` stops if a shot is missing there), the lists with shot names in `sound.py`, `LIVE` in `instruments.py` and the lists in `displays.py` and `rig.py` if HUD or displays are in view, the first and last picture of the part `displays` in `build.py`, and `film/version.txt`. Then run `build.py`. Cut so that the flight does not jump back more than about half a second (compare `FS.clock(name, seconds)` of neighbouring shots).
+
 ## Things that went wrong before
 - **Scratchy dark lines in fine shadows**: the jet flies kilometres from the zero point and Blender rounds positions there. `near.py` moves the whole world in every shot. Materials that use the world position get the shift added back; new materials do too, automatically.
 - **Orange reflection in the canopy**: a bright name tape mirrored in the glass. Keep the inner glass reflection low.
@@ -82,14 +85,15 @@ Inside the parts:
 - **River level too low**: a change of level needs hours to travel down 12 km of river, so a short simulation is not steady. `simulate.py` corrects the level in rounds and stops if the discharge is not the same everywhere.
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
-## Open points (version 15)
-The flight engine is being built in steps, see `docs/plan.md`. Until step 5 the left hand and the throttle do not move.
+## Open points (version 16)
+The flight engine is being built in steps, see `docs/plan.md`. Since version 16 the film shows the push into the afterburner (shot 04a) and the engine lighting up (04b) before the view over the shoulder (04), see plan section 6.5.
 
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
-2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
-3. **Shot 04, 10 to 11 s**: smooth, light stripes on the hillside that look artificial. The brown hillsides in shots 04 and 10 lack detail. Cause of the stripes unknown.
-4. **HUD at 23 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
+2. **Truck on the bridge, 37 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
+3. **Brown hillsides in shots 04 and 10** lack detail. The smooth, light stripes that version 15 showed at 10 to 11 s are still in the valley (cause unknown), but shot 04 now starts later and no longer shows them.
+4. **HUD at 24 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
 5. **Sound** is a rough version. Wanted: real F-16 recordings, a real pilot voice with the G-strain breathing, possibly 5.1.
+6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `film/assets/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
 
 ## How the owner likes to work
 - Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.

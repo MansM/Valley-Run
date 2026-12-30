@@ -1,10 +1,10 @@
 """Pilot anatomy (distance field) in F-16 aircraft space, and the simulated flight suit."""
 import numpy as np, sys, time
-from sdf import *
+from sdf import *; import throttle_shape as TS
 from scipy.interpolate import PchipInterpolator as PC, CubicSpline as CS
 B0 = A(0, 2.80, .20); T = A(0, -.5, .8660254); FR = A(0, .8660254, .5)     # pelvis, spine axis (30 deg recline), chest direction
-SH = lambda s: A(s*.186, 2.554, .583); EL = {1: A(.316, 2.456, .362), -1: A(-.316, 2.424, .374)}; GRIP = {1: A(.295, 2.80, .395), -1: A(-.295, 2.76, .400)}
-WR = {s: GRIP[s]+A(s*.022, -.080, -.012) for s in (1, -1)}
+SH = lambda s: A(s*.186, 2.554, .583); EL = {1: A(.316, 2.456, .362), -1: A(-.316, 2.424, .374)}; GRIP = {1: A(.295, 2.80, .395), -1: A(*TS.CEN)}
+WR = {1: GRIP[1]+A(.022, -.080, -.012), -1: GRIP[-1]+A(*(.016*TS.TOP-.078*TS.AHEAD-.028*TS.HANDLE))}          # the left palm lies behind and on the throttle, fingers over its front
 HIP = lambda s: A(s*.100, 2.800, .200); KN = lambda s: A(s*.168, 3.215, .272); AN = lambda s: A(s*.137, 3.535, -.040); HE = lambda s: A(s*.13, 3.58, -.12)
 HEAD = A(0, 2.47, .885); NECK = A(0, 2.488, .715)       # helmet centre, neck pivot
 # upper chest: 30 deg recline, breastbone notch 21 cm under the eye, shoulder line falls from the neck to the arm

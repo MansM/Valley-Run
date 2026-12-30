@@ -1,8 +1,8 @@
-"""Moving preview of the whole flight, 19 shots, 24 pictures a second.
+"""Moving preview of the whole flight, all shots, 24 pictures a second.
 master: starts one Blender per stretch of the valley and waits. worker k: builds its stretch, renders one test picture per shot, then does what fly_cmd.json asks."""
 import sys, os, json, time, subprocess, importlib, math
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(os.environ.get('VR_OUT', HERE+'/renders'), os.environ.get('FLY_DIR', 'film')); os.makedirs(OUT, exist_ok=True); sys.path.insert(0, HERE); CMD = os.path.join(OUT, 'fly_cmd.json')
-a = sys.argv[sys.argv.index('--job')+1:]; role = a[0]; W, SPP, NT = int(a[1]), int(a[2]), int(a[3]); GROUPS = [['01', '02', '03'], ['04', '05', '06', '07'], ['08', '09', '10', '11', '12', '13'], ['14', '15', '16', '17', '18', '19']]
+a = sys.argv[sys.argv.index('--job')+1:]; role = a[0]; W, SPP, NT = int(a[1]), int(a[2]), int(a[3]); from groups import GROUPS
 def say(*t): print(time.strftime('%H:%M:%S'), *t, flush=True)
 def master():
     import bpy

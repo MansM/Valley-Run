@@ -101,9 +101,14 @@ VOICE = pilot()
 # ------------------------------------------------------------------ water and bridge
 def river(dur, seed, g=1.): n = int(dur*SR); a = shaped(n, [(60, -30), (250, -10), (600, -2), (1300, 0), (3500, -7), (9000, -18), (18000, -34)], seed); b = shaped(n, [(60, -30), (250, -10), (600, -2), (1300, 0), (3500, -7), (9000, -18), (18000, -34)], seed+1); m = 1+.35*np.stack([slow(n, 7, seed+2), slow(n, 7, seed+3)], 1); return np.stack([a, b], 1)*m*.05*g
 def whump(d=.34, seed=1, f=62): n = int(d*SR); t = np.arange(n)/SR; x = np.sin(2*np.pi*(f*t-28*t*t))*np.exp(-t/.075)*ease(t/.008); return x*.9+bp(np.random.default_rng(seed).normal(0, 1, n), 180, 2200)*np.exp(-t/.055)*ease(t/.012)*.55
+def click(seed=1, f=230, d=.09): n = int(d*SR); t = np.arange(n)/SR; r = np.random.default_rng(seed).normal(0, 1, n); return (bp(r, 1100, 5200)*np.exp(-t/.006)*1.1+np.sin(2*np.pi*f*t)*np.exp(-t/.016)*.8)*ease(t/.0008)
+def light():
+    """the afterburner lights: a thump, then the roar comes up"""
+    n = int(1.3*SR); t = np.arange(n)/SR; r = np.random.default_rng(41).normal(0, 1, n); return np.sin(2*np.pi*(44*t-9*t*t))*np.exp(-t/.16)*ease(t/.012)*1.1+lp(r, 260)*np.exp(-t/.34)*ease(t/.03)*2.2+bp(r, 260, 2600)*np.exp(-t/.10)*ease(t/.015)*.55
+def first(x, t0=0.): i = np.where(x)[0]; return i[0]/SR if len(i) else None
 # ------------------------------------------------------------------ every shot, cut with the picture
 TAIL = .02; total = sum(d for _, d in SHOTS); mix = np.zeros((int((total+2)*SR), 2)); stems = {k: np.zeros_like(mix) for k in ('jet', 'cockpit', 'pilot', 'valley')}; t0 = 0.
-SOUT = {k: META['start'][k] for k in ('04', '05', '09', '13', '17')}               # where these shots are in the main flight, seconds
+SOUT = {k: META['start'][k] for k in ('04a', '04', '05', '09', '13', '17')}               # where these shots are in the main flight, seconds
 def add(stem, x, at, d=None, fi=.008, fo=.02):
     n = len(x); x = x*np.minimum(ease(np.arange(n)/SR/fi), ease((n-np.arange(n))/SR/fo))[:, None]; i = int(at*SR); m = min(n, len(mix)-i); stems[stem][i:i+m] += x[:m]
 for nm, d in SHOTS:
@@ -115,11 +120,14 @@ for nm, d in SHOTS:
         if nm == '16': add('jet', np.stack([whump(.9, 4, 34)]*2, 1)*.8, t0+.44)
         if nm == '15': add('jet', np.stack([whump(.4, 5)]*2, 1)*.35, t0+.80)
     elif nm in SOUT:
-        add('cockpit', cockpit(nm, L, t0), t0); i = int(SOUT[nm]*SR); v = VOICE[i:i+int(L*SR)]; add('pilot', stereo(v, np.r_[np.zeros(14), v[:-14]], .35)*{'04': .72, '05': 1., '09': .92, '13': .72, '17': .80}[nm], t0)
+        add('cockpit', cockpit(nm, L, t0), t0); i = int(SOUT[nm]*SR); v = VOICE[i:i+int(L*SR)]; add('pilot', stereo(v, np.r_[np.zeros(14), v[:-14]], .35)*{'04a': .60, '04': .72, '05': 1., '09': .92, '13': .72, '17': .80}[nm], t0)
+        if nm == '04a':                                                                                            # the grip against the step, and down behind it
+            h, tp = series(nm, 'h', L), series(nm, 'i', L); a, b = first(h >= .7695), first((h > .7851) & (tp < .5)); [add('cockpit', np.stack([click(31+k, f_)]*2, 1)*g_, t0+q) for k, (q, f_, g_) in enumerate(((a, 250, 1.5), (b, 190, 2.6))) if q is not None]
         if nm == '13': add('cockpit', np.stack([whump(.30, 6)]*2, 1)*.30, t0+1.86)
         if nm == '17': [add('cockpit', np.stack([whump(.28, 7+k)*a, whump(.28, 9+k)*b], 1)*.55, t0+u) for k, (u, a, b) in enumerate(((.265, 1, .5), (.315, .5, 1)))]
     else:
-        add('jet', outside(nm, L, t0, *{'07': (.55, .95, .0), '10': (.70, .95, .05), '14': (.9, .75, .62), '18': (.65, 1.0, .12)}[nm]), t0)
+        add('jet', outside(nm, L, t0, *{'04b': (.95, .80, .55), '07': (.55, .95, .0), '10': (.70, .95, .05), '14': (.9, .75, .62), '18': (.65, 1.0, .12)}[nm]), t0)
+        if nm == '04b': q = first(series(nm, 'b', L) > .02); add('jet', np.stack([light()]*2, 1)*1.05, t0+q+.05, fo=.2)
         if nm == '18':                                                                                             # water tearing up behind the low pass
             n = int(L*SR); t = np.arange(n)/SR; w = np.interp(t, [0, .5, 1., 1.5, 2.1, 2.5], [0, .25, 1, 1, .35, .15]); x = stereo(shaped(n, [(80, -20), (400, -6), (1500, 0), (5000, -2), (12000, -10)], 900), shaped(n, [(80, -20), (400, -6), (1500, 0), (5000, -2), (12000, -10)], 901), .8)*(w*(1+.4*slow(n, 18, 902)))[:, None]*.085; add('valley', x, t0)
     t0 += d

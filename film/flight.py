@@ -8,7 +8,7 @@ if not os.path.exists(FILE): raise SystemExit('film/flight.npz is missing. Run: 
 def smooth(a, sec): k = max(3, int(sec/DT)); w = np.hanning(k); return np.convolve(np.pad(a, k, 'edge'), w/w.sum(), 'same')[k:-k]
 def _take(z, nm):
     a = {k[len(nm)+1:]: z[k].astype(float) for k in z.files if k.startswith(nm+'_')}; n = a['g']; T = dict(t=a['time'], s=a['s'], e=a['off'], high=a['high'], x=a['x'], y=a['y'], z=a['z'], speed=a['speed'], mach=a['mach'], psi=np.unwrap(np.radians(a['heading'])), climb=np.radians(a['climb']), vz=a['vz'], bank=a['bank'], p=a['p'], n=n, nm=smooth(n, .05), alpha=a['alpha'], beta=a['beta'], pdot=np.gradient(smooth(a['p'], .03), DT), gmax=np.maximum.accumulate(n),
-        da=a['flaperon'], dt=a['dtail'], de=a['tail'], dr=a['rudder'], lef=a['lef'], stick_pitch=a['stick_pitch'], stick_roll=a['stick_roll'], throttle=a['throttle'], power=a['power'], burner=a['burner'], nozzle=a['nozzle'])
+        da=a['flaperon'], dt=a['dtail'], de=a['tail'], dr=a['rudder'], lef=a['lef'], stick_pitch=a['stick_pitch'], stick_roll=a['stick_roll'], throttle=a['throttle'], tipped=a['tipped'], power=a['power'], burner=a['burner'], nozzle=a['nozzle'])
     # what the engine dials show for this power. ESTIMATE from typical F-16 values: rpm %, turbine temperature in 100 C, fuel flow in lb an hour
     u = np.clip(T['power']/50, 0, 1); T.update(rpm=72+24.5*u**.8+.6*T['burner'], ftit=5.6+3.9*u**1.3+.25*T['burner'], flow=1500+9500*u**1.6+45000*T['burner']); T['used'] = np.cumsum(T['flow'])/3600*DT
     # wings: 1 = bent as at 5 g. While the jet is thrown into a roll the heavy wing tips lag behind (ESTIMATE). They tremble when the air over the wing gets rough. NASA TP-1538 puts the start of that at 15 degrees in slow flight; faster it starts

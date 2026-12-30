@@ -3,7 +3,8 @@ import bpy, math, os, sys, numpy as np
 from mathutils import Matrix, Vector, Quaternion
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE+'/assets/cockpit']
 import fly_shots as FS, flight as F
-LIVEDIR = HERE+'/live4k/'; RAD = math.radians; ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); HOLD = 271      # the instrument picture used where the cockpit is only seen from outside
+LIVEDIR = HERE+'/live4k/'; RAD = math.radians; ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
+def hold(): import instruments as IN; return IN.FIRST['04']+30          # the instrument picture used where the cockpit is only seen from outside
 IAS = [(80, 40), (100, 56), (150, 88), (200, 130), (300, 178), (400, 222), (500, 262), (600, 298), (700, 328), (800, 354)]; lin = lambda lo, hi, a, b: lambda v: a+(v-lo)/(hi-lo)*(b-a)
 DIAL = {'ias': lambda q: float(np.interp(q['cas'], *zip(*IAS))), 'alt': lambda q: q['msl'] % 1000*.36, 'oil': lambda q: lin(0, 100, 210, 510)(q['oil']), 'noz': lambda q: lin(0, 100, 200, 460)(q['noz']), 'rpm': lambda q: lin(0, 110, 180, 500)(q['rpm']), 'ftit': lambda q: lin(2, 12, 190, 510)(q['ftit']),
         'fuel a': lambda q: lin(0, 42, 205, 515)(q['fuel']*.485/100), 'fuel b': lambda q: lin(0, 42, 205, 515)(q['fuel']*.515/100)}
@@ -40,7 +41,8 @@ class Rig:
         miss = [k for d in (s.surf, s.dial) for k, o in d.items() if o is None]+[n for n, o in (('ball', s.ball[0]), ('ball2', s.ball[1]), ('card', s.card), ('stick', s.stick), ('hand', s.hand), ('head', s.head)) if o is None]; print('RIG missing:', miss or 'nothing', flush=True)
         s.shapes = [(k, o.name[-1].lower(), s.surf.get(o.name)) for o in ob if o.type == 'MESH' and o.name[-2:] in (' L', ' R') and (k := o.data.shape_keys) and 'Wing bend' in k.key_blocks]; s.nozzle = [k for o in ob if o.type == 'MESH' and (k := o.data.shape_keys) and 'Nozzle closed' in k.key_blocks]
         s.lit = [n for m in bpy.data.materials if m.node_tree for n in m.node_tree.nodes if n.name.startswith('Afterburner')]; print('RIG wing parts', len(s.shapes), 'nozzle parts', len(s.nozzle), 'flame lights', len(s.lit), flush=True)
-        s.moving = [o for o in [*s.surf.values(), *s.dial.values(), *s.ball, s.card, s.stick, s.hand, s.head] if o]
+        s.grip, s.left = g('Throttle grip'), g('Left hand'); s.arms = [k for o in ob if o.type == 'MESH' and (k := o.data.shape_keys) and any(n in k.key_blocks for n in ('Throttle forward', 'Stick back'))]; print('RIG arm parts', len(s.arms), 'throttle', bool(s.grip), 'left hand', bool(s.left), flush=True)
+        s.moving = [o for o in [*s.surf.values(), *s.dial.values(), *s.ball, s.card, s.stick, s.hand, s.head, s.grip, s.left] if o]
         for o in s.moving:
             if 'rest' not in o: o['rest'] = list(o.matrix_basis.to_quaternion())
             o['rloc'] = list(o.location)
@@ -51,7 +53,7 @@ class Rig:
         for o in [o for o in bpy.data.objects if o.parent == pr and o.type == 'MESH' and not o.name.startswith(hands)]:
             me = o.data; n = len(me.vertices); v = np.empty(n*3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); w = (ss(.34, .64, v[:, 2])*(1-follow(o))*(ss(2.374, 2.44, v[:, 1]) if o.name.startswith('Riser') else 1.))[:, None]          # what follows the head does not sag with the chest; the risers stay fixed at the seat
             if w.max() < .02: continue
-            ch = np.exp(-(((v-(0, 2.63, .53))/(.19, .13, .15))**2).sum(1))[:, None]; o.shape_key_add(name='Basis', from_mix=False)
+            ch = np.exp(-(((v-(0, 2.63, .53))/(.19, .13, .15))**2).sum(1))[:, None]; o.data.shape_keys or o.shape_key_add(name='Basis', from_mix=False)
             for nm, d in (('Pressed down', w*np.array((0, .008, -.032))+ch*np.array((0, .006, -.004))), ('Leaning', w*np.array((.022, 0, -.002))), ('Chest out', ch*np.array((0, .013, .006))+w*np.array((0, .001, .004)))):
                 k = o.shape_key_add(name=nm, from_mix=False); k.slider_min = -1.5; k.slider_max = 1.5; k.data.foreach_set('co', (v+d).astype(np.float32).ravel())
             s.keys.append(me.shape_keys)
@@ -59,6 +61,7 @@ class Rig:
     # ---- HUD focused at infinity, screens from the picture series
     def screens(s):
         import live; s.users = []; hm = bpy.data.materials.get('F-16 HUD symbols'); lm = bpy.data.materials.get('F-16 Live'); s.conf = None
+        HOLD = hold()
         if not os.path.exists(LIVEDIR+f'hud_{HOLD:04d}.png'): print('NO LIVE PICTURES in', LIVEDIR, flush=True); return
         for m, nm in ((lm, 'live_%04d.jpg'),):
             t = next(n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'); t.image = seq(LIVEDIR+nm % HOLD); s.users.append(t.image_user)
@@ -74,7 +77,7 @@ class Rig:
         for u in s.users: u.use_cyclic = False; u.use_auto_refresh = True
     def clear(s):
         for o in s.moving: o.animation_data_clear(); o.pop('_kq', None); o.location = o['rloc']
-        for k in s.keys+s.nozzle+[q[0] for q in s.shapes]: k.animation_data_clear()
+        for k in {*s.keys, *s.arms, *s.nozzle, *(q[0] for q in s.shapes)}: k.animation_data_clear()
         for m in {n.id_data for n in s.lit}: m.animation_data_clear()
         if s.skin: s.skin.animation_data_clear()
     def shot(s, nm, f0, frames):
@@ -83,7 +86,7 @@ class Rig:
         s.clear(); live = nm in IN.LIVE; X = Vector((1, 0, 0)); Y = Vector((0, 1, 0)); Z = Vector((0, 0, 1)); rest = lambda o: Quaternion(o['rest'])
         for i, u in enumerate(s.users):
             if live and (i == 1 or nm in ('04', '09', '13')): u.frame_start = 1; u.frame_duration = 99999; u.frame_offset = 0
-            else: u.frame_start = 1; u.frame_duration = 1; u.frame_offset = HOLD-1
+            else: u.frame_start = 1; u.frame_duration = 1; u.frame_offset = hold()-1
         if s.conf: s.conf.outputs[0].default_value = 1. if nm in ('09', '13') else 0.
         ck = nm not in ('19',)
         for i in frames:
@@ -102,6 +105,9 @@ class Rig:
                 for o in s.ball: key(o, f, quat=rest(o)@R(bank, Z)@R(max(-20, min(20, pit))))
                 key(s.card, f, quat=rest(s.card)@R(q['hdg'], Z))
             sq = R(d['stick_roll']*3.5, Y)@R(d['stick_pitch']*3.5); key(s.stick, f, quat=rest(s.stick)@sq); key(s.hand, f, loc=STICK-(sq@STICK), quat=sq)
+            # left hand and throttle swing along the curved rail: its marks are IDLE -78, MIL 38, afterburner 50 to 112 mm; the model is built at 35. Between MIL and afterburner is a step: he tips the grip outboard to pass
+            slide = (float(np.interp(d['throttle'], (0, .77, .785, 1.), (-78, 38, 50, 112)))-35)/1000; rx, rz, dg, hy, hz, rad = s.left['rail']; tq = R(-dg*d['tipped'], Y); hq = R(-math.degrees(slide/rad)); pv, hb = Vector((rx, 0, rz)), Vector((0, hy, hz)); [key(o, f, loc=hb+hq@(pv+tq@(Vector(o['rloc'])-pv)-hb), quat=hq@tq@rest(o)) for o in (s.grip, s.left)]
+            for k in s.arms: put(k, 'Throttle forward', max(0., slide)/.08, f); put(k, 'Throttle back', max(0., -slide)/.08, f); put(k, 'Throttle tipped', d['tipped'], f); put(k, 'Stick back', .45*d['stick_pitch'], f); put(k, 'Stick right', .45*d['stick_roll'], f)
             # pilot: pressed down, thrown against the roll, straining and gasping (breath() also times the sound)
             n = d['nm']; l = FS.state(nm, t-.06); b = breath(d['take'], d['t']); tr = ss(4.5, 7., n)*(math.sin(t*88)+.7*math.sin(t*131+1))*.5*(1.6 if b['hold'] else .6); lean = -max(-1.4, min(1.4, l['pdot']*.00055+l['p']*.0016)); turn = -max(-1, min(1, d['bank']/70.))*ss(2., 5., n)
             off, val = sag(n, tr, b); nod = NOD*(n-1)+tr*.75+4.2*b['gasp']; yaw = 9*turn+.5*tr; tilt = -.055*d['bank']+7.5*lean+.6*tr

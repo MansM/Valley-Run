@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); A_ 
 CA = HERE+'/cache/'
 if a.fresh or not all(os.path.exists(CA+f) for f in ('suit.npz', 'hands.pkl', 'head.pkl', 'gear.pkl', 'gsuit.npz')):
     for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1'): subprocess.check_call([sys.executable, HERE+'/'+s+'.py'])
-import bpy, numpy as np; from look import *; from sdf import *; import mats, gear, tex; from mathutils import Vector, Matrix, Euler
+import bpy, numpy as np; from look import *; from sdf import *; import mats, gear, tex, body, arms; from mathutils import Vector, Matrix, Euler
 HEAD_C = Vector((0, 2.47, .885)); PIV = Vector((0, 2.488, .715))
 def make(name, v, F, mat, col, uv=None, atlas=None, sharp=None, attrs=None):
     v = np.asarray(v, np.float32); F = np.asarray(F, np.int32); me = bpy.data.meshes.new(name); tri = F.shape[1] == 4 and (F[:, 2] == F[:, 3]).any(); me.vertices.add(len(v)); me.vertices.foreach_set('co', v.ravel())
@@ -29,10 +29,10 @@ def uncover(v, F, r, v0):
 def build(col):
     M = mats.full(HERE+'/tex/'); root = bpy.data.objects.new('Pilot_Root', None); root.empty_display_type = 'PLAIN_AXES'; root.empty_display_size = .3; col.objects.link(root); hd = bpy.data.objects.new('Pilot_Head', None); hd.empty_display_type = 'SPHERE'; hd.empty_display_size = .17; hd.location = PIV; hd.parent = root; hd.rotation_mode = 'XYZ'; hd.lock_location = (True,)*3; col.objects.link(hd); hd['use'] = 'Rotate to look around: X nod, Y tilt, Z turn. Keep within 15 degrees.'
     # flight suit and g-suit
-    S = np.load(CA+'suit.npz'); v, F, r, v0 = S['v'], S['F'], S['r'], S['v0']; v, F, r, v0 = uncover(v, F, r, v0); uv, at = gear.recoord(v0, F, r); cav = gear.cavity(v, F); n0 = len(F); v2, F2 = gear.hem(v, F, .0016); e = np.zeros(((len(F2)-n0)*3, 2)); add_ = len(v2)-len(v); objs = [make('Flight suit', v2, F2, M['suit'], col, np.vstack([uv, e]), np.vstack([at, e]), None, {'cav': np.r_[cav, np.full(add_, .35)]})]
+    S = np.load(CA+'suit.npz'); v, F, r, v0 = S['v'], S['F'], S['r'], S['v0']; v, F, r, v0 = uncover(v, F, r, v0); suit = v.astype(float), F, r; uv, at = gear.recoord(v0, F, r); cav = gear.cavity(v, F); n0 = len(F); v2, F2 = gear.hem(v, F, .0016); e = np.zeros(((len(F2)-n0)*3, 2)); add_ = len(v2)-len(v); objs = [make('Flight suit', v2, F2, M['suit'], col, np.vstack([uv, e]), np.vstack([at, e]), None, {'cav': np.r_[cav, np.full(add_, .35)]})]
     G = np.load(CA+'gsuit.npz'); v, F, r, v0 = G['v'], G['F'], G['r'], G['v0']; uv, at = gear.recoord(v0, F, r); cav = gear.cavity(v, F, 10, 150.); n0 = len(F); v2, F2 = gear.hem(v, F, .0030); e = np.zeros(((len(F2)-n0)*3, 2)); objs.append(make('G-suit', v2, F2, M['gsuit'], col, np.vstack([uv, e]), np.vstack([at, e]), None, {'cav': np.r_[cav, np.full(len(v2)-len(v), .35)]}))
-    H = pickle.load(open(CA+'hands.pkl', 'rb'))
-    for k, n in ((1, 'Right hand'), (-1, 'Left hand')): h = H[k]; v2, F2 = gear.hem(h['v'], h['F'], .0014); q = len(v2)-len(h['v']); objs.append(make(n, v2, F2, M['glove'], col, None, None, None, {'palm': np.r_[h['palm'], np.full(q, -.5)], 'cav': np.r_[gear.cavity(h['v'], h['F'], 8, 420.), np.full(q, .4)]}))
+    H = pickle.load(open(CA+'hands.pkl', 'rb')); cuffs = {}
+    for k, n in ((1, 'Right hand'), (-1, 'Left hand')): h = H[k]; v2, F2 = gear.hem(h['v'], h['F'], .0014); q = len(v2)-len(h['v']); objs.append(make(n, v2, F2, M['glove'], col, None, None, None, {'palm': np.r_[h['palm'], np.full(q, -.5)], 'cav': np.r_[gear.cavity(h['v'], h['F'], 8, 420.), np.full(q, .4)]})); cuffs[objs[-1]] = k, np.einsum('ij,j->i', v2-body.WR[k], arms.unit(body.EL[k]-body.WR[k]))
     P = pickle.load(open(CA+'head.pkl', 'rb'))+pickle.load(open(CA+'gear.pkl', 'rb')); grp = {}
     solo = {'Helmet shell', 'Visor housing', 'Visor lens', 'Edge roll', 'Facepiece', 'Mask shell', 'Life preserver', 'Oxygen hose', 'Comms cord', 'Neck', 'Boot', 'Name tape', 'Shoulder patch', 'Suit collar', 'Liner'}
     for p in P: key = (p['name'] if p['name'] in solo else M[p['mat']].name.replace('Pilot ', '').capitalize()+(' (head)' if p['group'] == 'head' else ' (hose)' if p['group'] == 'hose' else ''), p['mat'], p['group'], p['sharp'] or 0); grp.setdefault(key, []).append(p)
@@ -48,6 +48,7 @@ def build(col):
                 m = o.modifiers.new('Follow head', 'HOOK'); m.object = hd; m.vertex_group = 'Follow head'; m.falloff_type = 'NONE'; m.strength = 1.; m.matrix_inverse = Matrix.Translation(-PIV)
         for nk, dl in ((q for p in L for q in p.get('keys', {}).items())): o.shape_key_add(name='Basis', from_mix=False); k = o.shape_key_add(name=nk, from_mix=False); k.data.foreach_set('co', (v+dl).astype(np.float32).ravel()); k.value = 0.
     for o in objs: o.parent = root
+    arms.install(objs, *suit, cuffs)
     return root, hd
 if __name__ == '__main__':
     sc = scene(); col = bpy.data.collections.new('F16_Pilot'); sc.collection.children.link(col); root, hd = build(col); bpy.context.view_layer.update()
