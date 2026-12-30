@@ -82,7 +82,7 @@ Inside the parts:
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
 ## Open points (version 14)
-The flight engine is being built in steps, see `docs/plan.md`. Until step 4 the flame at the nozzle is always on, even when the dials show no afterburner; until step 5 the left hand and the throttle do not move.
+The flight engine is being built in steps, see `docs/plan.md`. Until step 4 the flame at the nozzle is always on, even when the dials show no afterburner, and the wings are stiff (bending and buffet: plan section 4.6, with NASA's measured values and the place for each part in the code); until step 5 the left hand and the throttle do not move.
 
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers him most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 36 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.

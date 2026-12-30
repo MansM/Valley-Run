@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is being made.** The film uses the new flight since version 14.
+Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is built and waits for the full render and approval.** The film uses the new flight since version 14.
 
 ## 1. What we want
 
@@ -139,6 +139,55 @@ Each shot is a window in its take, with its own start time. Slow motion and the 
 | Left hand | moves with the throttle. The sleeve has to follow, which is the hardest model change |
 | HUD and dials | speed, Mach, RPM, fuel flow, temperature and nozzle come from the simulation |
 | Sound | engine and afterburner follow the power |
+| Wings | bend up under g, spring back when he lets go, and tremble in the hardest pulls (see 4.6) |
+
+### 4.6 Wing bending and buffet
+
+Added on 30 December 2026, to be made in step 4. Version 14 still has completely stiff wings, although the jet pulls more than 6 g for over half the main flight.
+
+**What it is, and what it is not**
+- **Bending:** the wings bend up under load, most at the tips, and twist a little nose-down. The missiles move with them.
+- **Buffet:** a fine trembling when the air over the wing gets rough at a high angle of attack.
+- **Not flutter:** a swinging that feeds itself, up to breaking the wing. A cleared F-16 with only two wing-tip missiles should not do that at Mach 0.75, so it is not part of the plan. The same goes for the steady wing vibration (limit cycle oscillation) known from F-16s with certain loads under the wings.
+
+**How far: measured by NASA on an F-16C** (TM-4646, 1995, figures 15 to 17, missiles on the wing tips)
+
+Rear end of the wing tip, in inches, for a load of n g: `0.494 + 2.294 n + 0.1047 n² - 0.0232 n³`
+
+| Load | Tip moves up |
+|---|---|
+| 1 g | 7 cm |
+| 3 g | 20 cm |
+| 5 g | 30 cm |
+
+Along the wing at 5 g, front spar and rear spar:
+
+| Metres from the middle of the jet | 3.05 | 3.52 | 3.99 | 4.32 | 4.65 |
+|---|---|---|---|---|---|
+| Front spar up | 8 cm | 12 cm | 18 cm | 22 cm | 27 cm |
+| Rear spar up | 11 cm | 15 cm | 22 cm | 25 cm | 30 cm |
+| Twist, nose down | 1.5° | 2.0° | 3.5° | 3.5° | 4.1° |
+
+**The formula is only valid up to about 5.7 g.** The film goes to 8.4 g. Above 5.7 g we continue in a straight line, which gives roughly 40 cm. That part is an estimate, and so are the frequency of the wing (about 6 swings a second) and how quickly it calms down.
+
+**Where it goes in the code**
+
+| File | What |
+|---|---|
+| `film/sim/jet.c`, `sim/pilot.py` | **nothing.** The bending is only shown, it does not change the flight. A player's flight can use it in the same way |
+| `film/flight.py` | calculates it from the recorded flight: new numbers `bend_l`, `bend_r` (a spring that follows g, with a difference between left and right while rolling) and `buffet` (from the angle of attack). Fixed random seed |
+| `film/assets/airframe/airframe.py` | builds a shape key `Wing bend` (bending and twist at 5 g = 1.0) into the six parts of each wing: `Wing box`, `Wing tip panel`, `Leading-edge flap`, `Flaperon`, `Static wicks`, `Tip rail and missile`, each with L and R. Nothing moves at the wing root. Shape keys also work in Unreal and three.js |
+| `film/rig.py` | sets the shape keys for every frame, left and right separately, and keeps the flaps on their hinge lines |
+| `film/fx.py` | the vapour trails start at the moved wing tip (`TIP`), and the mist over the wing (`WingMist`) moves along |
+| `film/fly_shots.py` | the shaking of the cameras (`shake`) uses `buffet` instead of its own rule |
+| `film/sound.py`, `sound_geo.py` | the rumble in hard pulls uses `buffet` too |
+| `film/sim/test_flight.py` | checks the tip against NASA's values at 1, 3 and 5 g |
+
+**What to watch**
+- The flaps and flaperons turn on hinges inside the bent wing. Check for gaps at full deflection.
+- The paint must stay in place. It uses the rest position (`P0`), so it should.
+- The angle of attack where buffet begins is still to be read from NASA TP-1538, appendix C.
+- It shows best in shots 07, 10, 14 and 18, where the camera is fixed to the jet, and in 08 and 11 from outside.
 
 ## 5. Which existing files change
 
@@ -150,8 +199,8 @@ Each shot is a window in its take, with its own start time. Slow motion and the 
 | `rig.py` | stick, both hands, nozzle; breathing by time instead of distance ÷ 250 |
 | `instruments.py` | engine numbers and speed from the record |
 | `sound_geo.py`, `sound.py` | pass on and use the engine power |
-| `film3.py`, `fx.py` | flame follows the afterburner; check the wing vapour |
-| `assets/airframe/airframe.py` | nozzle positions |
+| `film3.py`, `fx.py` | flame follows the afterburner; trails and mist follow the bent wing |
+| `assets/airframe/airframe.py` | nozzle positions; shape keys for the bent wing |
 | `assets/cockpit/cockpit.py` | movable throttle grip |
 | `assets/pilot/hands.py`, `pilot.py` | left hand and sleeve follow the throttle, tension in the right forearm |
 | `tools/check.py` | flight numbers added |
@@ -166,7 +215,7 @@ Every step is its own commit, and the film can be rendered after every step. **I
 | 1 | The aircraft alone | graphs of a roll, a hard pull and a level run | checks A pass. The film is unchanged |
 | 2 | The film pilot flies the valley | graphs of old and new flight: path, height, bank, g, speed | checks B pass. The film is unchanged |
 | 3 | Connect it to cameras, surfaces, HUD and sound | pictures of shots 04, 05, 07, 09, 13, 16 and 17, old beside new | **version 14** |
-| 4 | Nozzle and flame | pictures at idle, full power and afterburner, beside real photos | **version 15** |
+| 4 | Nozzle and flame; wing bending and buffet (4.6) | pictures of the nozzle at idle, full power and afterburner, and of the wings at 1, 5 and 8 g, beside real photos | the tip matches NASA's values at 1, 3 and 5 g within 2 cm. **Version 15** |
 | 5 | Both hands | pictures and a short low-resolution clip | **version 16** |
 | 6 | Whole film in low resolution, new reference numbers, `CLAUDE.md` | the new film | you approve it |
 
@@ -208,7 +257,7 @@ These limits are my proposals. If one turns out to be unrealistic, I report it i
 
 **Estimates, marked in the code:** weight (12.1 tonnes) and inertia, thrust of the -229 (1.21 and 1.22 times the older engine), 14 % more lift at Mach 0.74, drag of the missiles, nozzle positions, how much less it may roll under g, and how fast g builds up (90 % of 9 g after 1.2 s). The coefficient tables are the short form of NASA's data; they were compared number by number with an independent copy.
 
-**Not in the model:** separate effect of the leading-edge flaps (NASA's short form has none), bending of the wing at high speed, speed brakes.
+**Not in the model:** separate effect of the leading-edge flaps (NASA's short form has none), what a bent wing does to lift and roll (the bending itself is shown from step 4 on, see 4.6), speed brakes.
 
 ### 6.2 Result of step 2
 
@@ -259,6 +308,7 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 
 - Aerodynamics, flight computer, surface limits, thrust: [NASA TP-1538 (1979)](https://ntrs.nasa.gov/citations/19800005879)
 - Simplified F-16 model and engine delays: [NASA TM-2003-212145](https://ntrs.nasa.gov/citations/20030013626)
+- Wing bending, measured in flight on an F-16C: [NASA TM-4646 (1995)](https://ntrs.nasa.gov/citations/19950012629)
 - Comparison only: [JSBSim](https://github.com/JSBSim-Team/jsbsim)
 - Stick travel of about 6 mm: [MiGFlug](https://migflug.com/afterburner/f-16-sidestick-force-sensing-controller-explained-yf-16-airbus/), a secondary source
 - Still to find: thrust and nozzle positions of the F100-PW-229, weight with this load, video of the throttle hand
