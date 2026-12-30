@@ -10,10 +10,10 @@ def runup():
 def takeoff(th, vr=140, slope=0., gust=0.):
     p = Plane().park()
     def f(t, s):
-        if s.S.pos[2] > 90: return None
+        if s.S.pos[2] > 12 and s.G.down[0]+s.G.down[1]+s.G.down[2] == 0 or t > 40: return None
         if s.S.pos[2] > 12: s.G.lever = 0
         return (0 if s.S.vel[0]*KT < vr else clip((11-s.O.pitch)*.25-.10*s.O.q), level(s), 0, th)
-    r = p.fly(60, f); i = int(np.argmax((r['wow'] == 0) & (r['t'] > 2))); j = int(np.argmax(r['pitch'] > 2)); return dict(run=r['y'][i], up=r['speed'][i]*KT, rot=r['speed'][j]*KT, t=r['t'][i], top=r['pitch'][:i+1].max(), side=abs(r['x'][i]), end=r['down_n'][-1], z=r['z'][-1])
+    r = p.fly(60, f); i = int(np.argmax((r['wow'] == 0) & (r['t'] > 2))); j = int(np.argmax(r['pitch'] > 2)); return dict(run=r['y'][i], up=r['speed'][i]*KT, rot=r['speed'][j]*KT, t=r['t'][i], top=r['pitch'][:i+1].max(), side=abs(r['x'][i]), end=max(p.G.down), z=r['z'][-1], fast=r['speed'][-1]*KT)
 def landing(brake=1., grip=1., off=0.):
     """from 3 km out, 3 degrees down, 11 degrees of angle of attack, flare, hold the nose up, brake below 120 knots"""
     p = Plane().air(82., 3000*math.tan(math.radians(3))+2, gear=True); p.S.pos[0] = off; p.S.pos[1] = -3000.; p.G.grip = grip; p.G.brake_lever = 1.; M = dict(I=0., down=None)
@@ -49,7 +49,7 @@ def main():
     check(abs(st['weight']-1) < .01 and abs(st['z']-1.85) < .03, 'stands still on its wheels at the published height (fin tip 5.09 m)', f"{100*st['weight']:.1f} % of the weight, {100*st['nose']:.0f} % on the nose, {st['z']:.3f} m (1.85)")
     check(st['creep'] < .02 and ru < 60, 'brakes hold it at idle; at full power without afterburner it starts to slide', f"{100*st['creep']:.1f} cm in 1 s; {ru:.0f} m in 8 s")
     check(350 < ab['run'] < 600 and 145 < ab['up'] < 175, 'take-off with afterburner', f"{ab['run']:.0f} m, nose up from {ab['rot']:.0f} kt, off at {ab['up']:.0f} kt after {ab['t']:.0f} s"); check(600 < mil['run'] < 1000 and mil['up'] < 175, 'take-off without afterburner', f"{mil['run']:.0f} m, nose up from {mil['rot']:.0f} kt, off at {mil['up']:.0f} kt")
-    check(max(ab['top'], mil['top']) < 14 and max(ab['side'], mil['side']) < 1, 'take-off: the tail stays off the runway (14.8 degrees), and it runs straight', f"{max(ab['top'], mil['top']):.1f} degrees, {max(ab['side'], mil['side']):.2f} m beside the line"); check(ab['end'] == 0, 'gear is up at 90 m', '')
+    check(max(ab['top'], mil['top']) < 14 and max(ab['side'], mil['side']) < 1, 'take-off: the tail stays off the runway (14.8 degrees), and it runs straight', f"{max(ab['top'], mil['top']):.1f} degrees, {max(ab['side'], mil['side']):.2f} m beside the line"); check(ab['end'] == 0 and ab['fast'] < 300, 'gear is up and locked before 300 knots, the most allowed with the gear out', f"{ab['fast']:.0f} kt, {ab['z']:.0f} m high")
     check(150 < la['v'] < 170 and abs(la['alpha']-11) < 1.5, 'approach at 11 degrees of angle of attack', f"{la['v']:.0f} kt, {la['alpha']:.1f} degrees")
     for r, nm in ((la, 'landing'), (lo, 'landing after an approach 25 m beside the line'), (gr, 'landing on a wet or soft surface')):
         check(r['down'] and r['down'][4] < 2.5 and r['top'] < 14.8 and r['stroke'] < .33, nm+': touches down softly, no tail strike', f"{r['down'][4]:.1f} m/s, {r['down'][2]*KT:.0f} kt, {r['top']:.1f} degrees, strut {100*r['stroke']:.0f} cm, {r['bounce']} bounces" if r['down'] else 'never landed')

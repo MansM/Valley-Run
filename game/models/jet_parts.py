@@ -24,12 +24,15 @@ def run(K, ob, size, sharp):
     # belly height, measured on the closed jet
     tr = [BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()) for o in skinobj]
     def skin(x, y): h = [t.ray_cast(Vector((x, y, -3)), Vector((0, 0, 1)))[0] for t in tr]; h = [p.z for p in h if p]; return min(h) if h else -.6
+    def duct(x, y, high=False):
+        """floor of the air duct above the belly; where there is none: high -> open upwards"""
+        z = skin(x, y)+.03; h = [p.z for p in (t.ray_cast(Vector((x, y, z)), Vector((0, 0, 1)))[0] for t in tr) if p]; return min(h) if h and min(h) < -.2 else 0. if high else -.86
     side = lambda y: float(np.interp(-y, [.42, 1.55], [.735, .795])); hinge = lambda y: (side(y), y, skin(side(y), y))
     doors = {}
     for nm, s in (('Right', 1), ('Left', -1)):
         poly = [(x*s, y) for y, x in G.DOOR]; got = [p for o in skinobj for p in [cut(o, poly, -.40, ('F16 Duct paint', 'F16 Dark void'))] if p]; doors[nm] = got; K.log(nm, 'door', sum(len(p.data.polygons) for p in got), 'faces')
-    np_ = [(x, y) for y, x in NOSE]+[(-x, y) for y, x in NOSE[::-1]]; [bpy.data.objects.remove(p) for o in skinobj for p in [cut(o, [(x*.93, 1.30+(y-1.30)*.97) for x, y in np_], -.70, ('F16 Duct paint', 'F16 Dark void'))] if p]          # the skin behind the nose door goes; the door itself is a plate of its own
-    det = by['Airframe details']; b = bmesh.new(); b.from_mesh(det.data); piece = [f for f in b.faces if (lambda c: abs(c.x) < .215 and .655 < c.y < 1.96 and c.z < -.86)(f.calc_center_median())]; ids = {f.index for f in piece}; n = b.copy(); n.faces.ensure_lookup_table(); bmesh.ops.delete(n, geom=[f for i, f in enumerate(n.faces) if i not in ids], context='FACES'); bmesh.ops.delete(b, geom=piece, context='FACES'); b.to_mesh(det.data); b.free(); nd = det.copy(); nd.data = det.data.copy(); n.to_mesh(nd.data); n.free(); bpy.context.scene.collection.objects.link(nd); doors['Nose'] = [nd]; K.log('Nose door', len(ids), 'faces')
+    np_ = [(x, y) for y, x in NOSE]+[(-x, y) for y, x in NOSE[::-1]]; [bpy.data.objects.remove(p) for o in skinobj for p in [cut(o, [(x*.95*G.WIDE, 1.30+(y-1.30)*.97) for x, y in np_], -.70, ('F16 Duct paint', 'F16 Dark void'))] if p]          # the skin behind the nose door goes; the door itself is a plate of its own
+    det = by['Airframe details']; b = bmesh.new(); b.from_mesh(det.data); piece = [f for f in b.faces if (lambda c: abs(c.x) < .215 and .655 < c.y < 1.96 and c.z < -.86)(f.calc_center_median())]; ids = {f.index for f in piece}; n = b.copy(); n.faces.ensure_lookup_table(); bmesh.ops.delete(n, geom=[f for i, f in enumerate(n.faces) if i not in ids], context='FACES'); bmesh.ops.delete(b, geom=piece, context='FACES'); b.to_mesh(det.data); b.free(); nd = det.copy(); nd.data = det.data.copy(); n.to_mesh(nd.data); n.free(); nd.data.transform(__import__('mathutils').Matrix.Diagonal((G.WIDE, 1, 1, 1))); bpy.context.scene.collection.objects.link(nd); doors['Nose'] = [nd]; K.log('Nose door', len(ids), 'faces')
     allob = ob+[p for v in doors.values() for p in v]; flames = [o for o in bpy.data.collections['F16_Burner'].all_objects if o.type == 'MESH']
     K.log('airframe', len(allob), 'objects'); K.bake('airframe', allob, size, {**sharp, 'Tip rail': 1.2, 'Nozzle': .7}); K.final_materials(allob, 'airframe'); info = {}
     names = [o.name for o in ob]; move = ['Flaperon R', 'Flaperon L', 'Stabilator R', 'Stabilator L', 'Rudder', 'Leading-edge flap R', 'Leading-edge flap L']+[f'Speed brake {u} {s}' for u in ('upper', 'lower') for s in 'RL']; [K.part(n, [by[n]], 'airframe', info) for n in move]
@@ -42,7 +45,7 @@ def run(K, ob, size, sharp):
         bpy.context.view_layer.update(); j = objs
         if len(j) > 1: bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in j]; bpy.context.view_layer.objects.active = j[0]; bpy.ops.object.join(); j = [j[0]]
         K.part(name, j, 'airframe', info)
-    hz = {s: hinge(-1.0) for s in ('Right', 'Left')}; at = {'Right': (hz['Right'][0], -1.0, hz['Right'][2]), 'Left': (-hz['Left'][0], -1.0, hz['Left'][2]), 'Nose': (.200, 1.30, skin(.200, 1.30)-.005)}; [pivot(doors[k], k+' door', at[k]) for k in doors]
+    hz = {s: hinge(-1.0) for s in ('Right', 'Left')}; at = {'Right': (hz['Right'][0], -1.0, hz['Right'][2]), 'Left': (-hz['Left'][0], -1.0, hz['Left'][2]), 'Nose': (.200*G.WIDE, 1.30, skin(.200, 1.30)-.005)}; [pivot(doors[k], k+' door', at[k]) for k in doors]
     rest = [bpy.data.objects[n] for n in names if n in bpy.data.objects and n not in info]; K.log('stays together:', len(rest), 'objects')
     K.part('Airframe', rest, 'airframe', info)
     # flames: no textures; UV 1 = along the flame (0 at the nozzle, 1 at the end) and round it
@@ -53,11 +56,11 @@ def run(K, ob, size, sharp):
         me.materials.clear(); me.materials.append(bpy.data.materials.new('UE_Flame_'+(''.join(c for c in k[6:] if c.isalpha())))); K.part(k, [o], 'airframe', info); info[k]['from'], info[k]['to'] = float(y.min()), float(y.max())
     json.dump(info, open(os.path.join(K.OUT, 'airframe', 'parts.json'), 'w'), indent=1); K.log('done airframe')
     # ---- landing gear
-    g = [G.wells(skin)]+G.nose_leg()+G.main_leg('Right')+G.main_leg('Left'); info = {'_legs': G.places()}
+    g = [G.wells(skin, duct), G.duct_floor(duct)]+G.nose_leg()+G.main_leg('Right')+G.main_leg('Left'); info = {'_legs': G.places()}
     for s in ('Right', 'Left'): m = G.door_frame(s, skin, hinge); g.append(m.object(s+' door frame', at['Right'], s == 'Left'))
     m = G.Mesh(); z = at['Nose'][2]+.012                                          # inside of the nose door: a shallow tray, and the lamps at its front edge looking forwards when it hangs open
     for x, y, a, c in ((-.185, 1.32, .02, 1.15), (.175, 1.32, .02, 1.15), (0, 1.90, .34, .02), (0, .75, .32, .02), (0, 1.30, .36, .018), (0, 1.02, .36, .018)): m.add(G.box((x, y, z+.022), (a, c, .044)), 'wellwhite')
-    m.add(G.box((-.005, 1.845, z+.055), (.30, .10, .10)), 'white'); m.add(G.box((.075, 1.898, z+.055), (.115, .008, .062)), 'lamp'); [m.add(G.lathe((x, 1.894, z+.055), (0, 1, 0), [(.034, 0), (.034, .008), (.028, .009), (.012, .002), (.001, .001)], 24), 'reflector') for x in (-.035, -.110)]; g.append(m.object('Nose door frame', at['Nose']))
+    m.add(G.box((-.005, 1.845, z+.055), (.30, .10, .10)), 'white'); m.add(G.box((.075, 1.898, z+.055), (.115, .008, .062)), 'lamp'); [m.add(G.lathe((x, 1.894, z+.055), (0, 1, 0), [(.034, 0), (.034, .008), (.028, .009), (.012, .002), (.001, .001)], 24), 'reflector') for x in (-.035, -.110)]; [v.__setitem__((slice(None), 0), v[:, 0]*G.WIDE) for v in m.v]; g.append(m.object('Nose door frame', at['Nose']))
     for o in g:
         if not o.data.materials: K.log('gear without material', o.name)
     K.KNOWN.clear(); K.bake('gear', g, 4096, {'Gear wells': .55, 'Left door frame': .6, 'Right door frame': .6}); K.final_materials(g, 'gear'); [K.part(o.name, [o], 'gear', info) for o in g]; json.dump(info, open(os.path.join(K.OUT, 'gear', 'parts.json'), 'w'), indent=1); K.log('done gear')

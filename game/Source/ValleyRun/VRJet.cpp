@@ -54,7 +54,7 @@ void AVRJet::ReadParts()
 		const TSharedPtr<FJsonObject>* Lg; if (O->TryGetObjectField(TEXT("_legs"), Lg)) for (int I = 0; I < 3; I++)
 		{
 			const TSharedPtr<FJsonObject>* Q; if (!(*Lg)->TryGetObjectField(I == 0 ? TEXT("Nose") : I == 1 ? TEXT("Left") : TEXT("Right"), Q)) continue; FLeg& L = Legs[I]; auto At = [&](const TCHAR* K, FVector& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 3) V = VR::Model(R[0], R[1], R[2]); }; auto Rt = [&](const TCHAR* K, FQuat& V) { const TArray<double> R = Nums(*Q, K); if (R.Num() == 4) V = VR::Model(R[0], R[1], R[2], R[3]); };
-			At(TEXT("A"), L.A); At(TEXT("B"), L.B); At(TEXT("C"), L.C); At(TEXT("W"), L.W); At(TEXT("P"), L.P); At(TEXT("F"), L.F); At(TEXT("D"), L.D); At(TEXT("L"), L.L); Rt(TEXT("turn"), L.Turn); Rt(TEXT("lay"), L.Lay); const TArray<double> R = Nums(*Q, TEXT("brace")); if (R.Num() == 2) { L.Brace[0] = R[0]; L.Brace[1] = R[1]; } L.Ok = true;
+			At(TEXT("A"), L.A); At(TEXT("B"), L.B); At(TEXT("C"), L.C); At(TEXT("W"), L.W); At(TEXT("P"), L.P); At(TEXT("F"), L.F); At(TEXT("D"), L.D); At(TEXT("L"), L.L); Rt(TEXT("turn"), L.Turn); Rt(TEXT("lay"), L.Lay); const TArray<double> R = Nums(*Q, TEXT("brace")); if (R.Num() == 2) { L.Brace[0] = R[0]; L.Brace[1] = R[1]; } const TArray<double> Sw = Nums(*Q, TEXT("swing")), Ti = Nums(*Q, TEXT("tip")), Do = Nums(*Q, TEXT("door")); if (Sw.Num() == 2 && Ti.Num() == 2 && Do.Num() == 1) { for (int K = 0; K < 2; K++) { L.Swing[K] = Sw[K]; L.Tip[K] = Ti[K]; } L.Door = Do[0]; L.Ok = true; }
 		}
 		if (O->HasField(TEXT("_head"))) { const TArray<double> R = Nums(O, TEXT("_head")); if (R.Num() == 3) HeadZero = FVector(R[0], R[1], R[2]); }
 		for (const auto& It : O->Values)
@@ -248,33 +248,37 @@ void AVRJet::Animate(double Dt)
 	for (USpotLightComponent* L : Lamps) L->SetIntensity(G.Down[0] > .95 && !Crashed ? 9000 : 0);
 }
 
-// ---- landing gear. Every leg: the door opens first, then the leg swings out and the wheel stands up on its way. A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
+// ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in game/models/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
 void AVRJet::Put(const FString& Name, const FVector& Loc, const FQuat& Q) { if (FJetPart* P = Parts.Find(Name)) P->Get()->SetRelativeLocationAndRotation(Loc, Q); }
 void AVRJet::Gear()
 {
 	const FJetGear& G = Jet.G; const TCHAR* Nm[3] = {TEXT("Nose"), TEXT("Left"), TEXT("Right")}; const FVector X = VR::X, Y = VR::Y, Z = VR::Z;
 	for (int I = 0; I < 3; I++)
 	{
-		const FLeg& L = Legs[I]; const double D = G.Down[I], Dor = Smooth(0, .32, D), Up = 1-Smooth(.14, .98, D); const FString N(Nm[I]); auto Part = [&](const TCHAR* S) { return N+TEXT(" ")+S; };
-		const FQuat Dq = VR::Turn(I == 0 ? -95*Dor : I == 1 ? 90*Dor : -90*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame")}) Turn(*Part(S), Dq);
+		const FLeg& L = Legs[I]; const double D = G.Down[I], Dor = Smooth(0, L.Swing[0], D), Up = 1-Smooth(L.Swing[0], L.Swing[1], D), Tip = Smooth(L.Tip[0], L.Tip[1], Up); const FString N(Nm[I]); auto Part = [&](const TCHAR* S) { return N+TEXT(" ")+S; };
+		const FQuat Dq = VR::Turn((I == 1 ? L.Door : -L.Door)*Dor, Y); for (const TCHAR* S : {TEXT("door"), TEXT("door frame")}) Turn(*Part(S), Dq);
 		if (!L.Ok) continue; const bool See = D > .01; const FQuat Rl = FQuat::Slerp(FQuat::Identity, L.Turn, Up), Spin = VR::Turn(-FMath::RadiansToDegrees(G.Angle[I]), X);
 		if (I)
 		{
 			const double Arm = VR::Hypot((L.C-L.B).Y, (L.C-L.B).X)/100, Dl = FMath::RadiansToDegrees(G.Stroke[I]/FMath::Max(.2, Arm)); const FVector C0 = L.B+VR::Turn(I == 1 ? Dl : -Dl, Y).RotateVector(L.C-L.B), C = L.A+Rl.RotateVector(C0-L.A);
-			auto Aim = [&](const FVector& From) { return FQuat::FindBetweenVectors(Rl.RotateVector(L.C-From), C-From)*Rl; }; const FQuat Qs = Aim(L.A), Qc = Rl*FQuat::Slerp(FQuat::Identity, L.Lay, Up);
+			auto Aim = [&](const FVector& From) { return FQuat::FindBetweenVectors(Rl.RotateVector(L.C-From), C-From)*Rl; }; const FQuat Qs = Aim(L.A);
 			// L.Lay is a turn in the frame of the folded leg, so it has to act after Rl
-			const FQuat Qw = FQuat::Slerp(FQuat::Identity, L.Lay, Up)*Rl; (void)Qc; Put(Part(TEXT("lower strut")), L.B, Aim(L.B)); Put(Part(TEXT("shock strut")), L.A, Qs); Put(Part(TEXT("piston")), C, Qs); Put(Part(TEXT("axle")), C, Qw); Put(Part(TEXT("wheel")), C+Qw.RotateVector(L.W-L.C), Qw*Spin);
+			const FQuat Qw = FQuat::Slerp(FQuat::Identity, L.Lay, Tip)*Rl; Put(Part(TEXT("lower strut")), L.B, Aim(L.B)); Put(Part(TEXT("shock strut")), L.A, Qs); Put(Part(TEXT("piston")), C, Qs); Put(Part(TEXT("axle")), C, Qw); Put(Part(TEXT("wheel")), C+Qw.RotateVector(L.W-L.C), Qw*Spin); Put(Part(TEXT("wheel spun")), C+Qw.RotateVector(L.W-L.C), Qw);
 		}
 		else
 		{
-			const FVector Dir = (L.F-L.P).GetSafeNormal(); const FQuat Tw = FQuat(Dir, FMath::DegreesToRadians(90)*Up-FMath::DegreesToRadians(G.Steer)*(1-Up)); const FVector F0 = L.F-Dir*G.Stroke[0]*100, F = L.P+Rl.RotateVector(F0-L.P); const FQuat Qf = Rl*Tw;
-			Put(Part(TEXT("leg")), L.P, Rl); Put(Part(TEXT("fork")), F, Qf); Put(Part(TEXT("wheel")), F+Qf.RotateVector(L.W-L.F), Qf*Spin);
+			const FVector Dir = (L.F-L.P).GetSafeNormal(); const FQuat Tw = FQuat::Slerp(FQuat::Identity, L.Lay, Tip)*FQuat(Dir, -FMath::DegreesToRadians(G.Steer)*(1-Up)); const FVector F0 = L.F-Dir*G.Stroke[0]*100, F = L.P+Rl.RotateVector(F0-L.P); const FQuat Qf = Rl*Tw;
+			Put(Part(TEXT("leg")), L.P, Rl); Put(Part(TEXT("fork")), F, Qf); Put(Part(TEXT("wheel")), F+Qf.RotateVector(L.W-L.F), Qf*Spin); Put(Part(TEXT("wheel spun")), F+Qf.RotateVector(L.W-L.F), Qf);
 			// the brace: two links from D to the leg, elbow upwards
 			const FVector E = L.P+Rl.RotateVector(L.L-L.P), S = E-L.D; const double A = L.Brace[0]*100, B = L.Brace[1]*100, Ds = FMath::Clamp(S.Size(), FMath::Abs(A-B)+.5, A+B-.05), Q = (A*A-B*B+Ds*Ds)/(2*Ds), H = FMath::Sqrt(FMath::Max(0., A*A-Q*Q)); const FVector U = S.GetSafeNormal(), W = (FVector(0, 0, 1)-U*U.Z).GetSafeNormal(), K = L.D+U*Q+W*H;
 			auto Along = [&](const FVector& From, const FVector& To) { const FVector V = (To-From).GetSafeNormal(), Ref = VR::Model(0, 1, 0).GetSafeNormal(); return FQuat::FindBetweenNormals(Ref, FVector(0, V.Y, V.Z).GetSafeNormal()); };
 			Put(Part(TEXT("brace upper")), L.D, Along(L.D, K)); Put(Part(TEXT("brace lower")), K, Along(K, E));
 		}
 		for (const TCHAR* S : {TEXT("lower strut"), TEXT("shock strut"), TEXT("piston"), TEXT("axle"), TEXT("wheel"), TEXT("leg"), TEXT("fork"), TEXT("brace upper"), TEXT("brace lower"), TEXT("door frame")}) if (FJetPart* P = Parts.Find(Part(S))) P->Get()->SetVisibility(See);
+		// a fast wheel does not turn at all, it is a second model with everything drawn out into rings: Unreal's motion blur draws every point along a straight line, out over the edge of the tyre
+		// A model that just became visible is smeared for one picture, because Unreal does not know where it was before. So the new wheel appears inside the old one, a little smaller, grows, and then the old one goes
+		FLeg& M = Legs[I]; const int32 Fast = FMath::Abs(G.Spin[I]) > (M.Shown ? 6 : 9) ? 1 : 0; if (!See) { M.Shown = Fast; M.Swap = 0; } else if (M.Swap) { if (++M.Swap > 7) { M.Shown = 1-M.Shown; M.Swap = 0; } } else if (Fast != M.Shown) M.Swap = 1;
+		for (int32 K = 0; K < 2; K++) if (FJetPart* P = Parts.Find(Part(K ? TEXT("wheel spun") : TEXT("wheel")))) { P->Get()->SetVisibility(See && (K == M.Shown || M.Swap)); P->Get()->SetRelativeScale3D(FVector(K == M.Shown ? 1. : .94+.015*FMath::Max(0, M.Swap-3))); }
 	}
 	// lever and lights in the cockpit: green = locked down, red in the lever = something is still moving
 	LeverPos = FMath::FInterpConstantTo(LeverPos, G.Lever > .5 ? 1. : 0., GetWorld()->GetDeltaSeconds(), 4.); if (FJetPart* P = Parts.Find(TEXT("Gear lever"))) Turn(TEXT("Gear lever"), VR::Turn(68*LeverPos, P->Axis)); auto Lamp = [&](const TCHAR* N, bool On) { if (auto* M = GearMats.Find(N)) (*M)->SetScalarParameterValue(TEXT("Glow"), On ? 14.f : 0.f); };

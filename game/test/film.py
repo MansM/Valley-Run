@@ -5,7 +5,7 @@ from scipy.io import wavfile
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.dirname(G); sys.path.insert(0, os.path.join(G, 'world')); SR, FPS = 48000, 60
 def at(a, b, z): import land as W; x, y = W.place(a, b); return f'{float(x):.2f} {float(y):.2f} {W.RW_Z+z:.2f}'
 # name, start number, what the test pilot does, record from .. to (seconds after he begins), camera command
-def takeoff(): return [('runway', 0, 'takeoff -', 7.6, 14.4, 'track '+at(850, -21, 1.7)+' 58'), ('main_gear', 0, 'takeoff -', 14.9, 20.5, 'mount 2.9 -5.7 -2.9  .20 -1.5 -1.10 52'), ('nose_gear', 0, 'takeoff -', 15.2, 20.3, 'mount -3.5 5.7 -2.2  .15 .9 -1.15 56'), ('away', 0, 'takeoff -', 17.6, 25., 'cam -34 5 2100')]
+def takeoff(): return [('runway', 0, 'takeoff -', 7.6, 14.4, 'track '+at(850, -21, 1.7)+' 58'), ('main_gear', 0, 'takeoff -', 14.9, 21.2, 'mount 2.9 -5.7 -2.9  .20 -1.5 -1.10 52'), ('front', 0, 'takeoff -', 15.2, 21.2, 'mount 0 7.5 -1.9  0 0 -1.0 40'), ('nose_gear', 0, 'takeoff -', 15.2, 21.6, 'mount -3.5 5.7 -2.2  .15 .9 -1.15 56'), ('away', 0, 'takeoff -', 20.5, 27., 'cam -34 5 2100')]
 def one(job):
     """records one take in its own game"""
     what, (nm, st, do, a, b, cam), res = job; n = f'film_{what}_{nm}'; shutil.rmtree(os.path.join(G, 'Saved', 'Test', n), ignore_errors=True); L = ['0 hud 0', f'0 start {st}', f'.5 {do}', f'{a-.6:.4f} {cam}', f'{.5+a:.4f} record {nm}', f'{.5+b:.4f} record -', f'{.8+b:.4f} quit']+(['.1 view 1'] if cam.startswith('cam') else [])

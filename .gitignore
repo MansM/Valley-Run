@@ -32,3 +32,4 @@ game/export/
 game/.vs/
 game/*.sln
 game/.vsconfig
+game/Build/Windows/FileOpenOrder/

@@ -408,3 +408,31 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 **Limits set wider than first planned:** touch-down at most 2.5 m/s (2.0), landing run at most 1,800 m (1,500), angle of attack in wild flying at most 33 degrees (30).
 
 **Not in the model:** ground effect, stores under the wings, wind, a blown tyre.
+
+### 11.4 What exists since 30 December 2026
+
+| Step | State |
+|---|---|
+| 1 flying, 2 landing gear, 3 cockpit, 4 land, 5 materials, 6 sound and menu | built and tested by scripts; the owner has not judged the feel and the sounds yet |
+| Version that starts without the editor | `python game/game.py package` |
+
+**Measured in the game itself**
+
+| | Result |
+|---|---|
+| Take-off run with afterburner | 444 m, 167 knots (the aircraft on its own, outside Unreal: 452 m, 168 knots) |
+| Landing by the test pilot | 0.0 m beside the line, 2.9 m/s, stops after 1,590 m with 941 m left |
+| The valley of the film, followed by the test pilot | 60 m above the river at 244 to 257 m/s and up to 7.8 g, no crash |
+| Speed in 4K on an RTX 5090, editor version | 143 to 188 pictures a second |
+
+**Decisions**
+- **Trees:** the conifer and leaf tree that come with Unreal 5.9 instead of ours. They look more natural and are faster (143 against 124 pictures a second seen from outside, 188 against 132 close to the forest).
+- **Land:** the film's valley is the same ground to the millimetre. Added: 10 km of river upstream, a plain with runway 01/19 downstream. The runway points at the bridge, so the way out of the valley is the final approach.
+- **Bridge:** in the film the road ends in bare rock. The game has tunnel entrances there; the ground under them is the only place in the film's valley that differs.
+- **Landing gear:** legs, doors and lamps after a US Air Force photo of a taxiing F-16C. The first version folded in a way of my own and its wheels went through the doors; the owner saw it in the recording. Now it follows films of real F-16s on jacks (only watched, nothing taken over): the doors open first and stay wide open like ears, the main wheels go up upright between belly and door and tip over only at the end, hub upwards, struts below; the nose wheel follows and turns flat at the end; the doors close last. About 3.3 s for a leg and 1.6 s for its door. Films: "F16 Landing Gear Demo" (Volkel air base; one main door taken off, so the bay is in view), "F-16 Gear Swing" (from the front), "F 16 Landing gear test" (with doors, from the side), all on YouTube.
+- **Room for the wheels:** the exact path was searched by computer so that nothing touches; `game/test/test_fold.py` measures it on the finished models. Different from the film's jet: the nose door is 35 % wider (the film's opening of 41 cm is too narrow for the 46 cm tyre), the main doors have a square rear corner, and the floor of the air duct rises over the nose wheel. **Still different from the real jet:** its main doors reach higher up the side of the body; ours follow the line that the film paints.
+- **Fast wheels:** Unreal draws motion blur along straight lines, so a fast wheel smeared out over its own edge like hot air. Above 9 rad/s the game shows a second wheel that does not turn, with holes and bolts drawn out into rings.
+- **Flame:** the film's formulas (`flame()` in `airframe.py`), so both look the same.
+- **Cockpit textures:** the front panel has its own, about 6 pixels a millimetre. The game reserves 10 GB of graphics memory for textures; a smaller card needs less (`r.Streaming.PoolSize`).
+
+**Not checked:** a complete build from an empty folder, other graphics cards, how the vibration of the controller feels.
