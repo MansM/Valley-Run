@@ -1,6 +1,6 @@
 # Plan: a flight engine for Valley Run
 
-Status: **approved. Steps 0, 1 and 2 are done; step 3 waits for approval of step 2.** The film is unchanged (version 13).
+Status: **approved. Steps 0, 1 and 2 are done and approved; step 3 is being made.** The film uses the new flight since version 14.
 
 ## 1. What we want
 

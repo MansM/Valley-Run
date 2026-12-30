@@ -1,5 +1,5 @@
 """Checks the aircraft alone (step 1 of docs/plan.md) and draws build/flight/aircraft.png.   python film/sim/test.py
-The film does not use the aircraft yet; version 13 is only read here to compare."""
+Version 13 is only read here to compare."""
 import os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
 import jet, graph; from jet import Jet, DT
@@ -31,10 +31,10 @@ def main():
     tg = pull['time'][np.argmax(pull['g'] > 8.1)]-.5; print(f"      hard pull: 90 % of 9 g after {tg:.2f} s, {pull['alpha'].max():.1f} degrees of angle of attack, speed falls from 250 to {pull['speed'][-1]:.0f} m/s in {4-.5:g} s with full afterburner")
     print(f'      {time.time()-t0:.1f} s of calculating')
     # ---- beside version 13
-    import flight as F; T = F.TAB; s = F._s; q = (s > 1700) & (s < 2700); t, bk = T['t'][q], T['bank'][q]; m = t[np.argmax(bk < 0)]; mn = a[np.argmax(k & (b < 0))]; c = lambda key, w=(-.8, 1.4): ((lambda j: (t[j]-m, T[key][q][j]))((t-m > w[0]) & (t-m < w[1]))); n = (a-mn > -.8) & (a-mn < 1.4); N = lambda key: (a[n]-mn, over[key][n]); NW, OD = graph.NEW, graph.OLD
+    import version13 as F; T = F.TAB; s = F._s; q = (s > 1700) & (s < 2700); t, bk = T['t'][q], T['bank'][q]; m = t[np.argmax(bk < 0)]; mn = a[np.argmax(k & (b < 0))]; c = lambda key, w=(-.8, 1.4): ((lambda j: (t[j]-m, T[key][q][j]))((t-m > w[0]) & (t-m < w[1]))); n = (a-mn > -.8) & (a-mn < 1.4); N = lambda key: (a[n]-mn, over[key][n]); NW, OD = graph.NEW, graph.OLD
     two = lambda new, old: [('new aircraft', *N(new), NW), ('version 13', *c(old), OD)]; pt = pull['time']-.5; e = pt > -.4; lt = level['time']; st = slam['time']-1
     P = [dict(title='Reversal: bank', unit='degrees, + right wing down', lines=two('bank', 'bank'), y=(-100, 100)), dict(title='Hard pull: load', unit='g', lines=[('asked for', pt[e], pull['g_command'][e], graph.THIRD), ('flown', pt[e], pull['g'][e], NW)], y=(0, 10), limits=[(9, 'limit 9')]), dict(title='Level: change of speed', unit='m/s, steady controls', lines=[('', lt, level['speed']-level['speed'][0], NW)], y=(-1, 1)),
          dict(title='Reversal: roll rate', unit='degrees a second', lines=two('p', 'p'), y=(-350, 150), limits=[(-308, 'limit 308')]), dict(title='Hard pull: angle of attack', unit='degrees', lines=[('', pt[e], pull['alpha'][e], NW)], y=(0, 30), limits=[(25, 'limit 25')]), dict(title='Level: change of height', unit='metres, steady controls', lines=[('', lt, level['z']-level['z'][0], NW)], y=(-1, 1)),
          dict(title='Reversal: flaperons', unit='degrees, + rolls right', lines=two('flaperon', 'da'), y=(-25, 25), limits=[(21.5, 'stop 21.5'), (-21.5, '')]), dict(title='Hard pull: tailplanes', unit='degrees, − lifts the nose', lines=[('', pt[e], pull['tail'][e], NW)], y=(-20, 10)), dict(title='Throttle from idle to full', unit='percent', lines=[('engine power', st, slam['power'], NW), ('nozzle opening (estimate)', st, slam['nozzle']*100, graph.THIRD)], y=(0, 105))]
-    print('graphs:', graph.sheet(os.path.join(OUT, 'aircraft.png'), 'Step 1: the aircraft alone, at 250 m/s', 'Calculated by film/sim/jet.c. The film still uses version 13.', P)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
+    print('graphs:', graph.sheet(os.path.join(OUT, 'aircraft.png'), 'The aircraft alone, at 250 m/s', 'Calculated by film/sim/jet.c', P)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
 if __name__ == '__main__': sys.exit(main())

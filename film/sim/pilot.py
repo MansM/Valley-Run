@@ -15,7 +15,7 @@ ROLL, BOLD, LEAD, NEAR, FAR, EMPTY = 95., 120., .22, 40., 70., .4        # his r
                                                                          # he pulls again between FAR and NEAR degrees before the new bank; EMPTY: the g he holds while rolling
 FLICK = -160., -35., 63., 1.8                                            # the quick roll between the pylons: from and to (metres from the bridge), bank he goes for, pull
 CALM = .4, 1.3                                                           # how firmly he corrects sideways errors on the last, straighter part
-PULL = 27., 410.                                                         # the climb into the sun: how hard (m/s2), and how many metres before the line he starts
+PULL = 27., 470.                                                         # the climb into the sun: how hard (m/s2), and how many metres before the line he starts
 clip = lambda x, a, b: a if x < a else b if x > b else x
 ease = lambda x: (lambda q: q*q*(3-2*q))(clip(x, 0., 1.))
 def bends():

@@ -8,7 +8,7 @@ You need Git, about 12 GB of free disk space, an internet connection for the fir
 1. Open a terminal in this folder.
 2. `py -3.13 build.py setup`   downloads Blender as a Python module and the other packages into `.venv`.
 3. `py -3.13 build.py`   builds everything. If it stops, run the same command again; finished parts are kept.
-4. `py -3.13 build.py check`   compares the result with version 13.
+4. `py -3.13 build.py check`   compares the result with a known good build.
 5. Double-click `Render low res film.bat`, or `Render 4K film.bat`. This needs Blender 5.3 or newer, for example from Steam.
 
 On Linux or macOS the steps are the same with `python3.13` instead of `py -3.13`. The render command is in `CLAUDE.md`.
