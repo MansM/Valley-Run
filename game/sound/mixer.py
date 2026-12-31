@@ -101,7 +101,7 @@ def mix_shot(shot, on):
     sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed**1.; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
     kt = st('speed', shot.ts)*1.943844; al = np.where(st('wow', shot.ts) > .5, 0, st('alpha', shot.ts)); shake = np.clip((al-8.5)/6.5, 0, 1)*np.minimum(1, kt/233); drag = np.minimum(1, st('sbrake', shot.ts)/50+(st('gear_n', shot.ts)+st('gear_l', shot.ts))/4)
     if K == 'cockpit':
-        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*slow)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*slow)); add('engine', bed(shot, 'whine_out', .10+.05*(1-pw), fan(pw)*slow, (0., 1., 0.)))
+        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*slow)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*slow)); add('engine', bed(shot, 'whine_out', .015+.13*(1-pw)**2, fan(pw)*slow, (0., 1., 0.)))
         if on['air']: add('air', bed(shot, 'wind_in', .95*(kt/520)**1.7+.35*drag*np.minimum(1, kt/280)+.25*shake, (.78+.34*np.minimum(1.3, kt/500))*slow)); add('air', bed(shot, 'buffet', .95*shake+.22*drag*np.minimum(1, kt/300), (.9+.2*shake)*slow))
         if on['mechanics']: ro = np.where(st('wow', shot.ts) > .5, np.minimum(1, kt/126), 0); add('mechanics', bed(shot, 'roll', .9*ro, (.6+.6*ro)*slow)); mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); add('mechanics', bed(shot, 'hydraulics', .8*mv, slow))
     else:

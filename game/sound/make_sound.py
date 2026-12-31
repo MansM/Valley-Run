@@ -14,6 +14,9 @@ def slow(n, hz, seed): f = np.fft.rfftfreq(n, 1/SR); X = np.fft.rfft(np.random.d
 def crackle(n, rate, seed):
     """the tearing sound of a jet at full power: sudden pressure steps that fall off at once"""
     r = np.random.default_rng(seed); a = np.zeros(n); k = r.poisson(rate*n/SR); a[r.integers(0, n, k)] = r.lognormal(0, .8, k); t = np.arange(n)/SR; h = np.exp(-t/.0011)-.42*np.exp(-t/.0032); x = np.fft.irfft(np.fft.rfft(a)*np.fft.rfft(h), n); f = np.fft.rfftfreq(n, 1/SR); x = np.fft.irfft(np.fft.rfft(x)*(1-np.exp(-(f/110)**2)), n); return x/x.std()
+def thud(x, hz=170.):
+    """what is left of a crackle behind canopy, helmet and fuselage; unfiltered it sounds like static in the cockpit (heard by the owner)"""
+    f = np.fft.rfftfreq(len(x), 1/SR); y = np.fft.irfft(np.fft.rfft(x)/(1+(f/hz)**4), len(x)); return y/y.std()
 def save(name, x, level=-14., loop=False, two=None):
     """level: loudness in dB; the peaks are rounded off, never cut"""
     x = np.stack([x, two], 1) if two is not None else x[:, None]; x = x/x.std()*db(level); x = np.tanh(x*1.05)/1.05 if np.abs(x).max() > .8 else x; wavfile.write(os.path.join(OUT, name+'.wav'), SR, (np.clip(x, -1, 1)*32000).astype(np.int16)); INFO[name] = dict(loop=loop, seconds=round(len(x)/SR, 2)); print(f'SOUND {name:12} {len(x)/SR:5.2f} s  peak {20*np.log10(np.abs(x).max()):6.1f} dB', 'loop' if loop else '')
@@ -22,7 +25,7 @@ def loops():
     # in the cockpit: the engine through the airframe, the air over the canopy, the afterburner in the back
     L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -4), (240, -12), (700, -26), (2500, -44), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)+.05*wave(N, 1180, 3, .4)+.035*wave(N, 2360, 4, .4)); save('engine_in', L, -20, True, R)
     L, R = pair(lambda k: noise(N, [(20, -34), (90, -14), (300, -4), (900, 0), (2200, -5), (5000, -13), (12000, -26), (20000, -40)], 30+k)*(1+.07*slow(N, 2.5, 34+k))); save('wind_in', L, -20, True, R)
-    L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50)], 40+k)*(1+.24*slow(N, 11, 44+k))+.10*crackle(N, 60, 48+k)); save('burner_in', L, -17, True, R)
+    L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50), (8000, -72), (20000, -95)], 40+k)*(1+.24*slow(N, 11, 44+k))+.22*thud(crackle(N, 60, 48+k))); save('burner_in', L, -17, True, R)
     L, R = pair(lambda k: noise(N, [(5, -20), (12, -4), (30, 0), (70, -8), (200, -22), (900, -34), (4000, -60)], 50+k)*np.clip(1+.8*slow(N, 9, 54+k), .1, 3)); save('buffet', L, -17, True, R)
     # outside: roar of the jet, crackling with the afterburner; whine of the intake from the front
     roar = lambda k: noise(N, [(5, -40), (25, -14), (60, -4), (130, 0), (260, -2), (600, -8), (1500, -15), (4000, -24), (9000, -34), (20000, -50)], 60+k)*(1+.16*slow(N, 9, 64+k)); save('engine_out', roar(0), -17, True, roar(1))
