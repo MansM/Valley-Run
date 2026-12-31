@@ -1,0 +1,31 @@
+# the F-16 refuels behind the KC-135R, flown by the AI pilot: waits before contact, moves in, hooks up, takes fuel, leaves. python game/test/read_refuel.py checks it (docs/film2.md, task D)
+0 hud 0
+0 behind 45 17
+0 fuel 3100
+0 join -
+4 tanker 26 -52 -9  0 -31 -8 50
+8 shot wide
+40 tanker 0 -14.6 -2.2  0 -30 -11 70
+48 shot boomer_near
+60 shot boomer
+65.6 tanker 2.6 -24.2 -5.0  0 -26.2 -6.95 46
+66.2 shot reach
+67.2 shot correct
+69 shot contact
+70 eye -
+70 view 1
+70.2 look 0 38
+71.5 shot cockpit_up
+71.8 look 0 0
+73 shot cockpit
+73.2 look 33 -36
+73.2 fov 34
+75 shot gauge
+75.2 fov 78
+75.4 tanker 34 -62 -16  0 -24 -4 40
+78 shot below
+80 enough -
+80.8 shot letgo
+88 tanker -9 -20 6  4 -48 -14 60
+90.5 shot away
+96 quit

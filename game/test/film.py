@@ -5,7 +5,7 @@ from scipy.io import wavfile
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROOT = os.path.dirname(G); sys.path.insert(0, os.path.join(G, 'world')); SR, FPS = 48000, 60
 def at(a, b, z): import land as W; x, y = W.place(a, b); return f'{float(x):.2f} {float(y):.2f} {W.RW_Z+z:.2f}'
 # name, start number, what the test pilot does, record from .. to (seconds after he begins), camera command
-def takeoff(): return [('runway', 0, 'takeoff -', 7.6, 14.4, 'track '+at(850, -21, 1.7)+' 58'), ('main_gear', 0, 'takeoff -', 14.9, 21.2, 'mount 2.9 -5.7 -2.9  .20 -1.5 -1.10 52'), ('front', 0, 'takeoff -', 15.2, 21.2, 'mount 0 7.5 -1.9  0 0 -1.0 40'), ('nose_gear', 0, 'takeoff -', 15.2, 21.6, 'mount -3.5 5.7 -2.2  .15 .9 -1.15 56'), ('away', 0, 'takeoff -', 20.5, 27., 'cam -34 5 2100')]
+def takeoff(): return [('runway', 0, 'takeoff -', 7.6, 14.4, 'track '+at(850, -21, 1.7)+' 58'), ('main_gear', 0, 'takeoff -', 14.9, 21.2, 'mount 2.9 -7.3 -2.9 0.2 -3.1 -1.1 52'), ('front', 0, 'takeoff -', 15.2, 21.2, 'mount 0 5.9 -1.9 0 -1.6 -1 40'), ('nose_gear', 0, 'takeoff -', 15.2, 21.6, 'mount -3.5 4.1 -2.2 0.15 -0.7 -1.15 56'), ('away', 0, 'takeoff -', 20.5, 27., 'cam -34 5 2100')]
 def count(f): return int(subprocess.run(['ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip().strip(',') or 0) if os.path.exists(f) else 0
 def one(job):
     """records one take in its own game"""

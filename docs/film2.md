@@ -7,7 +7,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 |---|---|
 | A Recording | done |
 | B Script | done, the owner has not seen it yet |
-| C Shark fin | works, test clip sent to the owner |
+| C Shark fin | dropped: did not look real |
 | D Hook-up | **next** |
 | *Show the owner pictures and clips of A to D, wait for approval* | |
 | E Boom operator, breakaway | |
@@ -22,7 +22,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 
 ## What the owner asked for (31 December 2026)
 1. The F-16 takes off.
-2. It flies to the tanker, of which only the tail fin shows above the clouds, like the fin of a shark in water.
+2. It flies to the tanker. (First wish: only the tail fin above the clouds, like a shark; dropped, see C.)
 3. It refuels: hooking up, views from the F-16's cockpit with the fuel counter going up, from the boom operator and from outside. Both aircraft mostly clear of cloud.
 4. It disconnects and rolls away.
 5. It flies through the valley, also into the sun.
@@ -30,7 +30,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 - Some realistic radio between pilot and boom operator while the cockpit or boom operator view is on.
 - The AI pilot does all the flying: programs that only move stick, pedals and throttle, no canned movements.
 - Made with the Unreal game, in real time, 60 pictures a second, HDR, sound in 5.1 and stereo.
-- **First the recording, then script, shark fin and hook-up; show pictures of those before building the rest.** Live 5.1 in the game comes later (task H).
+- **First the recording, then script and hook-up; show pictures before building the rest.** He sees working pictures too: only call something good after putting it beside a real photo. What cannot look real is left out. Live 5.1 in the game comes later (task H).
 
 Still valid from before: no sounds of the pilot such as breathing or straining, only the radio. Look at real films and photos before building, and say what was used. No real unit badges; the tanker keeps "U.S. Air Force", star and flag. Ask before every download. Never overwrite approved films.
 
@@ -59,15 +59,8 @@ Still valid from before: no sounds of the pilot such as breathing or straining, 
 ### B Script
 Watch real films of F-16s refuelling behind a KC-135 (from the F-16, from the boom pod, from outside) and read public documents for the procedure and the calls (ATP-56 / ATP-3.3.4.2). Result in this file: shots with length, camera, what the AI pilot does, light, radio lines. About 3½ minutes.
 
-### C Shark fin (works)
-**How it works now:** `game/world/clouds.py` calculates a height map of cloud domes, `game/tools/ue_clouds.py` makes the material of the closed layer from it, `VRSky` (C++) switches it on and moves it with the tanker. In a test script: `clouds closed <top above the tanker's middle>`, `clouds loose`, `clouds <parameter> <value>`, `sun <degrees from north> <height>`, `expose`, `white`, `haze`. Moving cameras: `glide`. `game/test/shark.txt` films the shot and takes pictures. Good values: top 3.5 to 4, sun 60 17, white 5600, haze 0, expose 1.4, cameras on the west side looking towards the sun.
-**Found out:** the clouds only appear once their shaders are compiled, so `Closed()` waits for that. Relief needs short shadows (400 m instead of 15 km). Grain at the horizon came from steps that were too long: 14 km of view, 1,536 steps. Half resolution looks like full and is a third faster.
-**Still open:** in 4K 56 to 71 pictures a second in wide shots; at the very start of the shot a trace of the back shows; the brightest cloud has only 320 nit in HDR, sunlit cloud may have 500; inside the layer it is blue instead of white (needed for shot 6).
-
-**The task was:**
-A closed layer of cloud with a clearly drawn, slowly rolling top. The tanker flies in it so that only the fin (7.5 m high) cuts through, with a wake in the cloud behind it. The present clouds are loose tufts above 5 km.
-**How:** own cloud material (closed layer, height as a parameter) and, close to the fin, fog volumes or a cut-out in the density along the tanker's path. Must run at 60 pictures a second in 4K.
-**Checks:** pictures from three distances, beside photos of real cloud tops; pictures a second.
+### C Shark fin (dropped)
+Tried on 31 December 2026 and dropped by the owner the same day: "ugly, unrealistic". The closed layer looked like snow and the furrow of the fin like a ploughed trench. The code is in commit 0073f56. **Do not try again without being asked.** Clouds in this film are the loose ones of the game, at some distance; nothing flies close along a cloud. What stayed: sun, white balance, haze and exposure as numbers (`VRSky`), moving cameras (`glide`).
 
 ### D Hook-up
 **AI pilot:** new task `Join`: from 1 km behind to the position before contact (50 ft behind and below), then forwards at about 1 ft a second into contact, hold for as long as asked. It works in the tanker's axes: position and speed error -> wanted acceleration -> bank, load and throttle, as the pilot of the valley does.
@@ -104,11 +97,11 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 | 3 | 5 | stands beside the runway, follows | it comes, the nose lifts, it roars past | | |
 | 4 | 5 | fixed to the jet, main wheel | the wheel leaves the ground, folds, doors close | | |
 | 5 | 5 | behind | climbs and turns towards the clouds | climb | |
-| 6 | 5 | behind, close | white all round, then it breaks out above the clouds into the sun | climb | |
-| 7 | 7 | low over the cloud tops, long lens | an empty sea of cloud; a fin slides into the picture | tanker in the layer | |
-| 8 | 5 | in front of the F-16 | it comes closer over the clouds | join | |
-| 9 | 7 | C | the fin ahead, seen through the HUD | join | R: "Anvil three one, Raven one one, visual. Nose cold, switches safe." A: "Raven one one, Anvil, good afternoon. Cleared pre-contact." |
-| 10 | 7 | beside the tanker | the fin draws a furrow; back, wings and engines rise out of the cloud | tanker climbs out | |
+| 6 | 5 | behind | it climbs between the clouds into the sun | climb | |
+| 7 | 6 | long lens, from the side | the tanker alone, high over the land, clouds behind it | tanker on its leg | |
+| 8 | 5 | in front of the F-16 | it comes closer | join | |
+| 9 | 7 | C | the tanker ahead, small, seen through the HUD | join | R: "Anvil three one, Raven one one, visual. Nose cold, switches safe." A: "Raven one one, Anvil, good afternoon. Cleared pre-contact." |
+| 10 | 6 | over the wing of the tanker | the F-16 slides in from below | join | |
 | 11 | 6 | wide, from the side | the boom comes down, the F-16 slides in behind | to pre-contact | |
 | 12 | 8 | B | the F-16 grows in the window | hold, then forwards | R: "Raven one one, pre-contact, ready." A: "Cleared contact." |
 | 13 | 8 | C, looking up | belly of the tanker, signal lights, the boom passes the canopy; RDY is blue. Not quite in line at first: a small correction by both | forwards 1 ft a second, half a metre off, corrects | A: "Forward ten. Five. Three. Two. One." |
@@ -149,4 +142,4 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 31 Dec 2026, 09:10: plan written.
 - 09:14: A done.
 - 09:17: B done.
-- 09:39: C works. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 09:36: C tried. 09:45: dropped by the owner, it did not look real. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
