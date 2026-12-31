@@ -32,10 +32,18 @@ def environment():
     d = os.path.join(HERE, 'Intermediate', 'StandInSDK'); f = os.path.join(d, 'HostWin64', 'Win64', 'Windows Kits', 'NETFXSDK', '4.6.2'); os.makedirs(os.path.join(f, 'Include', 'um'), exist_ok=True); os.makedirs(os.path.join(f, 'lib', 'um', 'x64'), exist_ok=True)
     with open(os.path.join(f, 'Include', 'um', 'mscoree.h'), 'w') as h: h.write('#error "Empty stand-in, see environment() in game/game.py. Install the .NET Framework SDK to really use this header."\n')
     env['UE_SDKS_ROOT'] = d; return env
+def tied(p):
+    """the program p ends when this script ends, however it ends. Without this a stopped test leaves its game behind, which keeps the files of the project open (31 December 2026: only a restart of the computer helped). Programs that p starts are left alone: other games may use them"""
+    import ctypes as C; from ctypes import wintypes as T; K = C.WinDLL('kernel32', use_last_error=True); K.CreateJobObjectW.restype = K.OpenProcess.restype = T.HANDLE; K.CreateJobObjectW.argtypes = (C.c_void_p, T.LPCWSTR); K.AssignProcessToJobObject.argtypes = (T.HANDLE, T.HANDLE); K.SetInformationJobObject.argtypes = (T.HANDLE, C.c_int, C.c_void_p, T.DWORD)
+    class Basic(C.Structure): _fields_ = [('a', C.c_int64), ('b', C.c_int64), ('LimitFlags', T.DWORD), ('c', C.c_size_t), ('d', C.c_size_t), ('e', T.DWORD), ('f', C.c_size_t), ('g', T.DWORD), ('h', T.DWORD)]
+    class Extended(C.Structure): _fields_ = [('basic', Basic), ('io', C.c_uint64*6), ('m', C.c_size_t*4)]
+    q = Extended(); q.basic.LimitFlags = 0x2000 | 0x1000; job = K.CreateJobObjectW(None, None)          # kill when the last handle closes; children of p may leave
+    if not job or not K.SetInformationJobObject(job, 9, C.byref(q), C.sizeof(q)) or not K.AssignProcessToJobObject(job, int(p._handle)): print('note: the program would go on if this script is stopped, error', C.get_last_error())
+    return job
 def run(cmd, log, env=None, show=None):
     """runs, keeps the whole output in build/logs, prints only the lines that matter"""
     os.makedirs(LOG, exist_ok=True); path = os.path.join(LOG, log); t = time.time()
-    with open(path, 'w', encoding='utf-8') as f: r = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env or os.environ, cwd=HERE).returncode
+    with open(path, 'w', encoding='utf-8') as f: q = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env or os.environ, cwd=HERE); job = tied(q); r = q.wait()
     L = open(path, encoding='utf-8', errors='replace').read().splitlines(); hit = [q for q in L if show(q)] if show else L[-25:]; print('\n'.join(q[:300] for q in hit[-60:])); print(f'exit {r}, {time.time()-t:.0f} s, log: {path}'); return r
 def compile(kind='Editor', config='Development'):
     if config != 'Development' or kind not in ('Editor', 'Game'): sys.exit('compile [Editor|Game]')
