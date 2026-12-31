@@ -53,7 +53,7 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/sound_geo.py`, `sound.py`, `surround.py` | rough sound from the real distances and speeds, in stereo and 5.1 (`renders/Valley run rough sound.wav`, `... 5.1.wav`). `surround.py` puts both into a finished film without touching the pictures (needs ffmpeg); `render_film.py` does it by itself. After a change in `sound.py` only: run it and then `surround.py`, 10 seconds in all |
 | `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
 | `film/assets/<part>/` | model scripts of the landscape: `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
-| `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with a known good build |
+| `tools/` | `serve.py` offers everything in `renders/` and `renders/check game/` to devices in the home network, new renders by themselves (`python tools/serve.py [minutes]`; only start it when the owner asks); `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with a known good build |
 
 Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; tanker; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
 
