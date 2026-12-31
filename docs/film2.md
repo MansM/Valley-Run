@@ -37,7 +37,7 @@ Sound: the table under task H.
 Finishing
 - [x] What YouTube wants (task I): bitrate, brightness data, no edit lists.
 - [ ] The final recording in 4K, HDR10 and SDR, every shot looked at.
-- [ ] Title and description: draft below under "Text for YouTube", for the owner to judge.
+- [ ] Title and description: below under "Text for YouTube", given to the owner; adjust the times if the cut changes.
 
 Game
 - [ ] The film as a programme in the menu (G; bigger than it looks: between the shots the scenes skip up to 44 s of flight, `pause` to `resume`, which a live game cannot. Either the jet's state is saved at every cut and put back, or every picture's positions are recorded and played back), live 5.1 (H11), refuelling for the player, a new packaged version, the smooth green hills.
@@ -159,19 +159,34 @@ HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, m
 README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 
-### Text for YouTube (draft, 31 December 2026)
+### Text for YouTube (31 December 2026, for rough cut 8)
 **Title:** F-16 Refuels Mid-Air, Then Dives Into the Valley | Unreal Engine 5 Short Film (4K HDR 60 fps)
 
-**Description:**
-> An F-16C takes off at sunset, meets a KC-135R tanker above the clouds, takes on fuel through the boom, dives through a river valley and lands at dusk.
->
-> Aircraft, cockpit, landscape, water and all sounds are made by code, without photo textures; only the trees come with Unreal Engine. The aircraft is flown by a computer pilot in a flight model based on NASA wind tunnel data, and the pictures come straight out of Unreal Engine 5.9.
->
-> The radio voices are made by a computer. No real pilots, units or events are shown.
->
-> 4K, 60 fps, HDR10, with stereo and 5.1 sound. Headphones or good speakers recommended.
+**Description** (plain text, ready to paste; the times fit rough cut 8 and move when the cut changes):
+```
+An F-16 takes off at sunset, meets a KC-135 tanker above the clouds, refuels in mid-air, dives into a river valley and lands at dusk.
 
-Before uploading: mark the video as made with synthetic media if YouTube asks for it.
+0:00 Take-off
+0:34 Meeting the tanker
+0:54 Contact
+1:27 Into the valley
+1:53 Landing at dusk
+
+HOW IT WAS MADE
+This is a computer-generated short film, rendered in Unreal Engine 5.9. Both aircraft, the cockpit, the valley and the engine sound were built with code: no downloaded aircraft models, no photo textures on them and no sound recordings. The trees and the sky come with Unreal Engine.
+
+A computer pilot flies the F-16 with stick and throttle, from the take-off to the refuelling and the landing. The flight model is based on NASA wind tunnel data.
+
+The radio voices were made by a computer.
+
+WATCH AND LISTEN
+4K, 60 fps, HDR, with stereo and 5.1 sound. Headphones or good speakers recommended.
+
+All flights, call signs and people in this film are fictional. It is not connected with or endorsed by the U.S. Air Force or any manufacturer.
+
+#F16 #UnrealEngine5 #AerialRefueling
+```
+At the question about altered or synthetic content in YouTube Studio: yes (a realistic scene that never happened, voices made by a computer).
 
 ## Script (task B)
 
