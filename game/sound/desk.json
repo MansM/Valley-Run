@@ -1,0 +1,19 @@
+{
+ "about": "The mixing desk of the second film. on: is the group heard? gain: dB. Only groups the owner has approved, plus the one being judged, are on (docs/film2.md, task H). shots: corrections for single shots, scene -> number of the shot -> group -> dB",
+ "groups": {
+  "engine":    {"on": true,  "gain": 0,  "what": "engine and afterburner of the F-16, inside and outside"},
+  "movement":  {"on": false, "gain": 0,  "what": "air torn apart when it passes close by"},
+  "air":       {"on": false, "gain": 0,  "what": "wind over the canopy, rush at the outside cameras, shaking in hard turns"},
+  "mechanics": {"on": false, "gain": 0,  "what": "wheels, landing gear, touching down, switches"},
+  "tanker":    {"on": false, "gain": 0,  "what": "engines of the tanker, compartment of the boom operator, contact and letting go"},
+  "places":    {"on": false, "gain": 0,  "what": "wind over the airfield, echo of the valley"},
+  "radio":     {"on": false, "gain": 0,  "what": "pilot and boom operator"},
+  "music":     {"on": false, "gain": 0,  "what": "none so far"}
+ },
+ "duck": {"by": "radio", "dB": -7, "groups": ["engine", "movement", "air", "mechanics", "tanker", "places", "music"]},
+ "leveller": 0.5,
+ "loudness": -14,
+ "peak": -1.5,
+ "shots": {},
+ "cues": []
+}

@@ -69,7 +69,7 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	}
 	else if (W == TEXT("hide") && L.V.Num()) { if (FJetPart* P = J->Parts.Find(FString::Join(L.V, TEXT(" ")))) P->Get()->SetVisibility(false); }
 	else if (W == TEXT("sheet") && L.V.Num()) { UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Hud, Out, L.V[0]+TEXT("_hud.png")); UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Panel, Out, L.V[0]+TEXT("_panel.png")); }
-	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { if (Recorder) Recorder->End(); FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
+	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { if (Recorder) Recorder->End(); FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); FFileHelper::SaveStringToFile(Scene, *(Out/TEXT("scene.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
 }
 // ---- menu: where to start; also the pause
 void AVRMode::OpenMenu(AVRJet* J, bool b)
@@ -87,7 +87,7 @@ void AVRMode::MenuKeys(AVRJet* J, APlayerController* C)
 	const double Now = FPlatformTime::Seconds(), Y = C->GetInputAnalogKeyState(EKeys::Gamepad_LeftY); int D = Hit({EKeys::Gamepad_DPad_Down, EKeys::Down}) ? 1 : Hit({EKeys::Gamepad_DPad_Up, EKeys::Up}) ? -1 : 0; if (!D && FMath::Abs(Y) > .6 && Now > Repeat) { D = Y < 0 ? 1 : -1; Repeat = Now+.24; } if (FMath::Abs(Y) < .3) Repeat = 0;
 	if (D) { Menu.At = (Menu.At+D+Menu.Items.Num()) % Menu.Items.Num(); if (J->Sound) J->Sound->Once(TEXT("click"), .25f); } if (Hit({EKeys::Gamepad_FaceButton_Bottom, EKeys::Enter, EKeys::SpaceBar})) Choose(J, C);
 }
-void AVRMode::AfterMove(AVRJet* J, float Dt) { FreeCamera(J, Dt); }
+void AVRMode::AfterMove(AVRJet* J, float Dt) { if (Testing && Hold <= 0) { NoteCamera(GetWorld()->GetFirstPlayerController()); NoteAircraft(J); } FreeCamera(J, Dt); }
 void AVRMode::FreeCamera(AVRJet* J, float Dt)
 {
 	if (!Free || FreeAs == EFree::Off || FreeAs == EFree::Still) return;
@@ -102,12 +102,25 @@ void AVRMode::FreeCamera(AVRJet* J, float Dt)
 	// somebody with a camera: looks a little ahead of the jet, never quite still
 	const FVector A = VR::World(FreeA), To = J->GetActorLocation()+VR::World(J->Jet.Velocity()).GetSafeNormal()*FMath::Min(5.*J->Jet.Speed(), .12*(J->GetActorLocation()-A).Size()); Aim = Aim.IsZero() ? To : FMath::Lerp(Aim+VR::World(J->Jet.Velocity())*Dt, To, 1-FMath::Exp(-Dt/.12f)); const double T = Time; const FVector Sh(FMath::PerlinNoise1D(float(T*1.7))*.12, FMath::PerlinNoise1D(float(T*1.3+9))*.12, FMath::PerlinNoise1D(float(T*1.9+20))*.10); Free->SetActorLocationAndRotation(A, ((Aim-A).GetSafeNormal()+Sh*.03).Rotation());
 }
+// for the sound mixer (game/sound/mixer.py): camera, jet and tanker of every picture. Unreal does not promise in which order jet and mode take their turn, so everything carries the number of its picture: the aircraft are kept in Held when the jet has moved (AfterMove), the camera is only finished after all turns and is read one picture later
+void AVRMode::NoteCamera(APlayerController* C)
+{
+	if (Scene.IsEmpty()) Scene = TEXT("t,filmed,cx,cy,cz,fx,fy,fz,ux,uy,uz,fov,jx,jy,jz,nx,ny,nz,jux,juy,juz,speed,power,burner,alpha,g,q,p,wow,gear_n,gear_l,gear_r,sbrake,agl,kx,ky,kz,kh,kb,boom,outer\n"); if (Held.IsEmpty() || !C || !C->PlayerCameraManager || HeldFrame+1 != GFrameCounter) return;
+	const FVector A = VR::Film(C->PlayerCameraManager->GetCameraLocation()); const FRotationMatrix M(C->PlayerCameraManager->GetCameraRotation()); const FVector F = VR::Film(M.GetUnitAxis(EAxis::X)*100), U = VR::Film(M.GetUnitAxis(EAxis::Z)*100);
+	Scene += FString::Printf(TEXT("%.5f,%d,%.3f,%.3f,%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,"), Times[HeldFrame % 4], Filmed[HeldFrame % 4] ? 1 : 0, A.X, A.Y, A.Z, F.X, F.Y, F.Z, U.X, U.Y, U.Z, C->PlayerCameraManager->GetFOVAngle())+Held;
+}
+void AVRMode::NoteAircraft(AVRJet* J)
+{
+	const FVector P = J->Jet.Pos(), N = J->Jet.ToWorld(VR::Y), Up = J->Jet.ToWorld(VR::Z), T = J->Tanker ? J->Tanker->Pos : FVector(0, 0, -1e5); const FJetOut& Q = J->Jet.O; const FJetGear& G = J->Jet.G; HeldFrame = GFrameCounter;
+	Held = FString::Printf(TEXT("%.3f,%.3f,%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.0f,%.3f,%.3f,%.3f,%.1f,%.1f,"), P.X, P.Y, P.Z, N.X, N.Y, N.Z, Up.X, Up.Y, Up.Z, J->Jet.Speed(), Q.Power, Q.Burner, Q.Alpha, Q.G, Q.Q, Q.P, G.Wow, G.Down[0], G.Down[1], G.Down[2], G.SBrake, J->AglM);
+	Held += FString::Printf(TEXT("%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d\n"), T.X, T.Y, T.Z, J->Tanker ? J->Tanker->Heading : 0., J->Tanker ? J->Tanker->Bank : 0., J->Tanker ? int(J->Tanker->Boom) : 0, J->Outer ? 1 : 0);
+}
 void AVRMode::Tick(float Dt)
 {
 	Super::Tick(Dt); APlayerController* C = GetWorld()->GetFirstPlayerController(); AVRJet* J = C ? Cast<AVRJet>(C->GetPawn()) : nullptr; if (!J) return;
 	if (!Testing) { MenuKeys(J, C); return; }
 	J->Scripted = true; if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
-	while (Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J);
+	while (Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J); Times[GFrameCounter % 4] = Time; Filmed[GFrameCounter % 4] = Filming; if (HeldFrame == GFrameCounter) NoteAircraft(J); /* the jet had its turn before, and the script may have put it elsewhere */
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
 	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); } if (Filming && J->Sound) J->Sound->Write(Time);
 	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos(), Tk = J->Tanker ? J->Tanker->Pos : FVector::ZeroVector;

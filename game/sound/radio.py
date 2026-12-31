@@ -1,5 +1,6 @@
 """Radio calls between pilot and boom operator, spoken by Ming 3.0 TTS (licence MIT) in a ComfyUI that runs on this computer, checked with Whisper, then made to sound like a radio. No copies of real voices.
   <venv python> game/sound/radio.py test [port]      candidates for both parts -> build/voice/, and a film with their names: renders/check game/radio voices, test.mp4
+  <venv python> game/sound/radio.py lines [port]     all calls of the film with the two chosen voices -> game/export/sound/radio/*.wav, and their places on the desk (desk.json)
 Start ComfyUI first: --listen 127.0.0.1 --port 8199 --output-directory <repo>/build/voice/raw"""
 import difflib, json, os, re, subprocess, sys, time, urllib.request, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); V = os.path.join(ROOT, 'build', 'voice'); SR = 48000; PORT = sys.argv[2] if len(sys.argv) > 2 else '8199'
@@ -62,4 +63,33 @@ def test():
     y = np.concatenate(out); wavfile.write(os.path.join(V, 'test.wav'), SR, (y*32767).astype(np.int16)); ts = lambda v: f'{int(v//3600)}:{int(v//60%60):02}:{v%60:05.2f}'; a = os.path.join(V, 'test.ass')
     open(a, 'w', encoding='utf-8').write('[Script Info]\nPlayResX: 1280\nPlayResY: 536\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, Bold, Alignment, MarginL, MarginR, MarginV\nStyle: A,Arial,64,&H00EAF1ED,1,8,40,40,150\nStyle: B,Arial,38,&H00B6BA9F,0,2,40,40,170\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n'+''.join(f'Dialogue: 0,{ts(p)},{ts(q)},A,{n}\nDialogue: 0,{ts(p)},{ts(q)},B,{l}\n' for p, q, n, l in titles))
     res = os.path.join(ROOT, 'renders', 'check game', 'radio voices, test.mp4'); subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'color=0x0c1f22:s=1280x536:r=30:d={len(y)/SR:.2f}', '-i', 'test.wav', '-vf', 'ass=test.ass', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', res], cwd=V); print(res, f'{len(y)/SR:.1f} s')
-if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); test()
+# the calls of the film: name, part, text, scene, seconds into it (docs/film2.md, script). They follow the picture: contact at 24.1 s and letting go at 40.9 s of the refuelling
+CALLS = [('visual', 'pilot', "Anvil three one, Raven one one, visual.", 'takeoff', 28.7), ('welcome', 'boom', "Raven one one, Anvil, good afternoon.", 'hookup', .45), ('ready', 'pilot', "Raven one one, pre-contact, ready.", 'hookup', 10.9), ('cleared', 'boom', "Cleared contact.", 'hookup', 13.7), ('ten', 'boom', "Forward ten.", 'hookup', 16.6), ('five', 'boom', "Five.", 'hookup', 18.7), ('three', 'boom', "Three. Two. One.", 'hookup', 20.4),
+    ('contact 1', 'boom', "Contact.", 'hookup', 24.4), ('contact 2', 'pilot', "Contact.", 'hookup', 25.5), ('how much', 'boom', "You're taking fuel. How much today?", 'hookup', 29.5), ('top-off', 'pilot', "Top-off, please.", 'hookup', 32.2), ('disconnect', 'pilot', "Raven one one, disconnect.", 'hookup', 40.6), ('clear', 'boom', "Disconnect. You're clear to the right. Fly safe.", 'hookup', 43.7), ('thanks', 'pilot', "Thanks for the gas.", 'hookup', 47.6)]
+CHOSEN = dict(pilot=2, boom=4); TAKES = 4          # places in VOICES, chosen by the owner on 31 December 2026
+def pitch(x):
+    P = []
+    for i in range(0, len(x)-2400, 480):
+        w = x[i:i+2400]*np.hanning(2400)
+        if np.sqrt((w**2).mean()) < .10*np.abs(x).max()*.3: continue
+        a = np.correlate(w, w, 'full')[2399:]; lo, hi = SR//330, SR//75; k = lo+int(np.argmax(a[lo:hi])); a[k] > .5*a[0] and P.append((i, SR/k))
+    return np.array(P) if len(P) > 3 else None
+def lines():
+    """every call four times; the take that Whisper understands best through the radio, that falls at its end and has the usual length is kept"""
+    from scipy.io import wavfile
+    M = ready(); c = M[1].get('options') if len(M) > 1 and isinstance(M[1], dict) and M[1].get('options') else M[0]; model = next(q for q in c if '9b' in q and 'int8' not in q); G = {'m': dict(class_type='MingLoadModel', inputs=dict(model=model, precision='auto', device='auto', download_if_missing=False))}; out = os.path.join(ROOT, 'game', 'export', 'sound', 'radio'); os.makedirs(out, exist_ok=True)
+    say = lambda k, text, task, s: G.__setitem__(k, dict(class_type='MingGenerate', inputs=dict(model=['m', 0], text=text, **task, seed=s, cfg=2., flow_steps=20, sigma=.25, temperature=0., max_steps=250, trim=True, max_fragment_words=50))); keep = lambda k, f: G.__setitem__('s'+k, dict(class_type='SaveAudio', inputs=dict(audio=[k, 0], filename_prefix=f)))
+    p = CHOSEN['pilot']; say('ref', SAMPLE['pilot'], {'task': 'voice_design', 'task.style': VOICES[p][2]}, 7+p); keep('ref', 'chosen pilot')
+    for i, (name, part, text, *_) in enumerate(CALLS):
+        for t in range(TAKES): k = f'c{i}_{t}'; say(k, text, {'task': 'ip', 'task.voice': VOICES[CHOSEN['boom']][2]} if part == 'boom' else {'task': 'clone', 'task.reference_audio': ['ref', 0], 'task.reference_text': SAMPLE['pilot'], 'task.language': 'English'}, 7+CHOSEN[part]+100*t); keep(k, f'call {name} {t}')
+    O, sec = run(G); print(f'{len(CALLS)*TAKES} takes in {sec:.0f} s', flush=True); X = {}; folder = os.path.join(V, 'raw')
+    for i, call in enumerate(CALLS):
+        for t in range(TAKES):
+            q = O[f'sc{i}_{t}']['audio'][0]; x = load(os.path.join(folder, q.get('subfolder', ''), q['filename'])); s = np.flatnonzero(np.abs(x) > .02*np.abs(x).max()); x = x[max(0, s[0]-1200):s[-1]+2400]; y = radio(x, i*9+t); X[i, t] = (x, y); wavfile.write(os.path.join(folder, f'radio_{i}_{t}.wav'), SR, (np.r_[np.zeros(9600), y, np.zeros(9600)]*32767).astype(np.int16))
+    H, _ = run(listen({f's{i}_{t}': dict(audio=[dict(filename=f'radio_{i}_{t}.wav')]) for i, t in X})); cues = []
+    for i, (name, part, text, scene, at) in enumerate(CALLS):
+        R = []
+        for t in range(TAKES): x, y = X[i, t]; heard = ' '.join(map(str, H[f'p{i}_{t}'].get('text', ['']))).strip(); like = difflib.SequenceMatcher(None, words(text), words(heard)).ratio(); q = pitch(x); fall = 0 if q is None else 12*np.log2(np.median(q[-5:, 1])/np.median(q[:, 1])); R.append((like*10-max(0, fall+.5 if not text.endswith('?') else 0)*.5-abs(len(x)/SR-np.median([len(X[i, z][0]) for z in range(TAKES)])/SR), t, like, fall, heard))
+        _, t, like, fall, heard = max(R); f = os.path.join(out, f'{i+1:02} {name}.wav'); wavfile.write(f, SR, (X[i, t][1]*32767).astype(np.int16)); print(f'{"ok  " if like > .85 else "LOOK"} {part:5} {name:11} take {t}, {len(X[i, t][1])/SR:4.1f} s, end {fall:+5.1f} half tones, through the radio: {heard}'); cues.append(dict(group='radio', scene=scene, at=at, file=os.path.relpath(f, ROOT).replace('\\', '/'), gain=0, text=text))
+    d = os.path.join(ROOT, 'game', 'sound', 'desk.json'); D = json.load(open(d, encoding='utf-8')); s = open(d, encoding='utf-8').read(); D['cues'] = [q for q in D['cues'] if q['group'] != 'radio']+cues; a = s.index(' "cues": ['); open(d, 'w', encoding='utf-8', newline='').write(s[:a]+' "cues": [\n'+',\n'.join('  '+json.dumps(q, ensure_ascii=False) for q in D['cues'])+'\n ]\n}\n')
+if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); lines() if 'lines' in sys.argv else test()

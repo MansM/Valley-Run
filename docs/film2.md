@@ -21,6 +21,23 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 **Next step:** what the owner says about `renders/check game/whole film, rough cut 3, engine sound only.mp4`, above all the engine (step H1) and the cockpit. Then H2 and so on, one step at a time; G and I after that.
 **Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
+## To do
+Picture
+- [ ] **Receptacle for the boom on the F-16** (asked for by the owner on 31 December 2026): now only a flat dark patch on the spine. Model the slipway with its door, the hole with latches, the frame and the white guide lines, from photos of a real F-16C; the door opens before contact and closes afterwards. Then a close-up of the nozzle sliding in becomes possible (shot 14 of the script). It is part of the airframe (`vehicles/f16c/airframe/`), so film, game and texture baking all change: `film/version.txt`, `bake airframe`.
+- [ ] Shadows in creases and corners in the cockpit textures (red channel of `*_orm.png`); the hood above the panel is too light in direct sun.
+- [ ] Tyre smoke at touchdown and shimmering air behind the engine, only if they look real beside a real film.
+- [ ] Compartment of the boom operator: mirror above the window, instruments.
+- [ ] Remarks of the owner about the cuts.
+
+Sound: the table under task H.
+
+Finishing
+- [ ] What YouTube wants (task I), then the final recording in 4K, HDR10 and SDR, every shot looked at.
+- [ ] Title and description, with a line that the voices are made by a computer.
+
+Game
+- [ ] The film as a programme in the menu (G), live 5.1 (H11), refuelling for the player, a new packaged version, the smooth green hills.
+
 ## What the owner asked for (31 December 2026)
 1. The F-16 takes off.
 2. It flies to the tanker. (First wish: only the tail fin above the clouds, like a shark; dropped, see C.)
@@ -104,19 +121,23 @@ Sun and sky as parameters of a scene: high day for the tanker, low sun in the va
 **One step at a time** (owner, 31 December 2026: "start by just the F-16's engine"). Every step ends with a preview that holds only the sounds approved so far plus the new one; the next step starts after the owner has listened. Claude cannot listen, only measure (loudness per second, spectrum, timing), so the owner's ear decides.
 | Step | What | Checked with | State |
 |---|---|---|---|
-| H1 Engine | idle, full power, afterburner, its lighting up, whine from the front, roar from behind; inside and outside | spectrum against published measurements: cockpit NATO RTO-EN-HFM-111, outside still to be found | first version in rough cut 2, waiting for the owner |
-| H2 Distance and movement | later and quieter from afar, Doppler effect, tearing sound of a fast pass, lower in slow motion | time of the peak against the closest point in `log.csv` | delay, Doppler and slow motion are in; the tearing sound is made but switched off |
+| H1 Engine | idle, full power, afterburner, its lighting up, whine from the front, roar from behind; inside and outside | spectrum against published measurements: cockpit NATO RTO-EN-HFM-111, outside still to be found | first version, waiting for the owner |
+| H2 Distance and movement | later and quieter from afar, Doppler effect, tearing sound of a fast pass, lower in slow motion | `test_mixer.py` | delay, Doppler, direction and slow motion are in the mixer; the tearing sound is made but switched off |
 | H3 Air | wind over the canopy, rush at the cameras under the belly and on the wing, shaking in hard turns, whoosh of the bridge pylons | rises with speed and load as in `log.csv` | made, switched off; the pylons are missing |
 | H4 Mechanics | wheels rolling, gear and doors, touching down, brakes | on the picture where it happens | made, switched off; brakes are missing |
 | H5 Tanker | its four engines, wind round the boom, clunk of contact and of letting go, inside of the operator's compartment | clunk within one picture of the lock | made, switched off |
 | H6 Places | wind over the airfield, echo of the rock walls, river | stays under the engine | made, switched off; the river is missing |
-| H7 Radio | the lines of the script; 300 to 3,400 Hz, squelch, a little noise; only while the cockpit or the operator is in the picture | every line can be understood over the engine | the owner's ComfyUI can do it, nothing to download: **Ming 3.0 TTS** (licence MIT, read on its Hugging Face and GitHub pages on 31 December 2026; its authors ask to label the speech as synthetic). Voices US_Emma, UK_George or a voice described in words; an American male voice has to be described. Not Higgs Audio v3: its licence is for non-commercial use. No copies of real people's voices. Whisper is there too, to check that every line is understood. `game/sound/radio.py test` makes candidates (start ComfyUI first, see the script; stop it afterwards, it holds 20 GB of graphics memory). Seven voices sent to the owner, who chooses one per part. Statements must fall in pitch at the end: Pilot 1 and Boom operator 4 rise. Whisper has only heard the clean voices so far, not the radio sound and not over the engine |
+| H7 Radio | the lines of the script; 300 to 3,400 Hz, squelch, a little noise; only while the cockpit or the operator is in the picture | every line can be understood over the engine | the owner's ComfyUI can do it, nothing to download: **Ming 3.0 TTS** (licence MIT, read on its Hugging Face and GitHub pages on 31 December 2026; its authors ask to label the speech as synthetic). Voices US_Emma, UK_George or a voice described in words; an American male voice has to be described. Not Higgs Audio v3: its licence is for non-commercial use. No copies of real people's voices. Whisper is there too, to check that every line is understood. `game/sound/radio.py test` makes candidates (start ComfyUI first, see the script; stop it afterwards, it holds 20 GB of graphics memory). **Chosen by the owner on 31 December 2026: Pilot 3 (a woman, described in words) and Boom operator 2 (US_Stella)**; both are in `VOICES`. Statements must fall in pitch at the end: Pilot 1 and Boom operator 4 rise. Whisper has only heard the clean voices so far, not the radio sound and not over the engine |
 | H8 Music | none asked for; films of this kind have a score | | **needs a decision:** none, or music whose licence allows YouTube |
-| H9 Mix | loudness from shot to shot, 5.1 with a place for every sound, stereo made from it | about -14 LUFS, peaks under -1 dB, both versions the same length as the film | |
+| H9 Mix | loudness from shot to shot, 5.1 with a place for every sound, stereo made from it | about -14 LUFS, peaks under -1 dB, both versions the same length as the film | the mixer is done and tested; the levels follow with every new group |
 | H10 File | AAC 48 kHz, stereo first, 5.1 second, no delay | see task I | |
 | H11 Live | the same sounds live in 5.1 in the game | | after the film |
 
-**How it works:** the game writes down every sound with its strength and pitch while it films (`sound.csv`). `game/sound/mix_film.py <scene>` mixes a scene from that, `log.csv` and the cameras of the script; without `all` only the engine (`ENGINE` in the script is the list of what is approved). `game/sound/join.py` joins scenes into a preview. No sounds of the pilot.
+**The mixer** (`game/sound/mixer.py`, 31 December 2026; replaces `mix_film.py` and `join.py`): while it films, the game writes down where camera, jet and tanker are in every picture and where the camera looks (`scene.csv`, `NoteCamera` and `NoteAircraft` in `VRMode`). Every sound has a place on one of them; delay, Doppler effect, distance, dullness and direction follow from that for every camera alike, slow motion included. Everything is made in 5.1; stereo is folded from it. Cockpit and compartment of the operator are recognised by the place of the camera.
+- **The desk** is `game/sound/desk.json`: a fader and a switch for each group (engine, movement, air, mechanics, tanker, places, radio, music), corrections for single shots, places of the radio calls (`cues`), loudness (-14 LUFS, peaks under -1.5 dB), `leveller` (how much quiet shots come up: 0 not at all, 1 all alike), `duck` (how much voices push the rest down).
+- `mixer.py mix <scenes>` prints a table of all shots (from where, how far, how loud in every channel) and writes one file per group. `mixer.py film "<result.mp4>" <scenes>` makes the film with stereo as first and 5.1 as second sound track; `--small` for sending.
+- `game/test/test_mixer.py` checks it against physics. Trap: Unreal does not promise the order in which jet and mode take their turn, so everything in `scene.csv` carries the number of its picture; the check is that the pilot's eye lies 4.55 m ahead of the centre of gravity in every picture.
+- No sounds of the pilot.
 
 ### I Recording the whole film
 **YouTube** (owner's wish, 31 December 2026; read in YouTube's help pages 1722171 and 7126552): MP4, `moov` at the front, **no edit lists**; AAC-LC, 48 kHz, "Stereo + 5.1", stereo 384 kbit/s and 5.1 512 kbit/s; one file with stereo as the first and 5.1 as the second track, as `film/surround.py` does (YouTube does not say which order it wants). HDR: HEVC 10 bit, BT.2020, PQ, tags for all three, mastering data ST 2086 and MaxCLL/MaxFALL; 4K60 HDR 66 to 85 Mbit/s, SDR 53 to 68. **To change:** the recorder gives about 20 Mbit/s in 4K, so raise its quality; write the mastering data; no edit lists (`-use_editlist 0`, and take away the 1,024 samples the AAC encoder puts in front, or sound comes 21 ms late). Check the finished file for all of this.
