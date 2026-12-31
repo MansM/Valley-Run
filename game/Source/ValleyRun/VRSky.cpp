@@ -25,3 +25,4 @@ void AVRSky::Grade(double K)
 }
 void AVRSky::Shafts(double K) { if (!Light) return; UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(Light->GetLightComponent()); C->SetEnableLightShaftBloom(K > 0); C->SetBloomScale(float(.045*K)); C->SetBloomThreshold(1.5f); C->SetBloomTint(FColor(255, 214, 160)); }
 void AVRSky::Shutter(double Part) { if (!Lens) return; FPostProcessSettings& S = Lens->Settings; S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = S.bOverride_MotionBlurTargetFPS = true; S.MotionBlurAmount = float(FMath::Clamp(Part, 0., 1.)); S.MotionBlurMax = 12; S.MotionBlurTargetFPS = 0; }          // 12 % of the width at most; 0 = counted in pictures
+double AVRSky::Day() const { return Light ? FMath::Clamp((-Light->GetActorRotation().Pitch+1)/11, .06, 1.) : 1; }
