@@ -24,7 +24,13 @@ N = 8*SR; pair = lambda f: (f(0), f(1))
 def loops():
     # in the cockpit (no high tones in flight, owner's wish; test_tones.py looks for them): the engine through the airframe, the air over the canopy, the afterburner in the back
     L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -3), (240, -6), (500, -11), (900, -20), (2500, -42), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)); save('engine_in', L, -20, True, R)
-    L, R = pair(lambda k: noise(N, [(20, -34), (90, -14), (300, -4), (900, 0), (2200, -5), (5000, -13), (12000, -26), (20000, -40)], 30+k)*(1+.07*slow(N, 2.5, 34+k))); save('wind_in', L, -20, True, R)
+    # air over the canopy: the noise MEASURED in an F-16A in flight, thirds of an octave from 50 Hz to 10 kHz (NATO RTO-EN-HFM-111, chapter 5, figure 3; the same numbers as in film/sound.py). noise() wants dB per Hz, hence the 10*log10(f). Nearly even, no gusts: noise that swells and fades sounds like breathing
+    F16 = (80, 86, 87, 91, 94, 94, 97, 100, 96, 96, 101, 100, 100, 100, 98, 97, 94, 87, 85, 85, 86, 85, 84, 85); AIR = [(20, 50-10*np.log10(20)-80)]+[(1000*2**((i-13)/3), l-10*np.log10(1000*2**((i-13)/3))-80) for i, l in enumerate(F16)]+[(16000, 70-10*np.log10(16000)-80)]
+    L, R = pair(lambda k: noise(N, AIR, 30+k)*(1+.04*slow(N, 7, 34+k))); save('wind_in', L, -20, True, R)
+    # out of the vents: even, soft, the same at every speed
+    L, R = pair(lambda k: noise(N, [(60, -30), (200, -10), (450, 0), (900, -4), (2000, -14), (5000, -30), (12000, -50)], 130+k)); save('vents', L, -20, True, R)
+    # water of the river, heard from the bank
+    L, R = pair(lambda k: noise(N, [(60, -26), (200, -9), (500, -1), (1100, 0), (2600, -8), (6000, -20), (14000, -38)], 140+k)*(1+.16*slow(N, 6, 144+k))); save('water', L, -20, True, R)
     L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50), (8000, -72), (20000, -95)], 40+k)*(1+.24*slow(N, 11, 44+k))+.22*thud(crackle(N, 60, 48+k))); save('burner_in', L, -17, True, R)
     L, R = pair(lambda k: noise(N, [(5, -20), (12, -4), (30, 0), (70, -8), (200, -22), (900, -34), (4000, -60)], 50+k)*np.clip(1+.8*slow(N, 9, 54+k), .1, 3)); save('buffet', L, -17, True, R)
     # outside: roar of the jet, crackling with the afterburner; whine of the intake from the front
@@ -36,7 +42,8 @@ def loops():
     # in flight a jet thunders (owner's wish): deep, rolling, uneven, with what is left of the crackle; enough of it between 100 and 400 Hz to be heard on small loudspeakers
     def thunder(k): a = noise(N, [(5, -26), (16, -8), (32, -1), (60, 0), (120, -1), (220, -6), (450, -13), (1000, -23), (2500, -36), (8000, -58), (20000, -80)], 110+k)*np.clip(1+.42*slow(N, 2.2, 114+k)+.30*slow(N, 7, 118+k), .15, 3)+.55*thud(crackle(N, 34, 122+k), 300.)*np.clip(1+.6*slow(N, 1.6, 126+k), .1, 3); return np.tanh(a*.62+.12*(a*.62)**2)
     save('thunder', thunder(0), -14, True, thunder(1))
-    x = .6*wave(N, 412, 5, .6)+.3*wave(N, 824, 6, .6)+.18*wave(N, 1236, 7, .6)+.5*noise(N, [(80, -20), (400, -4), (1200, 0), (3500, -10), (12000, -40)], 98); save('hydraulics', x, -26, True)
+    # landing gear on its way: oil under pressure and legs in the wind. No whine (the owner wants no high tones in flight)
+    x = .35*wave(N, 118, 5, .5)+.20*wave(N, 236, 6, .5)+noise(N, [(40, -16), (120, -3), (300, 0), (700, -6), (1800, -18), (6000, -40)], 98)*(1+.25*slow(N, 13, 99)); save('hydraulics', x, -23, True)
 def once():
     r = np.random.default_rng(5); T = lambda s: np.arange(int(s*SR))/SR
     def bump(s, hz, d, seed, hiss=.25): t = T(s); return np.sin(2*np.pi*hz*t*(1-.25*np.exp(-t/.03)))*np.exp(-t/d)+hiss*np.random.default_rng(seed).normal(0, 1, len(t))*np.exp(-t/(d*.35))
@@ -44,6 +51,7 @@ def once():
     save('click', put(.25, [(0, bump(.05, 1900, .006, 1, .6), 1.), (.055, bump(.10, 900, .012, 2, .5), .8)]), -24); save('gear_lock', put(.8, [(0, bump(.5, 74, .09, 3, .35), 1.), (.03, bump(.2, 310, .03, 4, .4), .5), (.11, bump(.4, 58, .10, 5, .2), .6)]), -19)
     t = T(1.8); low = sosfiltfilt(butter(2, 190/(SR/2), output='sos'), r.normal(0, 1, len(t))); save('burner_light', (np.sin(2*np.pi*31*t)*np.exp(-t/.22)*1.5+low*6*np.exp(-t/.45))*(1-np.exp(-t/.012)), -15)
     t = T(.9); sq = noise(len(t), [(300, -30), (900, -4), (1500, 0), (2600, -5), (6000, -22)], 6)*np.exp(-t/.16)*(1-np.exp(-t/.006)); save('touch', .8*sq+1.2*np.r_[bump(.5, 46, .10, 7, .2), np.zeros(len(t)-int(.5*SR))], -18)
+    save('brake_off', put(.5, [(0, bump(.35, 66, .07, 11, .15), 1.), (.05, bump(.25, 122, .05, 12, .2), .45)]), -20)          # the brakes let go and the jet jerks forward
     t = T(4.); b = noise(len(t), [(5, -10), (30, 0), (90, -2), (400, -10), (1500, -18), (6000, -32)], 8); save('crash', np.tanh(2.2*(b*np.exp(-t/.55)+.8*np.roll(b, 9000)*np.exp(-np.maximum(t-.25, 0)/.8)*(t > .25)))+.25*crackle(len(t), 500, 9)*np.exp(-t/.7), -13)
     t = T(1.2); save('warning', np.sign(np.sin(2*np.pi*790*t))*((t*5) % 1 < .55)*.5+np.sin(2*np.pi*1580*t)*((t*5) % 1 < .55)*.2, -24)
 if __name__ == '__main__': loops(); once(); json.dump(INFO, open(os.path.join(OUT, 'sound.json'), 'w'), indent=1)

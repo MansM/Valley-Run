@@ -8,7 +8,7 @@
   "tanker":    {"on": false, "gain": 0,  "what": "engines of the tanker, compartment of the boom operator, contact and letting go"},
   "places":    {"on": false, "gain": 0,  "what": "wind over the airfield, echo of the valley"},
   "radio":     {"on": true, "gain": 0,  "what": "pilot and boom operator"},
-  "music":     {"on": false, "gain": 0,  "what": "none so far"}
+  "music":     {"on": false, "gain": 0,  "what": "none: the owner does not want the trouble with licences"}
  },
  "duck": {"by": "radio", "dB": -7, "groups": ["engine", "movement", "air", "mechanics", "tanker", "places", "music"]},
  "leveller": 0.5,
