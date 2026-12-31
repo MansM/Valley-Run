@@ -2,8 +2,10 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
+#include "GameFramework/WorldSettings.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -37,23 +39,30 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	else if (W == TEXT("auto")) { J->Auto = V(0); J->AutoSpeed = V(1); J->Task = V(0) > 0 ? AVRJet::ETask::Route : AVRJet::ETask::None; if (V(0) <= 0) I.Pitch = I.Roll = 0; }
 	else if (W == TEXT("track") || W == TEXT("mount") || (W == TEXT("tanker") && J->Tanker))
 	{
-		if (J->Tanker) J->Tanker->Window(nullptr, nullptr); APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; GoIn = 0; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
+		if (J->Tanker) J->Tanker->Window(nullptr, nullptr); APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; GoIn = PullIn = 0; Round = Watch = false; Free->GetCameraComponent()->PostProcessSettings.bOverride_DepthOfFieldFocalDistance = Free->GetCameraComponent()->PostProcessSettings.bOverride_DepthOfFieldFstop = false; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); C->PlayerCameraManager->SetGameCameraCutThisFrame(); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
 	}
 	else if (W == TEXT("boomer") && J->Tanker) { FLine Q; Q.T = 0; Q.What = TEXT("tanker"); for (const TCHAR* K : {TEXT("0"), TEXT("-13.55"), TEXT("-1.80"), TEXT("0"), TEXT("-26"), TEXT("-7.6")}) Q.V.Add(K); Q.V.Add(L.V.Num() ? L.V[0] : FString(TEXT("74"))); Do(Q, J); J->Tanker->Window(&FreeA, &FreeB); }
+	else if (W == TEXT("shoulder") && J->Tanker) { FLine Q; Q.T = 0; Q.What = TEXT("tanker"); for (const TCHAR* K : {TEXT("0"), TEXT("-12.95"), TEXT("-1.55"), TEXT("1.25"), TEXT("-26"), TEXT("-7.3")}) Q.V.Add(K); Q.V.Add(L.V.Num() ? L.V[0] : FString(TEXT("60"))); Do(Q, J); J->Tanker->Window(&FreeA, &FreeB, true); }
+	else if (W == TEXT("pull") && Free) { FPostProcessSettings& S = Free->GetCameraComponent()->PostProcessSettings; PullA = S.DepthOfFieldFocalDistance/100; PullB = V(0); S.DepthOfFieldFstop = float(V(1)); PullT = 0; PullIn = FMath::Max(.01, V(2)); }
+	else if (W == TEXT("orbit") && J->Tanker) { FLine Q; Q.T = 0; Q.What = TEXT("tanker"); auto At = [&](int I) { const double A = FMath::DegreesToRadians(V(I)), E = FMath::DegreesToRadians(V(I+1)); return FVector(V(6)+V(I+2)*FMath::Cos(E)*FMath::Sin(A), V(7)-V(I+2)*FMath::Cos(E)*FMath::Cos(A), V(8)+V(I+2)*FMath::Sin(E)); }; const FVector A = At(0); for (double K : {A.X, A.Y, A.Z, V(6), V(7), V(8), V(9)}) Q.V.Add(FString::SanitizeFloat(K)); Do(Q, J); WasA = FVector(V(0), V(1), V(2)); GoA = FVector(V(3), V(4), V(5)); WasB = GoB = FreeB; WasFov = GoFov = V(9); GoIn = FMath::Max(.01, V(10)); GoT = 0; Round = true; }
+	else if (W == TEXT("watch") && J->Tanker) { FLine Q; Q.T = 0; Q.What = TEXT("tanker"); const FVector T = J->Tanker->GetActorTransform().InverseTransformPosition(J->GetActorLocation())/100; for (double K : {V(0), V(1), V(2), T.Y, T.X, T.Z, V(3)}) Q.V.Add(FString::SanitizeFloat(K)); Do(Q, J); Watch = true; }
+	else if (W == TEXT("shake")) Shake = V(0); else if (W == TEXT("slow")) GetWorldSettings()->SetTimeDilation(float(V(0)));
+	else if ((W == TEXT("pause") || W == TEXT("resume")) && Recorder && Recorder->Running()) { Recorder->Paused = W == TEXT("pause"); Filming = !Recorder->Paused; }
+	else if (W == TEXT("grade") && J->Sky) J->Sky->Grade(V(0)); else if (W == TEXT("shafts") && J->Sky) J->Sky->Shafts(V(0));
 	else if (W == TEXT("focus") && Free) { FPostProcessSettings& S = Free->GetCameraComponent()->PostProcessSettings; const bool On = V(0) > 0; S.bOverride_DepthOfFieldFocalDistance = S.bOverride_DepthOfFieldFstop = On; S.DepthOfFieldFocalDistance = float(V(0)*100); S.DepthOfFieldFstop = float(V(1)); }
 	else if (W == TEXT("glide")) { WasA = FreeA; WasB = FreeB; GoA = FVector(V(0), V(1), V(2)); GoB = FVector(V(3), V(4), V(5)); WasFov = Free ? Free->GetCameraComponent()->FieldOfView : V(6); GoFov = V(6); GoIn = FMath::Max(.01, V(7)); GoT = 0; }
 	else if (W == TEXT("record")) { Record = L.V.Num() && L.V[0] != TEXT("-") ? L.V[0] : FString(); Frame = 0; } else if (W == TEXT("hud")) NoWords = V(0) <= 0;
 	else if (W == TEXT("sun") && J->Sky) J->Sky->Sun(V(0), V(1)); else if (W == TEXT("white") && J->Sky) J->Sky->White(V(0)); else if (W == TEXT("haze") && J->Sky) J->Sky->Haze(V(0)); else if (W == TEXT("expose") && J->Sky) J->Sky->Expose(V(0));
 	else if (W == TEXT("film"))
 	{
-		if (Recorder) Recorder->End(); Filming = false; if (!L.V.Num() || L.V[0] == TEXT("-")) return; if (!Recorder) Recorder = FSceneViewExtensions::NewExtension<FVRRecorder>(); const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY(); Filming = Recorder->Begin(Out/L.V[0]+TEXT(".mp4"), Sz, !(L.V.Num() > 1 && L.V[1] == TEXT("sdr")), 60);
+		if (Recorder) { Recorder->Paused = false; Recorder->End(); } Filming = false; if (!L.V.Num() || L.V[0] == TEXT("-")) return; if (!Recorder) Recorder = FSceneViewExtensions::NewExtension<FVRRecorder>(); const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY(); Filming = Recorder->Begin(Out/L.V[0]+TEXT(".mp4"), Sz, !(L.V.Num() > 1 && L.V[1] == TEXT("sdr")), 60);
 	}
 	else if (W == TEXT("menu")) { Menu.Begun = V(0) > 0; J->Outside(true); OpenMenu(J, true); }
 	else if (W == TEXT("takeoff")) J->Task = AVRJet::ETask::TakeOff; else if (W == TEXT("land")) J->Task = AVRJet::ETask::Land; else if (W == TEXT("join")) J->Task = AVRJet::ETask::Join; else if (W == TEXT("enough")) J->Enough = true; else if (W == TEXT("fuel")) J->FuelLb = V(0);
 	else if (W == TEXT("behind")) { J->StartBack = V(0); J->StartBelow = V(1); for (int K = 0; K < J->Starts.Num(); K++) if (J->Starts[K].Tanker) J->StartAt(K); }
 	else if (W == TEXT("eye"))
 	{
-		if (J->Tanker) J->Tanker->Window(nullptr, nullptr); APlayerController* C = GetWorld()->GetFirstPlayerController(); if (L.V.Num() < 6) { FreeAs = EFree::Off; C->SetViewTarget(J); return; } FreeAs = EFree::Still; if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const FVector A = VR::World(FVector(V(0), V(1), V(2))), B = VR::World(FVector(V(3), V(4), V(5))); Free->SetActorLocationAndRotation(A, (B-A).Rotation()); Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > 6 ? float(V(6)) : 60.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free);
+		if (J->Tanker) J->Tanker->Window(nullptr, nullptr); APlayerController* C = GetWorld()->GetFirstPlayerController(); if (L.V.Num() < 6) { FreeAs = EFree::Off; C->SetViewTarget(J); C->PlayerCameraManager->SetGameCameraCutThisFrame(); return; } FreeAs = EFree::Still; if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const FVector A = VR::World(FVector(V(0), V(1), V(2))), B = VR::World(FVector(V(3), V(4), V(5))); Free->SetActorLocationAndRotation(A, (B-A).Rotation()); Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > 6 ? float(V(6)) : 60.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free);
 	}
 	else if (W == TEXT("hide") && L.V.Num()) { if (FJetPart* P = J->Parts.Find(FString::Join(L.V, TEXT(" ")))) P->Get()->SetVisibility(false); }
 	else if (W == TEXT("sheet") && L.V.Num()) { UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Hud, Out, L.V[0]+TEXT("_hud.png")); UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Panel, Out, L.V[0]+TEXT("_panel.png")); }
@@ -79,9 +88,11 @@ void AVRMode::AfterMove(AVRJet* J, float Dt) { FreeCamera(J, Dt); }
 void AVRMode::FreeCamera(AVRJet* J, float Dt)
 {
 	if (!Free || FreeAs == EFree::Off || FreeAs == EFree::Still) return;
-	if (GoIn > 0) { GoT = FMath::Min(GoIn, GoT+Dt); const double K = GoT/GoIn; FreeA = FMath::Lerp(WasA, GoA, K); FreeB = FMath::Lerp(WasB, GoB, K); Free->GetCameraComponent()->SetFieldOfView(float(FMath::Lerp(WasFov, GoFov, K))); }
+	if (GoIn > 0) { GoT = FMath::Min(GoIn, GoT+Dt); const double K = GoT/GoIn; if (!Watch) FreeB = FMath::Lerp(WasB, GoB, K); FreeA = FMath::Lerp(WasA, GoA, K); if (Round) { const double A = FMath::DegreesToRadians(FreeA.X), E = FMath::DegreesToRadians(FreeA.Y), R = FreeA.Z; FreeA = FreeB+FVector(R*FMath::Cos(E)*FMath::Sin(A), -R*FMath::Cos(E)*FMath::Cos(A), R*FMath::Sin(E)); } Free->GetCameraComponent()->SetFieldOfView(float(FMath::Lerp(WasFov, GoFov, K))); }
+	if (Watch) { const FVector T = J->Tanker->GetActorTransform().InverseTransformPosition(J->GetActorLocation()+(J->Jet.Velocity()-J->Tanker->Velocity()).Size()*J->GetActorForwardVector()*2)/100; const FVector A = FreeA; FreeB = FMath::Lerp(FreeB, FVector(T.Y, T.X, T.Z), 1-FMath::Exp(-Dt/.10)); FreeA = A; }
+	if (PullIn > 0) { PullT = FMath::Min(PullIn, PullT+Dt); const double K = FMath::SmoothStep(0., 1., PullT/PullIn); Free->GetCameraComponent()->PostProcessSettings.DepthOfFieldFocalDistance = float(100/FMath::Lerp(1/FMath::Max(PullA, .05), 1/FMath::Max(PullB, .05), K)); }
 	// a camera in an aircraft is never quite still: slow drift and a trace of the engines, less with a long lens
-	auto Sway = [&]() { const float T = float(Time), K = Free->GetCameraComponent()->FieldOfView/60; auto N = [&](float F, float S) { return FMath::PerlinNoise1D(T*F+S); }; return FRotator(K*(.30*N(.45f, 3)+.035*N(9, 40)), K*(.36*N(.38f, 17)+.035*N(8, 71)), K*.22*N(.3f, 29)).Quaternion(); };
+	auto Sway = [&]() { const float T = float(Time), K = float(Shake)*Free->GetCameraComponent()->FieldOfView/60; auto N = [&](float F, float S) { return FMath::PerlinNoise1D(T*F+S); }; return FRotator(K*(.30*N(.45f, 3)+.035*N(9, 40)), K*(.36*N(.38f, 17)+.035*N(8, 71)), K*.22*N(.3f, 29)).Quaternion(); };
 	if (FreeAs == EFree::Tanker) { const FTransform M = J->Tanker->GetActorTransform(); const FVector A = M.TransformPosition(FVector(FreeA.Y, FreeA.X, FreeA.Z)*100), B = M.TransformPosition(FVector(FreeB.Y, FreeB.X, FreeB.Z)*100); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, FVector::UpVector).ToQuat()*Sway()); return; }
 	if (FreeAs == EFree::Mount) { const FTransform M = J->Model->GetComponentTransform(); const FVector A = M.TransformPosition(VR::Model(FreeA.X, FreeA.Y, FreeA.Z)), B = M.TransformPosition(VR::Model(FreeB.X, FreeB.Y, FreeB.Z)), Up = M.TransformVector(FVector::UpVector).GetSafeNormal(); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, Up).ToQuat()*Sway()); return; }
 	// somebody with a camera: looks a little ahead of the jet, never quite still

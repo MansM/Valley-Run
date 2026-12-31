@@ -21,7 +21,7 @@ AVRTanker::AVRTanker() { PrimaryActorTick.bCanEverTick = true; Body = CreateDefa
 void AVRTanker::BeginPlay()
 {
 	Super::BeginPlay(); USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Vehicles/kc135r/KC135R.KC135R")); if (!M) { UE_LOG(LogTemp, Warning, TEXT("VR: no tanker. python game/game.py build tanker")); return; }
-	Body->SetSkinnedAssetAndUpdate(M); FString T; TSharedPtr<FJsonObject> O; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; int N = 0;
+	Body->SetSkinnedAssetAndUpdate(M); Body->SetBoundsScale(1.5f); /* or the boom disappears when nothing else of the tanker is in the picture */ FString T; TSharedPtr<FJsonObject> O; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; int N = 0;
 	if (FFileHelper::LoadFileToString(T, *(FPaths::ProjectContentDir()/TEXT("Data/kc135r/tanker.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), O) && O->TryGetArrayField(TEXT("hide_bones_in_flight"), A)) for (const auto& V : *A) { Body->HideBoneByName(FName(*V->AsString()), PBO_None); N++; }          // the landing gear: it has no bay to fold into
 	const TArray<FName> Slots = Body->GetMaterialSlotNames(); for (int I = 0; I < Slots.Num(); I++) if (Slots[I] == TEXT("M_Light_Beacon")) Beacons.Add(Body->CreateDynamicMaterialInstance(I)); else if (Slots[I].ToString().StartsWith(TEXT("M_PDL"))) Lamps.Add(Slots[I], Body->CreateDynamicMaterialInstance(I));
 	bReady = true; Reset(); UE_LOG(LogTemp, Display, TEXT("VR: tanker, %d materials, %d bones hidden, turns with a radius of %.0f m"), Slots.Num(), N, Radius());
@@ -42,12 +42,20 @@ void AVRTanker::Tick(float Dt)
 		Bank += FMath::Clamp(To-Bank, -ROLL*D, ROLL*D); Heading -= FMath::RadiansToDegrees(G0*FMath::Tan(FMath::DegreesToRadians(Bank))/SPEED)*D; Pos += Velocity()*D;
 	}
 	Heading = FMath::Fmod(Heading, 360.); Place(); for (int I = 1; I < 5; I++) { const FName B(*FString::Printf(TEXT("fan_%d"), I)); FRotator R = Body->GetBoneRotationByName(B, EBoneSpaces::ComponentSpace); R.Roll = FMath::Fmod(Clock*640+I*77, 360.); Body->SetBoneRotationByName(B, R, EBoneSpaces::ComponentSpace); }
+	if (ManHead && ManHead->IsVisible()) { auto Nod = [&](float F, float S) { return FMath::PerlinNoise1D(float(Clock)*F+S); }; ManHead->SetRelativeRotation(FQuat(FVector::XAxisVector, FMath::DegreesToRadians(5*Nod(.35f, 2)+1.2*Nod(1.3f, 8)))*FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(7*Nod(.28f, 21)+1.5*Nod(1.1f, 30)))*FQuat(FVector::YAxisVector, FMath::DegreesToRadians(3*Nod(.3f, 51)))); }          // nobody holds the head quite still
 	const float Flash = FMath::Fmod(Clock, 1.15) < .09 ? 60.f : .4f; for (UMaterialInstanceDynamic* M : Beacons) M->SetScalarParameterValue(TEXT("Glow"), Flash);
 }
-void AVRTanker::Window(const FVector* A, const FVector* B)
+void AVRTanker::Window(const FVector* A, const FVector* B, bool Over)
 {
-	if (!Frame) { UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/kc135r/window/PodWindow.PodWindow")); if (!M) return; Frame = NewObject<UStaticMeshComponent>(this); Frame->SetStaticMesh(M); Frame->SetupAttachment(Body); Frame->SetCollisionEnabled(ECollisionEnabled::NoCollision); Frame->RegisterComponent(); Dim = NewObject<UPointLightComponent>(this); Dim->SetupAttachment(Frame); Dim->SetRelativeLocation(FVector(25, 75, 35)); Dim->SetIntensityUnits(ELightUnits::Candelas); Dim->SetIntensity(1.6f); Dim->SetAttenuationRadius(260); Dim->SetSourceRadius(18); Dim->SetLightColor(FLinearColor(1, .93f, .82f)); Dim->SetCastShadows(false); Dim->RegisterComponent(); }
-	Frame->SetVisibility(A != nullptr); Dim->SetVisibility(A != nullptr); if (!A) return; const FVector P(A->Y, A->X, A->Z), D = (FVector(B->Y, B->X, B->Z)-P).GetSafeNormal(); const FMatrix C = FRotationMatrix::MakeFromXZ(D, FVector::UpVector); Frame->SetRelativeLocationAndRotation((P+D*.50-C.GetUnitAxis(EAxis::Y)*.10+C.GetUnitAxis(EAxis::Z)*.07)*100, FRotationMatrix::MakeFromXZ(C.GetUnitAxis(EAxis::Y), C.GetUnitAxis(EAxis::Z)).ToQuat());
+	auto Part = [&](const TCHAR* N, USceneComponent* On) { UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Vehicles/kc135r/window/%s.%s"), N, N))); C->SetupAttachment(On); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->RegisterComponent(); return C; };
+	if (!Frame)
+	{
+		if (!A) return; Frame = Part(TEXT("PodWindow"), Body); Man = Part(TEXT("BoomerBody"), Body); ManHead = Part(TEXT("BoomerHead"), Man); ManHead->SetRelativeLocation(FVector(-20.5, 48.5, -4.5));          // the top of the neck: NECK in vehicles/kc135r/blender/boomer.py
+		Dim = NewObject<UPointLightComponent>(this); Dim->SetupAttachment(Frame); Dim->SetRelativeLocation(FVector(25, 75, 35)); Dim->SetIntensityUnits(ELightUnits::Candelas); Dim->SetAttenuationRadius(260); Dim->SetSourceRadius(18); Dim->SetLightColor(FLinearColor(1, .93f, .82f)); Dim->SetCastShadows(false); Dim->RegisterComponent();
+	}
+	const bool On = A != nullptr; Frame->SetVisibility(On); Dim->SetVisibility(On); Man->SetVisibility(On && Over); ManHead->SetVisibility(On && Over); if (!On) return;
+	const FVector P(A->Y, A->X, A->Z), D = (FVector(B->Y, B->X, B->Z)-P).GetSafeNormal(); const FMatrix C = FRotationMatrix::MakeFromXZ(D, FVector::UpVector); const FVector Rt = C.GetUnitAxis(EAxis::Y), Up = C.GetUnitAxis(EAxis::Z); const FQuat Q = FRotationMatrix::MakeFromXZ(Rt, Up).ToQuat();
+	Frame->SetRelativeScale3D(FVector(Over ? 1.4 : 1)); Frame->SetRelativeLocationAndRotation((Over ? P+D*1.12+Rt*.10+Up*.035 : P+D*.50-Rt*.10+Up*.07)*100, Q); Man->SetRelativeLocationAndRotation((P+D*1.12+Rt*.02-Up*.055)*100, Q); Dim->SetIntensity(Over ? 1.5f : 1.6f); Dim->SetLightColor(Over ? FLinearColor(.62f, .80f, 1) : FLinearColor(1, .93f, .82f)); Dim->SetRelativeLocation(Over ? FVector(-62, 34, 40) : FVector(25, 75, 35));
 }
 // ---- the boom
 static const FVector PIVOT(-15.1971, 0, -.7032); static constexpr double TUBE = 8.914, FT = .3048;          // where it hangs and how long it is with the tube in, metres (kc135_tanker_data.json)

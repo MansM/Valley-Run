@@ -8,7 +8,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | A Recording | done |
 | B Script | done, the owner has not seen it yet |
 | C Shark fin | dropped: did not look real |
-| D Hook-up | done, clip sent to the owner |
+| D Hook-up | done; second version, more like a cinema film, sent to the owner |
 | *Show the owner pictures and clips of A to D, wait for approval* | **waiting for the answer** |
 | E Boom operator, breakaway | |
 | F Light: low sun, dusk | |
@@ -17,7 +17,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** the owner looks at `renders/check game/hook-up test, no sound.mp4` and the script below. After a yes: task E (what is left of it), then F.
+**Next step:** the owner looks at `renders/check game/refuelling, second version, no sound.mp4` (4K HDR beside it). After a yes: the rest of the film in the same style (see "The look"), task F first.
 **Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -30,9 +30,17 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 - Some realistic radio between pilot and boom operator while the cockpit or boom operator view is on.
 - The AI pilot does all the flying: programs that only move stick, pedals and throttle, no canned movements.
 - Made with the Unreal game, in real time, 60 pictures a second, HDR, sound in 5.1 and stereo.
-- **First the recording, then script and hook-up; show pictures before building the rest.** He sees working pictures too: only call something good after putting it beside a real photo. What cannot look real is left out. Live 5.1 in the game comes later (task H).
+- **First the recording, then script and hook-up; show pictures before building the rest.** The owner sees working pictures too: only call something good after putting it beside a real photo. What cannot look real is left out. Live 5.1 in the game comes later (task H).
 
 Still valid from before: no sounds of the pilot such as breathing or straining, only the radio. Look at real films and photos before building, and say what was used. No real unit badges; the tanker keeps "U.S. Air Force", star and flag. Ask before every download. Never overwrite approved films.
+
+## The look (owner's wish, 31 December 2026: "more cinematic, how would Jerry Bruckheimer film it")
+- Picture 2.39:1 like the first film: test size 1920x804, final 3840x1608.
+- Low golden sun, mostly behind the aircraft (`sun 255 7`), haze (`haze .012`), warm lights and cool shadows (`grade 1`), a little glow of the sun (`shafts 1`), `expose .95`.
+- Long lenses, the camera always moves, shots of 2 to 6 seconds, slow motion only for the contact and the letting go (`slow .4`).
+- The view of the boom operator is over the shoulder, with the focus moving from the headset to the jet (`shoulder`, `pull`).
+- **No fuel spray:** a real F-16 letting go was looked at picture by picture (film 12XR2oJ9wD0, 2:40) and is clean; no other real example was found, and the owner said to skip it then.
+- The order of the shots with all numbers is `game/test/hookup.txt`. Do not cross the line: neighbouring shots should show the jet flying the same way.
 
 ## How to work
 - **Before every new task, check the usage** (PowerShell: `claude -p "/usage"`). Above 80 % of the block: start no large task. Above 90 %: bring this file up to date, commit, stop.
@@ -64,9 +72,9 @@ Tried on 31 December 2026 and dropped by the owner the same day: "ugly, unrealis
 
 ### D Hook-up (done)
 **How it works now:** `AVRJet::Join` flies the visit (join, before contact, in, hold, back, away) with stick and throttle only; the same calculation is in `game/test/test_join.py`, where it was tuned in seconds. `AVRTanker::Operate` is the boom operator: lowers the boom, aims, misses a little, corrects, locks, lets go; also the 14 signal lights. Fuel rises by 2,400 lb a minute (ESTIMATE). Lights RDY, AR, DISC beside the HUD are a piece of the live sheet (`Live.cpp`, `M_Lamp`). Window of the boom operator: `vehicles/kc135r/blender/pod_window.py`.
-Script commands: `behind <back> <below>`, `fuel <lb>`, `join -`, `enough -`, `boomer <fov>`, `focus <m> <f-stop>`. Tests: `test_join.py`, `refuel.txt` with `read_refuel.py`, `hookup.txt` (the hook-up as a film, cut live).
+Script commands: `behind <back> <below>`, `fuel <lb>`, `join -`, `enough -`, `boomer <fov>`, `focus <m> <f-stop>`, `shoulder <fov>`, `pull`, `orbit`, `watch`, `shake`, `slow`, `pause -` and `resume -` (cuts in time), `grade`, `shafts`; all explained in `VRMode.h`. The operator is `vehicles/kc135r/blender/boomer.py` (`--look` makes two quick pictures). Tests: `test_join.py`, `refuel.txt` with `read_refuel.py`, `hookup.txt` (the hook-up as a film, cut live).
 **Measured:** nozzle within 2 cm of the receptacle, the jet within 40 cm of its place in rough air.
-**Time line** with `behind 41 15.6`: 12 s waiting, moves in until 63 s, locked at 68 s.
+**Time line** with `behind 41 15.6`: moves in from 16 s, in its place at 67 s, locked at 71.3 s; rolls away 8.4 s after `enough`; the tanker starts its turn at 101 s.
 **Good cameras** are in `hookup.txt`; the best is from below against the sun: `tanker -7 -37 -9.5  0 -25 -5.5 52`.
 **Not good enough, so not used:** a close-up of the receptacle; it is only a flat dark patch on the spine.
 **Traps:** the tanker moves before the jet, so compare positions of the same picture (3.3 m); cameras are set after both have moved (`AfterMove`). The tanker's straight leg lasts 100 s, a scene must fit into it.
@@ -78,7 +86,7 @@ Script commands: `behind <back> <below>`, `fuel <lb>`, `join -`, `enough -`, `bo
 **Checks:** nozzle to receptacle less than 5 cm while hooked up; jet stays within half of the limits for 60 s; nothing touches except the nozzle; twice the same result; pictures from cockpit, boom and outside.
 
 ### E Boom operator, breakaway (mostly done with D)
-Left: the edge of the window is still slightly angular; a puff of fuel mist when the nozzle lets go, only if it looks real.
+Done with the second version: operator, round window (the angular edge came from Nanite, which is off for these three models). Still different from the real photos: no mirror above the window, no instruments, a bare wall.
 
 **The task was:**
 The view through the window of the boom pod (frame, a little of the controls; no person). Disconnect, drop back 50 ft, roll away to the right and down.
@@ -124,7 +132,7 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 | 17 | 8 | B, close | pilot under the canopy, boom breathing in and out through its colours | hold | A: "Nice and steady." |
 | 18 | 8 | wide, from below and the side | both aircraft in the sun over the clouds | hold | |
 | 19 | 5 | C, fuel gauge | 6,800, 6,900 | hold | R: "Raven one one is full." A: "Copy, three point eight." |
-| 20 | 6 | B | disconnect, a puff of fuel mist, the F-16 drops back | back | R: "Disconnect." A: "Disconnect. You're clear to the right. Fly safe." |
+| 20 | 6 | B | disconnect, the F-16 drops back | back | R: "Disconnect." A: "Disconnect. You're clear to the right. Fly safe." |
 | 21 | 7 | outside, right of the tanker | it rolls away, belly to the camera, down to the clouds | roll away | R (still from inside, over the cut): "Thanks for the gas." |
 | 22 | 5 | behind | down through a gap, the valley lies in low sun | dive | |
 | 23 | 7 | behind, low | along the river | valley | |
@@ -139,7 +147,7 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 | 32 | 6 | low, against the orange sky | nose held up, rolling past | landing | |
 | 33 | 8 | behind | it slows down, the lights go on ahead, black | brakes | |
 
-**Sources, only looked at and listened to:** "F-16 Pilot Communications During Aerial Refueling" (US Air National Guard film of 18 June 2018, F-16s of the 120th Fighter Squadron behind a KC-135; the real radio, and the view through the boom operator's window) and "F-16 Falcon Inflight Refueling, Cockpit Video" (F-16C of the 177th Fighter Wing over Afghanistan), both on YouTube; both show single-engined F-16s. What they show: the talk is short and friendly, the boom operator asks how much, gives "cleared contact", both say "contact" and "disconnect", and at the end the boom operator says how much was given. The window is framed by dark, riveted metal; the fairing of the boom hangs in at the top. On the F-16 the door of the receptacle is open: a small dark slot on the spine, with white guide lines on spine and wings. The order of positions and the lights RDY, AR and DISC: wiki of the Falcon simulator group UOAF. "From The Cockpit: Viper On The Boom" (SOFREP, 2015): the pilot follows the signal lights from the position before contact, and the first try is often not quite in line, so both correct a little.
+**Sources, only looked at and listened to:** "F-16 Pilot Communications During Aerial Refueling" (US Air National Guard film of 18 June 2018, F-16s of the 120th Fighter Squadron behind a KC-135; the real radio, and the view through the boom operator's window) and, for the operator and the pod, the DVIDS photos "KC-135 Refuels F-16 Falcons and F-15 Eagles" (117th Air Refueling Wing) and "Fairchild KC-135s support Holloman F-16s" (92nd Air Refueling Wing); also "F-16 Falcon Inflight Refueling, Cockpit Video" (F-16C of the 177th Fighter Wing over Afghanistan), both on YouTube; both show single-engined F-16s. What they show: the talk is short and friendly, the boom operator asks how much, gives "cleared contact", both say "contact" and "disconnect", and at the end the boom operator says how much was given. The window is framed by dark, riveted metal; the fairing of the boom hangs in at the top. On the F-16 the door of the receptacle is open: a small dark slot on the spine, with white guide lines on spine and wings. The order of positions and the lights RDY, AR and DISC: wiki of the Falcon simulator group UOAF. "From The Cockpit: Viper On The Boom" (SOFREP, 2015): the pilot follows the signal lights from the position before contact, and the first try is often not quite in line, so both correct a little.
 **ESTIMATE:** fuel 2,000 to 2,500 lb a minute (no public number for the F-16 found; the film cuts anyway), closing speed 1 ft a second, speed 310 to 315 knots.
 **To add to the F-16 for this:** open door of the receptacle; the white guide lines are paint and would change the first film's jet, so only if the owner wants them.
 
@@ -156,4 +164,5 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 09:14: A done.
 - 09:17: B done.
 - 09:36: C tried. 09:45: dropped by the owner, it did not look real.
-- 10:05: D done. On the way a mistake of my own was found by comparing the valley flight with the packaged game: a comment in the middle of a line had switched off the loss of weight. Always run `valley.txt` and compare after a change in `VRJet.cpp`; the difference must be 0. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 10:05: D done. On the way a mistake of my own was found by comparing the valley flight with the packaged game: a comment in the middle of a line had switched off the loss of weight. Always run `valley.txt` and compare after a change in `VRJet.cpp`; the difference must be 0.
+- 10:30: refuelling filmed again in the new look, 53 s, 16 shots. Trap: Unreal leaves out the tanker if only the boom is in the picture; `SetBoundsScale` in `VRTanker` prevents it. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

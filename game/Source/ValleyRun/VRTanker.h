@@ -18,7 +18,7 @@ public:
 	bool Hits(const FVector& Film, double Margin = 0) const;       // is this point inside the tanker? Fuselage, wings, tail and engines; not the boom
 	// ---- the boom. Angles as in vehicles/kc135r/kc135/rig.py: Down degrees below level (-11 stowed), Side degrees to the left, Out metres
 	enum class EBoom { Stowed, Trail, Reach, Hooked, Let }; EBoom Boom = EBoom::Stowed; double Down = -11, Side = 0, Out = 0, Held = 0;
-	void Window(const FVector* A, const FVector* B);               // shows the frame of the boom operator's window before a camera at A that looks at B (tanker: right, to the nose, up; metres); without them: hides it
+	void Window(const FVector* A, const FVector* B, bool Over = false);          // shows the frame of the boom operator's window before a camera at A that looks at B (tanker: right, to the nose, up; metres); Over: from further back, over the shoulder of the operator; without A and B: hides it
 	void Operate(class AVRJet* J, double Dt);                      // called by the jet after it has moved, so that the nozzle sits exactly in the receptacle
 	FVector Spot(double X, double Y, double Z) const;              // a place given in the tanker (metres to its nose, right wing, up) -> from its middle: along its course, right, up
 	FVector Nozzle() const;                                        // film coordinates
@@ -26,5 +26,5 @@ public:
 	static constexpr double SPEED = 198;                           // m/s: 310 knots on the dial at 15,000 ft, the usual speed for refuelling an F-16
 private:
 	void Place(); void Move(); void Signals(double D, double O, bool On); UPROPERTY() TMap<FName, TObjectPtr<UMaterialInstanceDynamic>> Lamps; double Fins = 0; FVector Local(const FVector& Film) const; int Leg = 0; bool Turning = false, bReady = false; double Clock = 0;
-	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Frame; UPROPERTY() TObjectPtr<class UPointLightComponent> Dim; UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Beacons;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Frame; UPROPERTY() TObjectPtr<class UPointLightComponent> Dim; UPROPERTY() TObjectPtr<class UStaticMeshComponent> Man; UPROPERTY() TObjectPtr<class UStaticMeshComponent> ManHead; UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Beacons;
 };

@@ -11,10 +11,11 @@ public:
 	bool Begin(const FString& File, FIntPoint Size, bool bHdr, int Fps);
 	int End();                                                         // finishes the file -> number of pictures, -1 if ffmpeg reported a mistake
 	bool Running() const { return Film.IsValid(); }
+	bool Paused = false;                                               // the film waits: a cut in time
 	static constexpr float NITS = 1000, PAPER = 203;                   // HDR: brightest place, and how bright white paper is (ITU-R BT.2408)
 	virtual void SetupViewFamily(FSceneViewFamily& F) override;
 	virtual void PostRenderViewFamily_RenderThread(FRDGBuilder& G, FSceneViewFamily& F) override;
-	virtual bool IsActiveThisFrame_Internal(const FSceneViewExtensionContext& C) const override { return Film.IsValid(); }
+	virtual bool IsActiveThisFrame_Internal(const FSceneViewExtensionContext& C) const override { return Film.IsValid() && !Paused; }
 private:
 	TSharedPtr<FVRFilm, ESPMode::ThreadSafe> Film;
 };
