@@ -45,7 +45,7 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/rig.py`, `fx.py`, `near.py` | moving parts and pilot; spray, trails, water; shift to the zero point |
 | `film/instruments.py`, `displays.py` | HUD and instrument values, and their pictures for every frame (`live4k/`) |
 | `film/fly.py`, `render_film.py`, `groups.py`, `win_run.py` | renders one stretch of the film; runs the whole film; starts a script inside Blender |
-| `film/sound_geo.py`, `sound.py` | rough stereo sound from the real distances and speeds |
+| `film/sound_geo.py`, `sound.py`, `surround.py` | rough sound from the real distances and speeds, in stereo and 5.1 (`renders/Valley run rough sound.wav`, `... 5.1.wav`). `surround.py` puts both into a finished film without touching the pictures (needs ffmpeg); `render_film.py` does it by itself. After a change in `sound.py` only: run it and then `surround.py`, 10 seconds in all |
 | `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
 | `film/assets/<part>/` | model scripts: `airframe`, `cockpit`, `pilot`, `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
 | `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with a known good build |
@@ -122,7 +122,7 @@ The flight engine is finished and in the film, see `docs/plan.md`; version 16 wa
 2. **Truck on the bridge, 37 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
 3. **Brown hillsides in shots 04 and 10** lack detail. The smooth, light stripes that version 15 showed at 10 to 11 s are still in the valley (cause unknown), but shot 04 now starts later and no longer shows them.
 4. **HUD at 24 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
-5. **Sound** is a rough version. No sounds of the pilot: the owner had voice, straining and breathing taken out on 31 December 2026, so don't add them again. Without them the cockpit shots 04, 05 and 09 are 7 to 9 dB quieter than before. Wanted: real F-16 recordings, possibly 5.1.
+5. **Sound** is a rough version. No sounds of the pilot: the owner had voice, straining and breathing taken out on 31 December 2026, so don't add them again. The cockpit has air over the canopy, vents, engine, shaking and rattling in hard turns, knocks when a roll starts, and the pylons of the bridge; its spectrum follows a measurement in an F-16A (NATO RTO-EN-HFM-111, chapter 5, figure 3), only the engine's bass is stronger on purpose. The hiss of the g-suit is gone too, it sounded like a breath. Nobody has judged the 5.1 version on real speakers yet. Wanted: real F-16 recordings.
 6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `film/assets/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
 
 ## Open points of the game
