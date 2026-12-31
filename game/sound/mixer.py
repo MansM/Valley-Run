@@ -11,12 +11,15 @@ db = lambda x: 10**(x/20); DESK = json.load(open(os.path.join(HERE, 'desk.json')
 # ---- sounds
 def shaped(sec, f, r): n = int(sec*SR); q = np.maximum(np.fft.rfftfreq(n, 1/SR), 1.); y = np.stack([np.fft.irfft(np.fft.rfft(r.normal(0, 1, n))*f(q), n) for _ in (0, 1)], 1); return (y/np.sqrt((y**2).mean())*.12).astype(np.float32)
 band = lambda q, lo, hi, a=1., b=1.: 1/(1+(lo/q)**(4*a))/(1+(q/hi)**(2*b))
+def even(x, hz=260., sec=.10, part=.75):
+    """takes the pulsing out of the bass of a loop: deep noise swells and fades by itself, and next to a quiet jet that sounds like knocking (heard by the owner)"""
+    q = np.fft.rfftfreq(len(x), 1/SR)[:, None]; F = np.fft.rfft(x, axis=0); cut = 1/(1+(q/hz)**8); low = np.fft.irfft(F*cut, len(x), axis=0); e = np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft(low**2, axis=0)*np.exp(-(q*sec)**2), len(x), axis=0), 1e-12)); return (x-low+low*(np.sqrt((low**2).mean())/e)**part).astype(np.float32)
 def own():
     """sounds without a file of their own (the others come from make_sound.py): loops of 8 s, and single ones with a !"""
     r = np.random.default_rng(7); t = np.arange(8*SR)/SR; tone = lambda hz, a: a*np.sin(2*np.pi*hz*t+.6*np.sin(2*np.pi*.25*t))[:, None]; S = lambda f: shaped(8, f, r)
-    W = dict(tanker=S(lambda q: band(q, 45, 330, 1, .9)+.10*band(q, 700, 2600))+tone(92, .025)+tone(95.5, .02), pod=S(lambda q: band(q, 35, 170, 1, 1.2)+.10*band(q, 250, 900, 1, 1.2))+tone(115, .014), rush=S(lambda q: band(q, 110, 800, .8, 1.1)), tear=S(lambda q: band(q, 220, 1500, .7, 1.1)), field=S(lambda q: band(q, 150, 520, .6, .9)))
-    def knock(parts, sec, hiss): n = int(sec*SR); u = np.arange(n)/SR; y = sum(a*np.sin(2*np.pi*f*u*(1-.10*u))*np.exp(-u/d) for f, a, d in parts)+hiss*r.normal(0, 1, n)*np.exp(-u/.03); return np.stack([y, np.roll(y, 23)], 1)
-    W['!contact'] = knock(((58, .8, .16), (134, .45, .09), (410, .22, .05), (873, .10, .035)), .9, .10); W['!letgo'] = knock(((82, .5, .10), (240, .35, .06), (655, .16, .04)), .7, .16); return {k: w.astype(np.float32) for k, w in W.items()}
+    W = dict(tanker=even(S(lambda q: band(q, 60, 330, 1, .9)+.10*band(q, 700, 2600))), pod=even(S(lambda q: band(q, 45, 170, 1, 1.2)+.10*band(q, 250, 900, 1, 1.2))+tone(115, .014)), rush=S(lambda q: band(q, 110, 800, .8, 1.1)), tear=S(lambda q: band(q, 220, 1500, .7, 1.1)), field=S(lambda q: band(q, 150, 520, .6, .9)))
+    # no knocks: contact and letting go of the boom, locks of the landing gear, brakes and tyres are left out. They were deep tones that die away and sounded like a drum; "thoombs which I don't get", "the tyres don't sound good either" (owner, 31 December 2026)
+    return {k: w.astype(np.float32) for k, w in W.items()}
 class Waves:
     """a sound in three steps of dullness, so that far places can lose their high notes smoothly"""
     CUT = (None, 1800., 420.)
@@ -35,6 +38,7 @@ def read(w, u, loop):
     if loop: u = u % (len(w)-1); i = u.astype(np.int64); f = (u-i)[:, None].astype(np.float32); return w[i]*(1-f)+w[i+1]*f
     ok = (u >= 0) & (u < len(w)-2); i = np.where(ok, u, 0).astype(np.int64); f = (u-i)[:, None].astype(np.float32); return (w[i]*(1-f)+w[i+1]*f)*ok[:, None]
 # ---- places on the jet, metres ahead of its centre of gravity (which lies 2.05 m behind the zero point of the model: CGY in game/test/gear.py)
+LEFT_OUT = '!contact', '!letgo', '!gear_lock', '!brake_off', '!touch'          # see own()
 CG = 2.05; NOZZLE, MOUTH, EYE, SLOT, WHEELS = -7.6+CG, 2.0+CG, 2.5+CG, -1.30+CG, -1.5+CG
 # ---- directions
 AZ = np.radians((-30, 30, 0, 0, -110, 110)); RING = [(4, 0), (0, 2), (2, 1), (1, 5), (5, 4)]          # neighbours round the room: left behind, left, centre, right, right behind
@@ -59,7 +63,9 @@ class Scene:
         jump = np.r_[False, (np.linalg.norm(np.diff(s.jet, axis=0), axis=1) > 25)]; s.part = np.cumsum(jump); d = s.cam-s.jet; s.inside = (np.abs((d*s.right).sum(1)) < .55) & (np.abs((d*s.nose).sum(1)-EYE) < 1.5) & (np.abs((d*s.top).sum(1)-.75) < .75); k = s.cam-s.tank; s.pod = (np.linalg.norm(np.cross(k, s.ahead)[:, :2], axis=1) < 2.7) & (np.abs((k*s.ahead).sum(1)+13.2) < 1.2) & (np.abs(k[:, 2]+1.75) < .8) & ~s.inside
         # shots: the camera jumps, or pictures are missing between two filmed ones
         F = s.film; near = np.linalg.norm(np.diff(s.cam[F], axis=0)-np.diff(s.jet[F], axis=0), axis=1), np.linalg.norm(np.diff(s.cam[F], axis=0), axis=1), np.linalg.norm(np.diff(s.cam[F], axis=0)-np.diff(s.tank[F], axis=0), axis=1); turn = np.degrees(np.arccos(np.clip((s.look[F][1:]*s.look[F][:-1]).sum(1), -1, 1))); s.cuts = [0]+[i+1 for i in range(len(F)-1) if F[i+1]-F[i] > 1 or s.part[F[i+1]] != s.part[F[i]] or min(q[i] for q in near) > .9 or (turn[i] > 14 and min(q[i] for q in near) > .02)]+[len(F)]
-        s.single = [(float(q[0]), q[1], float(q[2]), float(q[3]) if len(q) > 3 and q[3] else 1.) for q in csv.reader(open(os.path.join(s.dir, 'sound.csv'))) if q[1].startswith('!')] if os.path.exists(os.path.join(s.dir, 'sound.csv')) else []; b = s.c['boom']; s.single += [(s.t[i], n, 1., 1.) for n, x, y in (('!contact', 2, 3), ('!letgo', 3, 4)) for i in np.flatnonzero((b[1:] == y) & (b[:-1] == x))+1]; v = s.c['speed']; go = np.flatnonzero((v > 2) & (s.c['wow'] > .5)); go = np.flatnonzero(v[:go[0]] < .35)[-1:] if len(go) and v[0] < .35 else (); s.single += [(s.t[k], '!brake_off', 1., 1.) for k in go]          # it stands, though it trembles a little, and then it goes
+        s.single = [(float(q[0]), q[1], float(q[2]), float(q[3]) if len(q) > 3 and q[3] else 1.) for q in csv.reader(open(os.path.join(s.dir, 'sound.csv'))) if q[1].startswith('!')] if os.path.exists(os.path.join(s.dir, 'sound.csv')) else []; b = s.c['burner']; up = s.t[np.flatnonzero((b[1:] > .02) & (b[:-1] <= .02))+1]; new = s.t[s.film[np.r_[True, np.diff(s.film) > 1]]]
+        # films made before 31 December 2026, 18:00: what happened while the game did not film was written into the first picture after it. Four times the afterburner seemed to light at the start of a shot (heard by the owner as "thoombs"). It counts only if it really lights then
+        s.single = [q for q in s.single if (np.abs(up-q[0]).min(initial=9) < .12 if q[1] == '!burner_light' else np.abs(new-q[0]).min(initial=9) > .02)]; b = s.c['boom']; s.single += [(s.t[i], n, 1., 1.) for n, x, y in (('!contact', 2, 3), ('!letgo', 3, 4)) for i in np.flatnonzero((b[1:] == y) & (b[:-1] == x))+1]; v = s.c['speed']; go = np.flatnonzero((v > 2) & (s.c['wow'] > .5)); go = np.flatnonzero(v[:go[0]] < .35)[-1:] if len(go) and v[0] < .35 else (); s.single += [(s.t[k], '!brake_off', 1., 1.) for k in go]          # it stands, though it trembles a little, and then it goes
     def shots(s): return [(n+1, s.film[a:b]) for n, (a, b) in enumerate(zip(s.cuts[:-1], s.cuts[1:])) if b-a >= 2]
 class Shot:
     """one shot, cut into 200 steps a second: ts = time in the game at every step (slower in slow motion)"""
@@ -96,36 +102,38 @@ def bed(shot, name, gain, rate, soft=(1., 0., 0.)):
 def hash_(t): h = 7; [h := (h*131+ord(c)) % 1000003 for c in t]; return h
 fan = lambda pw: (.36+.64*np.maximum(pw, 0)**.6)/.6          # pitch of the whistle of the fan: .6 at idle (1,850 Hz) to 1.67 at full power (5,100 Hz), measured on real F-16s
 bump = lambda x, m, w: np.exp(-((x-m)/w)**2)
+DEEP = .35          # slow motion makes sounds lower by the speed to this power. With 1 (physics) deep noise falls apart into single beats (owner: "thoombs")
 def mix_shot(shot, on):
     """all groups of one shot -> group: 5.1"""
-    sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed**1.; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
+    sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed; deep = np.maximum(slow, .05)**DEEP; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
     kt = st('speed', shot.ts)*1.943844; press = (st('speed', shot.ts)/250)**2*(1-2.2558e-5*np.maximum(0, st('jz', shot.ts)+600))**4.2559          # dynamic pressure, 1 = low through the valley
     hard = np.clip((np.abs(st('g', shot.ts))-2.5)/4.5, 0, 1); hard = hard*hard*(3-2*hard); al = np.where(st('wow', shot.ts) > .5, 0, st('alpha', shot.ts)); shake = np.clip((al-8.5)/6.5, 0, 1)*np.minimum(1, kt/233); drag = np.minimum(1, st('sbrake', shot.ts)/50+(st('gear_n', shot.ts)+st('gear_l', shot.ts))/4)
     if K == 'cockpit':
-        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*slow)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*slow)); add('engine', bed(shot, 'whine_out', .13*(1-pw)**2*np.where(st('wow', shot.ts) > .5, np.clip(1.6-st('speed', shot.ts)/28, 0, 1), 0), fan(pw)*slow, (0., 1., 0.)))
+        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*deep)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*deep)); add('engine', bed(shot, 'whine_out', .13*(1-pw)**2*np.where(st('wow', shot.ts) > .5, np.clip(1.6-st('speed', shot.ts)/28, 0, 1), 0), fan(pw)*deep, (0., 1., 0.)))
         # the air grows with the dynamic pressure and in turns, the vents stay the same (NATO report, see make_sound.py); gear and air brakes rumble in the wind
-        if on['air']: add('air', bed(shot, 'wind_in', .50*press**1.25*(1+.65*hard)+.13*drag*np.minimum(1, kt/280), (.92+.10*np.minimum(1.2, press))*slow)); add('air', bed(shot, 'vents', .055*one, one*slow)); add('air', bed(shot, 'buffet', .60*shake*np.minimum(1, press*1.6)+.30*drag*np.minimum(1, kt/300), (.9+.2*shake)*slow))
-        if on['mechanics']: ro = np.where(st('wow', shot.ts) > .5, np.minimum(1, kt/126), 0); add('mechanics', bed(shot, 'roll', .50*ro, (.6+.6*ro)*slow)); mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); add('mechanics', bed(shot, 'hydraulics', .7*mv, slow))
+        if on['air']: add('air', bed(shot, 'wind_in', .50*press**1.25*(1+.65*hard)+.13*drag*np.minimum(1, kt/280), (.92+.10*np.minimum(1.2, press))*deep)); add('air', bed(shot, 'vents', .055*one, one*deep)); add('air', bed(shot, 'buffet', .60*shake*np.minimum(1, press*1.6)+.30*drag*np.minimum(1, kt/300), (.9+.2*shake)*deep))
+        if on['mechanics']: mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); add('mechanics', bed(shot, 'hydraulics', .7*mv, deep))
     else:
         muffled = K == 'pod'; end = sc.jet+NOZZLE*sc.nose; mouth = sc.jet+MOUTH*sc.nose-.6*sc.top
         # a jet that passes: by the laws of nature its loud side is heard only after it has gone, often after the cut. In a film the swell belongs to the moment one sees it pass (owner: "sound seems to be missing"). 0..1: how close in the picture, times how fast it moves past the camera
         seen = shot.path(sc.jet, shot.ts)-shot.cam; rs = np.linalg.norm(seen, axis=1); passing = 0 if muffled else np.clip((95-rs)/75, 0, 1)**1.5*np.clip(np.linalg.norm(np.gradient(seen, axis=0)*CR, axis=1)/np.maximum(slow, .1)/40-.25, 0, 1)
         for P, name in ((end, 'engine_out'), (end, 'burner_out'), (end, 'thunder'), (mouth, 'whine_out')):
             te, r, X = shot.heard(P); to = (shot.cam-X)/r[:, None]; th = np.degrees(np.arccos(np.clip((to*shot.path(sc.nose, te)).sum(1), -1, 1))); pw, bn = np.clip(st('power', te)/50, 0, 1), np.maximum(st('burner', te), 0); az, _ = shot.angle(P); fall = (26/np.maximum(np.sqrt(r*np.minimum(r, rs)), 12))**.92          # loudness: between the distance at which the sound set out and the one in the picture, or a fast jet that comes near starts in silence; th: 0 = in front of the nose, 180 = straight behind; a jet is loudest at 130 to 150 degrees
-            roar = .34+.66*bump(th, 138, 48); ground = np.where(st('wow', te) > .5, np.clip(1.6-st('speed', te)/28, 0, 1), 0.); fly = 1-ground; g, p = {'thunder': ((.62+.25*pw+.35*bn)*fly*(.55+.45*bump(th, 140, 70))*(1+1.3*passing), .92+.10*pw+.04*bn), 'engine_out': ((.07+.77*pw**1.2)*roar*(1+fly*(-.35+.95*np.clip((70-r)/45, 0, 1)))+fly*passing*(.75+.65*pw)*(np.maximum(np.sqrt(r*np.minimum(r, rs)), 12)/np.maximum(rs, 12))**.92, .74+.30*pw), 'burner_out': (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.55+.25*pw)*(.30*(1-pw)+.05+.75*(1-.55*pw)*bump(th, 0, 52))*ground, fan(pw))}[name]; add('engine', source(shot, name, g*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR, .02, 5), az, r, lfe=0 if name == 'whine_out' or muffled else .9 if name == 'thunder' else .55, soft=(0, .25, .75) if muffled else None))
-            if name == 'engine_out' and on['movement'] and not muffled: near = shot.path(sc.jet, shot.ts)-shot.cam; add('movement', source(shot, 'tear', 2.1*np.minimum(1, (16/np.maximum(np.linalg.norm(near, axis=1), 12))**2)*np.linalg.norm(np.gradient(near, axis=0)*CR, axis=1)/250/np.maximum(slow, .1), slow, az, r))
+            roar = .34+.66*bump(th, 138, 48); ground = np.where(st('wow', te) > .5, np.clip(1.6-st('speed', te)/28, 0, 1), 0.); fly = 1-ground; g, p = {'thunder': ((.62+.25*pw+.35*bn)*fly*(.55+.45*bump(th, 140, 70))*(1+1.3*passing), .92+.10*pw+.04*bn), 'engine_out': ((.07+.77*pw**1.2)*roar*(1+fly*(-.35+.95*np.clip((70-r)/45, 0, 1)))+fly*passing*(.75+.65*pw)*(np.maximum(np.sqrt(r*np.minimum(r, rs)), 12)/np.maximum(rs, 12))**.92, .74+.30*pw), 'burner_out': (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.55+.25*pw)*(.30*(1-pw)+.05+.75*(1-.55*pw)*bump(th, 0, 52))*ground, fan(pw))}[name]; add('engine', source(shot, name, g*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR*deep/np.maximum(slow, .05), .02, 5), az, r, lfe=0 if name == 'whine_out' or muffled else .9 if name == 'thunder' else .55, soft=(0, .25, .75) if muffled else None))
+            if name == 'engine_out' and on['movement'] and not muffled: near = shot.path(sc.jet, shot.ts)-shot.cam; add('movement', source(shot, 'tear', 2.1*np.minimum(1, (16/np.maximum(np.linalg.norm(near, axis=1), 12))**2)*np.linalg.norm(np.gradient(near, axis=0)*CR, axis=1)/250/np.maximum(slow, .1), deep, az, r))
         still = np.median(np.linalg.norm(np.gradient(shot.cam, axis=0)*CR/np.maximum(slow, .1)[:, None], axis=1)); far = np.linalg.norm(shot.cam-shot.path(sc.tank, shot.ts), axis=1)
-        if on['air'] and not muffled and still > 40: close = np.linalg.norm(shot.cam-shot.path(sc.jet, shot.ts), axis=1).min() < 11; add('air', bed(shot, 'rush', (.62 if close else .24)*np.minimum(1.2, still/230)**1.5*one, (.8+.4*still/250)*slow))
-        if on['tanker'] and muffled: add('tanker', bed(shot, 'pod', .62*one, slow))
+        if on['air'] and not muffled and still > 40: close = np.linalg.norm(shot.cam-shot.path(sc.jet, shot.ts), axis=1).min() < 11; add('air', bed(shot, 'rush', (.62 if close else .24)*np.minimum(1.2, still/230)**1.5*one, (.8+.4*still/250)*deep))
+        if on['tanker'] and muffled: add('tanker', bed(shot, 'pod', .62*one, deep))
         elif on['tanker'] and far.min() < 900:
-            for s in (-1, 1): P = sc.tank+s*11*np.cross(sc.ahead, (0, 0, 1.)); te, r, _ = shot.heard(P); az, _ = shot.angle(P); add('tanker', source(shot, 'tanker', .60*(15/np.maximum(r, 12))**.8, np.clip(np.gradient(te)*CR, .02, 5), az, r, lfe=.3))
+            for s in (-1, 1): P = sc.tank+s*11*np.cross(sc.ahead, (0, 0, 1.)); te, r, _ = shot.heard(P); az, _ = shot.angle(P); add('tanker', source(shot, 'tanker', .60*(15/np.maximum(r, 12))**.8, np.clip(np.gradient(te)*CR*deep/np.maximum(slow, .05), .02, 5), az, r, lfe=.3))
         valley = sc.c['agl'][sc.film].max() < 400 and np.median(sc.c['speed'][sc.film]) > 200
         if on['places'] and still < 5: add('places', bed(shot, 'water', .16*one, one) if valley else bed(shot, 'field', .04*one, one))
-        if on['mechanics']: ro = np.where(st('wow', shot.ts) > .5, np.minimum(1, kt/126), 0); az, r = shot.angle(sc.jet); add('mechanics', source(shot, 'roll', .4*ro*(12/np.maximum(r, 8)), (.6+.6*ro)*slow, az, r)); mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); mv = np.convolve(np.pad(mv, 20, mode='edge'), np.ones(41)/41, 'valid'); add('mechanics', source(shot, 'hydraulics', .55*mv*(8/np.maximum(r, 6))**1.3, slow, az, r))
+        if on['mechanics']: az, r = shot.angle(sc.jet); mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); mv = np.convolve(np.pad(mv, 20, mode='edge'), np.ones(41)/41, 'valid'); add('mechanics', source(shot, 'hydraulics', .55*mv*(8/np.maximum(r, 6))**1.3, deep, az, r))
     # single sounds: at the moment they arrive
     where = {'!burner_light': ('engine', sc.jet+NOZZLE*sc.nose), '!contact': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top), '!letgo': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top)}
     for t, name, g, p in sc.single:
         grp, P = where.get(name, ('mechanics', sc.jet+WHEELS*sc.nose-1.5*sc.top)); 
+        if name in LEFT_OUT: continue
         if name == '!click':          # a switch under the pilot's hand: the game says 0 or little if one looks from outside
             if K != 'cockpit' or g < .2: continue
             g = .9
