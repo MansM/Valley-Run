@@ -17,6 +17,7 @@
 #include "UnrealClient.h"
 #include "VRJet.h"
 #include "VRRecorder.h"
+#include "VRSky.h"
 #include "VRSound.h"
 #include "VRTanker.h"
 
@@ -36,9 +37,12 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	else if (W == TEXT("auto")) { J->Auto = V(0); J->AutoSpeed = V(1); J->Task = V(0) > 0 ? AVRJet::ETask::Route : AVRJet::ETask::None; if (V(0) <= 0) I.Pitch = I.Roll = 0; }
 	else if (W == TEXT("track") || W == TEXT("mount") || (W == TEXT("tanker") && J->Tanker))
 	{
-		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
+		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; GoIn = 0; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
 	}
+	else if (W == TEXT("glide")) { WasA = FreeA; WasB = FreeB; GoA = FVector(V(0), V(1), V(2)); GoB = FVector(V(3), V(4), V(5)); WasFov = Free ? Free->GetCameraComponent()->FieldOfView : V(6); GoFov = V(6); GoIn = FMath::Max(.01, V(7)); GoT = 0; }
 	else if (W == TEXT("record")) { Record = L.V.Num() && L.V[0] != TEXT("-") ? L.V[0] : FString(); Frame = 0; } else if (W == TEXT("hud")) NoWords = V(0) <= 0;
+	else if (W == TEXT("clouds") && J->Sky) { if (!L.V.Num() || L.V[0] == TEXT("loose")) J->Sky->Loose(); else if (L.V[0] == TEXT("use")) J->Sky->Use(L.V[1]); else if (L.V[0] == TEXT("closed")) J->Sky->Closed(J->Tanker->Pos.Z+V(1)); else J->Sky->Set(FName(*L.V[0]), V(1)); }
+	else if (W == TEXT("sun") && J->Sky) J->Sky->Sun(V(0), V(1)); else if (W == TEXT("white") && J->Sky) J->Sky->White(V(0)); else if (W == TEXT("haze") && J->Sky) J->Sky->Haze(V(0)); else if (W == TEXT("expose") && J->Sky) J->Sky->Expose(V(0));
 	else if (W == TEXT("film"))
 	{
 		if (Recorder) Recorder->End(); Filming = false; if (!L.V.Num() || L.V[0] == TEXT("-")) return; if (!Recorder) Recorder = FSceneViewExtensions::NewExtension<FVRRecorder>(); const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY(); Filming = Recorder->Begin(Out/L.V[0]+TEXT(".mp4"), Sz, !(L.V.Num() > 1 && L.V[1] == TEXT("sdr")), 60);
@@ -72,6 +76,7 @@ void AVRMode::MenuKeys(AVRJet* J, APlayerController* C)
 void AVRMode::FreeCamera(AVRJet* J, float Dt)
 {
 	if (!Free || FreeAs == EFree::Off || FreeAs == EFree::Still) return;
+	if (GoIn > 0) { GoT = FMath::Min(GoIn, GoT+Dt); const double K = GoT/GoIn; FreeA = FMath::Lerp(WasA, GoA, K); FreeB = FMath::Lerp(WasB, GoB, K); Free->GetCameraComponent()->SetFieldOfView(float(FMath::Lerp(WasFov, GoFov, K))); }
 	if (FreeAs == EFree::Tanker) { const FTransform M = J->Tanker->GetActorTransform(); const FVector A = M.TransformPosition(FVector(FreeA.Y, FreeA.X, FreeA.Z)*100), B = M.TransformPosition(FVector(FreeB.Y, FreeB.X, FreeB.Z)*100); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, FVector::UpVector).ToQuat()); return; }
 	if (FreeAs == EFree::Mount) { const FTransform M = J->Model->GetComponentTransform(); const FVector A = M.TransformPosition(VR::Model(FreeA.X, FreeA.Y, FreeA.Z)), B = M.TransformPosition(VR::Model(FreeB.X, FreeB.Y, FreeB.Z)), Up = M.TransformVector(FVector::UpVector).GetSafeNormal(); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, Up).ToQuat()); return; }
 	// somebody with a camera: looks a little ahead of the jet, never quite still

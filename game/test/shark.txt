@@ -1,0 +1,24 @@
+# the shark fin: the KC-135R in a closed layer of cloud, only its fin above it (docs/film2.md, task C). First the shot of the script, filmed; then single pictures
+0 hud 0
+0 start 4
+0 throttle .42
+0 clouds closed 3.5
+0 sun 60 17
+0 white 5600
+0 haze 0
+0 expose 1.4
+2 tanker -330 60 42  -20 84 4 26
+2 glide -190 -120 30  4 -18 4 24 8
+2.6 film shark hdr
+4.5 shot empty
+7.5 shot slides
+9.6 film -
+9.7 tanker -52 -58 17  0 -16 8 34
+11 shot close
+11.2 tanker -30 -210 32  0 -10 6 24
+12.4 shot behind
+12.6 tanker -500 -900 120  0 60 0 26
+13.8 shot far
+14 tanker -40 80 16  0 -18 7 34
+15.2 shot front
+15.5 quit

@@ -7,8 +7,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 |---|---|
 | A Recording | done |
 | B Script | done, the owner has not seen it yet |
-| C Shark fin | **next** |
-| D Hook-up | |
+| C Shark fin | works, test clip sent to the owner |
+| D Hook-up | **next** |
 | *Show the owner pictures and clips of A to D, wait for approval* | |
 | E Boom operator, breakaway | |
 | F Light: low sun, dusk | |
@@ -17,7 +17,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** task C.
+**Next step:** task D.
 **Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -59,7 +59,12 @@ Still valid from before: no sounds of the pilot such as breathing or straining, 
 ### B Script
 Watch real films of F-16s refuelling behind a KC-135 (from the F-16, from the boom pod, from outside) and read public documents for the procedure and the calls (ATP-56 / ATP-3.3.4.2). Result in this file: shots with length, camera, what the AI pilot does, light, radio lines. About 3½ minutes.
 
-### C Shark fin
+### C Shark fin (works)
+**How it works now:** `game/world/clouds.py` calculates a height map of cloud domes, `game/tools/ue_clouds.py` makes the material of the closed layer from it, `VRSky` (C++) switches it on and moves it with the tanker. In a test script: `clouds closed <top above the tanker's middle>`, `clouds loose`, `clouds <parameter> <value>`, `sun <degrees from north> <height>`, `expose`, `white`, `haze`. Moving cameras: `glide`. `game/test/shark.txt` films the shot and takes pictures. Good values: top 3.5 to 4, sun 60 17, white 5600, haze 0, expose 1.4, cameras on the west side looking towards the sun.
+**Found out:** the clouds only appear once their shaders are compiled, so `Closed()` waits for that. Relief needs short shadows (400 m instead of 15 km). Grain at the horizon came from steps that were too long: 14 km of view, 1,536 steps. Half resolution looks like full and is a third faster.
+**Still open:** in 4K 56 to 71 pictures a second in wide shots; at the very start of the shot a trace of the back shows; the brightest cloud has only 320 nit in HDR, sunlit cloud may have 500; inside the layer it is blue instead of white (needed for shot 6).
+
+**The task was:**
 A closed layer of cloud with a clearly drawn, slowly rolling top. The tanker flies in it so that only the fin (7.5 m high) cuts through, with a wake in the cloud behind it. The present clouds are loose tufts above 5 km.
 **How:** own cloud material (closed layer, height as a parameter) and, close to the fin, fog volumes or a cut-out in the density along the tanker's path. Must run at 60 pictures a second in 4K.
 **Checks:** pictures from three distances, beside photos of real cloud tops; pictures a second.
@@ -106,7 +111,7 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 | 10 | 7 | beside the tanker | the fin draws a furrow; back, wings and engines rise out of the cloud | tanker climbs out | |
 | 11 | 6 | wide, from the side | the boom comes down, the F-16 slides in behind | to pre-contact | |
 | 12 | 8 | B | the F-16 grows in the window | hold, then forwards | R: "Raven one one, pre-contact, ready." A: "Cleared contact." |
-| 13 | 8 | C, looking up | belly of the tanker, signal lights, the boom passes the canopy; RDY is blue | forwards 1 ft a second | A: "Forward ten. Five. Three. Two. One." |
+| 13 | 8 | C, looking up | belly of the tanker, signal lights, the boom passes the canopy; RDY is blue. Not quite in line at first: a small correction by both | forwards 1 ft a second, half a metre off, corrects | A: "Forward ten. Five. Three. Two. One." |
 | 14 | 5 | on the spine of the F-16 | the nozzle slides into the receptacle | hold | |
 | 15 | 5 | C, lights beside the HUD | a thump; RDY goes out, AR turns green | hold | A: "Contact." R: "Contact." |
 | 16 | 8 | C, fuel gauge | the counter climbs: 3,100, 3,200 ... | hold | A: "You're taking fuel. How much today?" R: "Top-off, please." |
@@ -128,7 +133,7 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 | 32 | 6 | low, against the orange sky | nose held up, rolling past | landing | |
 | 33 | 8 | behind | it slows down, the lights go on ahead, black | brakes | |
 
-**Sources, only looked at and listened to:** "F-16 Pilot Communications During Aerial Refueling" (US Air National Guard film of 18 June 2018, F-16s of the 120th Fighter Squadron behind a KC-135; the real radio, and the view through the boom operator's window) and "F-16 Falcon Inflight Refueling, Cockpit Video" (F-16C of the 177th Fighter Wing over Afghanistan), both on YouTube; both show single-engined F-16s. What they show: the talk is short and friendly, the boom operator asks how much, gives "cleared contact", both say "contact" and "disconnect", and at the end the boom operator says how much was given. The window is framed by dark, riveted metal; the fairing of the boom hangs in at the top. On the F-16 the door of the receptacle is open: a small dark slot on the spine, with white guide lines on spine and wings. The order of positions and the lights RDY, AR and DISC: wiki of the Falcon simulator group UOAF.
+**Sources, only looked at and listened to:** "F-16 Pilot Communications During Aerial Refueling" (US Air National Guard film of 18 June 2018, F-16s of the 120th Fighter Squadron behind a KC-135; the real radio, and the view through the boom operator's window) and "F-16 Falcon Inflight Refueling, Cockpit Video" (F-16C of the 177th Fighter Wing over Afghanistan), both on YouTube; both show single-engined F-16s. What they show: the talk is short and friendly, the boom operator asks how much, gives "cleared contact", both say "contact" and "disconnect", and at the end the boom operator says how much was given. The window is framed by dark, riveted metal; the fairing of the boom hangs in at the top. On the F-16 the door of the receptacle is open: a small dark slot on the spine, with white guide lines on spine and wings. The order of positions and the lights RDY, AR and DISC: wiki of the Falcon simulator group UOAF. "From The Cockpit: Viper On The Boom" (SOFREP, 2015): the pilot follows the signal lights from the position before contact, and the first try is often not quite in line, so both correct a little.
 **ESTIMATE:** fuel 2,000 to 2,500 lb a minute (no public number for the F-16 found; the film cuts anyway), closing speed 1 ft a second, speed 310 to 315 knots.
 **To add to the F-16 for this:** open door of the receptacle; the white guide lines are paint and would change the first film's jet, so only if the owner wants them.
 
@@ -142,4 +147,6 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 
 ## Log
 - 31 Dec 2026, 09:10: plan written.
-- 09:14: A done. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 09:14: A done.
+- 09:17: B done.
+- 09:39: C works. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

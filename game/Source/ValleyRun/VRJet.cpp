@@ -20,6 +20,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "VRLand.h"
 #include "VRSound.h"
+#include "VRSky.h"
 #include "VRTanker.h"
 
 static const double KT = 1.943844, FT = 3.28084; static const FVector EYE(0, 2.50, .865);
@@ -98,7 +99,7 @@ void AVRJet::ReadWorld()
 }
 void AVRJet::BeginPlay()
 {
-	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); if (Land) { Tanker = GetWorld()->SpawnActor<AVRTanker>(); AddTickPrerequisiteActor(Tanker); } ReadParts(); ReadWorld(); Sound = NewObject<UVRSound>(this); Sound->RegisterComponent(); Sound->Setup(this); StartAt(0); Outside(false);
+	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); if (Land) { Tanker = GetWorld()->SpawnActor<AVRTanker>(); AddTickPrerequisiteActor(Tanker); Sky = GetWorld()->SpawnActor<AVRSky>(); Sky->Tanker = Tanker; Sky->AddTickPrerequisiteActor(Tanker); } ReadParts(); ReadWorld(); Sound = NewObject<UVRSound>(this); Sound->RegisterComponent(); Sound->Setup(this); StartAt(0); Outside(false);
 	// first what stands on the ground, then the player's eyes
 	AddTickPrerequisiteActor(GetWorld()->GetFirstPlayerController());
 }

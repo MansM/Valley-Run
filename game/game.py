@@ -72,10 +72,12 @@ STEPS = {
  'code': ('C++ code with vehicles/f16c/sim/jet.c', [], ['game/Source/ValleyRun/*', 'vehicles/f16c/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
  'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Vehicles/f16c/airframe/Airframe.uasset', CON+'Vehicles/f16c/pilot/Body.uasset', CON+'Data/f16c/cockpit.json', CON+'Vehicles/f16c/panel/Panel.uasset']),
  'tanker': ('the KC-135R in Unreal', ['code'], ['game/tools/ue_tanker.py', 'game/tools/ue_import.py', *['vehicles/kc135r/'+f for f in ('kc135/spec.py', 'kc135/meshlib.py', 'kc135/airframe.py', 'kc135/rig.py', 'kc135/texpaint.py', 'blender/kc_blender.py', 'blender/export.py')]], [('unreal', 'game/tools/ue_tanker.py')], [CON+'Vehicles/kc135r/KC135R.uasset', CON+'Data/kc135r/tanker.json']),
+ 'cloud tops': ('shape of the closed layer of cloud', [], ['game/world/clouds.py'], [('python', 'game/world/clouds.py')], [EXP+'clouds/tops.png']),
+ 'clouds': ('the closed layer of cloud in Unreal', ['code', 'cloud tops'], ['game/tools/ue_clouds.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_clouds.py')], [CON+'World/clouds/M_Deck.uasset']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
  'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),
- 'level': ('the level', ['ground', 'forest', 'jet', 'tanker'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
+ 'level': ('the level', ['ground', 'forest', 'jet', 'tanker', 'clouds'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
 }
 FILM_PARTS = [J+f for f in ('cockpit/F-16 cockpit.blend', 'pilot/Fighter pilot.blend', 'airframe/F-16C Block 52 airframe.blend')]+[FA+f for f in ('bridge/Valley bridge.blend', 'trees/Valley trees.blend', 'rocks/River rocks.blend', 'river/river_full.npz')]+['film/boulders.npz', 'vehicles/kc135r/export/fbx/SK_KC135R_LOD0.fbx']
 STATE = os.path.join(ROOT, 'build', 'game_state.json')
@@ -100,7 +102,7 @@ def step(c, log):
     if kind == 'compile': return compile()
     if kind == 'unreal': return py(*a)
     vpy = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe'); os.path.exists(vpy) or sys.exit('Run "python build.py setup" first.')
-    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'TUNNEL', 'BRIDGE', 'PLANTS', 'SOUND')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
+    return run([vpy, *a] if kind == 'python' else [blender(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', a[0], '--', *a[1:]], log, dict(os.environ, PYTHONUTF8='1'), lambda q: q.startswith(('BAKE', 'WORLD', 'AIRFIELD', 'TUNNEL', 'BRIDGE', 'PLANTS', 'SOUND', 'CLOUDS')) and ('done' in q or 'WORLD' in q) or 'Error' in q)
 def build(*a):
     force = '--force' in a; names = [q for q in a if not q.startswith('-')]; gone = [p for p in FILM_PARTS if not os.path.exists(os.path.join(ROOT, p))]
     if gone: sys.exit('The game uses parts of the film that are not built yet. Run "python build.py" first. Missing:\n  '+'\n  '.join(gone))
