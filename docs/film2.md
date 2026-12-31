@@ -195,7 +195,7 @@ All flights, call signs and people in this film are fictional. It is not connect
 ```
 **Thumbnail:** the owner chose the valley (31 December 2026: "a bit more exciting", then "number 9"): hard turn over the river with the afterburner on, from below and behind, with "550 MPH" (547 mph and 84 feet up in that picture). `python game/game.py test game/test/thumbnail_valley.txt 3840x2160` takes it, `thumbnail.txt` two calmer ones during the refuelling, `tools/thumbnail.py` makes the files in `renders/check game/thumbnail, ....jpg` (1920 x 1080, with a word and without). Checked at the size of a list on a phone; the corner with the length of the video is left free.
 
-At the question about altered or synthetic content in YouTube Studio: yes (a realistic scene that never happened, voices made by a computer).
+"AI use" in YouTube Studio: the rule (help page 14328491, read on 31 December 2026) is only about content made or changed by generative AI. The pictures are computer graphics and do not fall under it; the radio voices come from a speech model, and the page does not say whether voices of invented people count. Advice to the owner: yes, because of the voices; it says that this does not limit audience or earnings.
 
 ## Script (task B)
 
