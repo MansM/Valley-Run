@@ -32,6 +32,7 @@ public:
 	void Crash(const FString& Why);
 	void Outside(bool b);
 	FJet Jet; TArray<FStart> Starts; int StartNow = 0;
+	int Left = 0; double Fine = 1/60., Decide = 1/60.;              // steps until the pilot decides again; length of a step, and from one decision to the next, seconds
 	double Lever = 0, Tipped = 0, FuelLb = 6900, GMax = 1, AglM = 0; bool InBurner = false, Outer = false, Crashed = false, OnGround = false, SBrakeOut = false, Warned = false; FString Message; double MessageTime = 0, CrashTime = 0; FPlayInput In;
 	bool Scripted = false; double ScriptThrottle = -1, CamAz = 0, CamEl = 0, CamDist = 0;                                 // set by the test script (VRTest)
 	FVector Point = FVector::ZeroVector; FString PointName; double EngineSpool() const { return Jet.S.Power; }
