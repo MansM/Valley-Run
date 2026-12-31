@@ -159,6 +159,13 @@ HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, m
 README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 
+### Prettier pictures (owner's question, 31 December 2026)
+Compared on one picture of the valley in 4K, enlarged:
+- **What we had:** ray tracing is on (Lumen with the hardware of the RTX card), quality "epic", but Unreal's own rule calculates a 4K picture at half the size and enlarges it.
+- **`finest -`** in a script (now in all scenes of the film): every setting at "cinematic" and all dots calculated. Clearly sharper: serial number, panel lines, edges, single leaves. Hardly any extra time (valley 65 s), but 14 GB of graphics memory, so film one scene at a time.
+- **Many partial pictures per picture**, as the Movie Render Queue does: true motion blur and the smoothest edges. The thumbnail is made like this (33 partial pictures: `slow`, `record`, joined in `tools/thumbnail.py`). For the film the recorder would have to join them, and filming takes as many times longer; not built. The Movie Render Queue itself plays sequences made in the editor, and our flight is flown live, so it cannot be used as it is.
+- **Path tracer** (all light by rays): not usable here. It leaves out the trees (Nanite foliage), haze, clouds and the glow of the sun, shows coarse rocks, and is full of noise. Try again with a later Unreal.
+
 ### Text for YouTube (31 December 2026, for rough cut 8)
 **Title:** F-16 Refuels Mid-Air, Then Dives Into the Valley | Unreal Engine 5 Short Film (4K HDR 60 fps)
 
@@ -186,7 +193,7 @@ All flights, call signs and people in this film are fictional. It is not connect
 
 #F16 #UnrealEngine5 #AerialRefueling
 ```
-**Thumbnail:** `python game/game.py test game/test/thumbnail.txt 3840x2160` takes two pictures while the boom is connected (from behind with the tanker, F-16 from the front), `tools/thumbnail.py [word]` makes four files of them in `renders/check game/thumbnail, ....jpg` (1920 x 1080, with the word "CONTACT" and without). Checked at the size of a list on a phone; the corner with the length of the video is left free. The owner chooses.
+**Thumbnail:** the owner chose the valley (31 December 2026: "a bit more exciting", then "number 9"): hard turn over the river with the afterburner on, from below and behind, with "550 MPH" (547 mph and 84 feet up in that picture). `python game/game.py test game/test/thumbnail_valley.txt 3840x2160` takes it, `thumbnail.txt` two calmer ones during the refuelling, `tools/thumbnail.py` makes the files in `renders/check game/thumbnail, ....jpg` (1920 x 1080, with a word and without). Checked at the size of a list on a phone; the corner with the length of the video is left free.
 
 At the question about altered or synthetic content in YouTube Studio: yes (a realistic scene that never happened, voices made by a computer).
 
