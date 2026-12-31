@@ -1,0 +1,56 @@
+# written by game/test/make_scenes.py
+0 finest -
+0 hud 0
+0 grade 1
+0 shafts 1
+0 shutter .6
+0 cabin 0
+0 start 1
+0 auto 24 250
+0 sun 348 13
+0 haze .012
+0 expose 1.2
+0 shutter 1
+2.8 outside 78
+2.8 cam 0 4 1250
+3.2 film river hdr
+5.3 pause -
+5.6 track -254 -3434 33.9  58
+5.9 resume -
+7.5 pause -
+8.4 inside 60
+8.6 resume -
+10.6 pause -
+11.2 mount 0 -7.4 -2.5  0 9 -1.5  88
+11.4 resume -
+13.4 pause -
+16.9 track -456 -1168 22.9  58
+17.1 resume -
+18.6 pause -
+19.8 outside 76
+19.8 cam 12 2 1300
+20 resume -
+22.2 pause -
+25 track 439 489 14.1  62
+25.3 resume -
+26.8 pause -
+27 outside 66
+27 cam 74 1 1450
+27.2 resume -
+28.9 pause -
+29.2 mount -5.6 -3.4 .9  -1.5 6 .1  80
+29.4 resume -
+31.2 pause -
+33 inside 58
+33.2 resume -
+35 track -170 2769 3.1  26
+35 glide -170 2769 3.1  0 0 0  62 1.1
+35.35 slow .5
+35.55 climb 20
+36 slow 1
+36.2 sun 2 9
+36.6 inside 56
+38.4 outside 52
+38.4 cam 10 -2 1800
+42 film -
+42.2 quit

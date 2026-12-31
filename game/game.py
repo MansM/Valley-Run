@@ -11,7 +11,7 @@
   python game/game.py play               starts the game
   python game/game.py package            makes a folder with ValleyRun.exe that runs without the editor
 Unreal is looked up in the list of the Epic launcher; VR_UE=<folder> overrides that."""
-import glob, json, os, subprocess, sys, time
+import glob, json, os, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); PROJECT = os.path.join(HERE, 'ValleyRun.uproject'); LOG = os.path.join(ROOT, 'build', 'logs')
 def engine():
     if os.environ.get('VR_UE'): return os.environ['VR_UE']
@@ -47,7 +47,9 @@ def py(script, *a):
 def test(script, *a):
     """plays a test script (game/test/*.txt) in the game without the editor's windows, 60 pictures a second of game time; results in game/Saved/Test"""
     res = next((q for q in a if q[0].isdigit() and 'x' in q), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
-    world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
+    for n in ('log.csv', 'scene.csv', 'sound.csv'):          # old results must not pass for new ones if this run is stopped
+        f = os.path.join(ROOT, 'game', 'Saved', 'Test', os.path.splitext(os.path.basename(script))[0], n); os.path.exists(f) and os.remove(f)
+    world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *([f'-VRFfmpeg={shutil.which("ffmpeg")}'] if shutil.which('ffmpeg') else []), *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
 def package(*a):
     """a folder that runs on its own: renders/Valley Run game. The first time takes long, because every material is compiled for it"""
     out = os.path.join(ROOT, 'renders', 'Valley Run game'); arg = [f'-project={PROJECT}', '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed', '-archive', f'-archivedirectory={out}', '-skipbuildeditor', '-nop4', '-utf8output', '-unattended', '-nodebuginfo']
@@ -71,7 +73,7 @@ STEPS = {
  'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
  'code': ('C++ code with vehicles/f16c/sim/jet.c', [], ['game/Source/ValleyRun/*', 'vehicles/f16c/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
  'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Vehicles/f16c/airframe/Airframe.uasset', CON+'Vehicles/f16c/pilot/Body.uasset', CON+'Data/f16c/cockpit.json', CON+'Vehicles/f16c/panel/Panel.uasset']),
- 'tanker': ('the KC-135R in Unreal', ['code'], ['game/tools/ue_tanker.py', 'game/tools/ue_import.py', *['vehicles/kc135r/'+f for f in ('kc135/spec.py', 'kc135/meshlib.py', 'kc135/airframe.py', 'kc135/rig.py', 'kc135/texpaint.py', 'blender/kc_blender.py', 'blender/export.py')]], [('unreal', 'game/tools/ue_tanker.py')], [CON+'Vehicles/kc135r/KC135R.uasset', CON+'Data/kc135r/tanker.json']),
+ 'tanker': ('the KC-135R in Unreal', ['code'], ['game/tools/ue_tanker.py', 'game/tools/ue_import.py', *['vehicles/kc135r/'+f for f in ('kc135/spec.py', 'kc135/meshlib.py', 'kc135/airframe.py', 'kc135/rig.py', 'kc135/texpaint.py', 'blender/kc_blender.py', 'blender/export.py', 'blender/pod_window.py', 'blender/boomer.py')]], [('unreal', 'game/tools/ue_tanker.py')], [CON+'Vehicles/kc135r/KC135R.uasset', CON+'Vehicles/kc135r/window/PodWindow.uasset', CON+'Data/kc135r/tanker.json']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
  'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),

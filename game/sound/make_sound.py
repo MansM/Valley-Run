@@ -14,21 +14,28 @@ def slow(n, hz, seed): f = np.fft.rfftfreq(n, 1/SR); X = np.fft.rfft(np.random.d
 def crackle(n, rate, seed):
     """the tearing sound of a jet at full power: sudden pressure steps that fall off at once"""
     r = np.random.default_rng(seed); a = np.zeros(n); k = r.poisson(rate*n/SR); a[r.integers(0, n, k)] = r.lognormal(0, .8, k); t = np.arange(n)/SR; h = np.exp(-t/.0011)-.42*np.exp(-t/.0032); x = np.fft.irfft(np.fft.rfft(a)*np.fft.rfft(h), n); f = np.fft.rfftfreq(n, 1/SR); x = np.fft.irfft(np.fft.rfft(x)*(1-np.exp(-(f/110)**2)), n); return x/x.std()
+def thud(x, hz=170.):
+    """what is left of a crackle behind canopy, helmet and fuselage; unfiltered it sounds like static in the cockpit (heard by the owner)"""
+    f = np.fft.rfftfreq(len(x), 1/SR); y = np.fft.irfft(np.fft.rfft(x)/(1+(f/hz)**4), len(x)); return y/y.std()
 def save(name, x, level=-14., loop=False, two=None):
     """level: loudness in dB; the peaks are rounded off, never cut"""
     x = np.stack([x, two], 1) if two is not None else x[:, None]; x = x/x.std()*db(level); x = np.tanh(x*1.05)/1.05 if np.abs(x).max() > .8 else x; wavfile.write(os.path.join(OUT, name+'.wav'), SR, (np.clip(x, -1, 1)*32000).astype(np.int16)); INFO[name] = dict(loop=loop, seconds=round(len(x)/SR, 2)); print(f'SOUND {name:12} {len(x)/SR:5.2f} s  peak {20*np.log10(np.abs(x).max()):6.1f} dB', 'loop' if loop else '')
 N = 8*SR; pair = lambda f: (f(0), f(1))
 def loops():
-    # in the cockpit: the engine through the airframe, the air over the canopy, the afterburner in the back
-    L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -4), (240, -12), (700, -26), (2500, -44), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)+.05*wave(N, 1180, 3, .4)+.035*wave(N, 2360, 4, .4)); save('engine_in', L, -20, True, R)
+    # in the cockpit (no high tones in flight, owner's wish; test_tones.py looks for them): the engine through the airframe, the air over the canopy, the afterburner in the back
+    L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -3), (240, -6), (500, -11), (900, -20), (2500, -42), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)); save('engine_in', L, -20, True, R)
     L, R = pair(lambda k: noise(N, [(20, -34), (90, -14), (300, -4), (900, 0), (2200, -5), (5000, -13), (12000, -26), (20000, -40)], 30+k)*(1+.07*slow(N, 2.5, 34+k))); save('wind_in', L, -20, True, R)
-    L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50)], 40+k)*(1+.24*slow(N, 11, 44+k))+.10*crackle(N, 60, 48+k)); save('burner_in', L, -17, True, R)
+    L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50), (8000, -72), (20000, -95)], 40+k)*(1+.24*slow(N, 11, 44+k))+.22*thud(crackle(N, 60, 48+k))); save('burner_in', L, -17, True, R)
     L, R = pair(lambda k: noise(N, [(5, -20), (12, -4), (30, 0), (70, -8), (200, -22), (900, -34), (4000, -60)], 50+k)*np.clip(1+.8*slow(N, 9, 54+k), .1, 3)); save('buffet', L, -17, True, R)
     # outside: roar of the jet, crackling with the afterburner; whine of the intake from the front
     roar = lambda k: noise(N, [(5, -40), (25, -14), (60, -4), (130, 0), (260, -2), (600, -8), (1500, -15), (4000, -24), (9000, -34), (20000, -50)], 60+k)*(1+.16*slow(N, 9, 64+k)); save('engine_out', roar(0), -17, True, roar(1))
-    L, R = pair(lambda k: (lambda a: np.tanh(a*.55+.10*(a*.55)**2))(noise(N, [(5, -30), (22, -8), (50, 0), (120, 0), (300, -4), (800, -9), (2000, -15), (6000, -26), (20000, -46)], 70+k)*(1+.18*slow(N, 8, 74+k))+.55*crackle(N, 190, 78+k))); save('burner_out', L, -13, True, R)
-    x = .55*noise(N, [(100, -30), (500, -8), (1400, 0), (3200, -3), (6000, -14), (12000, -50)], 80)+.35*sum(a*wave(N, f, 82+i, .5) for i, (f, a) in enumerate(((1180, .5), (1790, .8), (2950, .5), (3420, .25)))); save('whine_out', x, -20, True, np.roll(x, 211))
+    L, R = pair(lambda k: (lambda a: np.tanh(a*.55+.10*(a*.55)**2))(noise(N, [(5, -30), (22, -12), (50, -3), (120, -1), (300, -3), (800, -7), (2000, -11), (6000, -18), (20000, -38)], 70+k)*(1+.18*slow(N, 8, 74+k))+.70*crackle(N, 230, 78+k))); save('burner_out', L, -13, True, R)
+    # whistle of the fan, measured on F-16s on the ground (docs/film2.md, H1): at idle one clear tone at 1,850 Hz, 20 dB above the noise, with weak ones one turn of the shaft (62 Hz) beside it, at 640 and 1,180 Hz and an octave higher; it climbs to about 5,000 Hz at full power. This loop stands for the middle, so its pitch runs from .6 (idle) to 1.67: fan() in mixer.py, Fan in VRSound.cpp
+    k = 1/.6; tone = .58*(1+.16*slow(N, 14, 83))*sum(g*wave(N, f*k, 82+i, .02) for i, (f, g) in enumerate(((1850, 1.), (1788, .26), (1912, .26), (1843, .35), (1180, .16), (640, .10), (3700, .20), (5550, .07)))); L, R = pair(lambda j: tone+.20*noise(N, [(60, -14), (250, -8), (900, -7), (2200, -3), (5000, -4), (9000, -12), (18000, -40)], 80+20*j)*(1+.10*slow(N, 6, 81+20*j))); save('whine_out', L, -20, True, R)          # the same tone on both sides: shifted against each other, they would cancel out in mono
     L, R = pair(lambda k: noise(N, [(5, -20), (20, -3), (45, 0), (90, -5), (260, -14), (900, -24), (5000, -44)], 90+k)*(1+.2*slow(N, 14, 94+k))+.16*noise(N, [(200, -20), (900, 0), (2600, -6), (9000, -30)], 96+k)); save('roll', L, -18, True, R)
+    # in flight a jet thunders (owner's wish): deep, rolling, uneven, with what is left of the crackle; enough of it between 100 and 400 Hz to be heard on small loudspeakers
+    def thunder(k): a = noise(N, [(5, -26), (16, -8), (32, -1), (60, 0), (120, -1), (220, -6), (450, -13), (1000, -23), (2500, -36), (8000, -58), (20000, -80)], 110+k)*np.clip(1+.42*slow(N, 2.2, 114+k)+.30*slow(N, 7, 118+k), .15, 3)+.55*thud(crackle(N, 34, 122+k), 300.)*np.clip(1+.6*slow(N, 1.6, 126+k), .1, 3); return np.tanh(a*.62+.12*(a*.62)**2)
+    save('thunder', thunder(0), -14, True, thunder(1))
     x = .6*wave(N, 412, 5, .6)+.3*wave(N, 824, 6, .6)+.18*wave(N, 1236, 7, .6)+.5*noise(N, [(80, -20), (400, -4), (1200, 0), (3500, -10), (12000, -40)], 98); save('hydraulics', x, -26, True)
 def once():
     r = np.random.default_rng(5); T = lambda s: np.arange(int(s*SR))/SR

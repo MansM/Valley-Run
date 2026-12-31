@@ -381,7 +381,7 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | right trigger again at full power | Shift again | over the step into the afterburner |
 | LB / RB | Q / E | rudder; steers the nose wheel on the ground |
 | A | G | landing gear |
-| B, held | B | in the air: speed brakes; on the ground: wheel brakes too |
+| B, held | B | above 25 m/s: speed brakes; on the ground: wheel brakes too |
 | X | X | speed brakes stay out / go in |
 | Y | V | cockpit or outside view |
 | right stick | mouse | look around; press it to look ahead |

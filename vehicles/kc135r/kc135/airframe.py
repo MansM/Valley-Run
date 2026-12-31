@@ -447,16 +447,16 @@ def boom(d):
     k = [2, 1, 1][d]
     xs = np.unique(np.concatenate([[t0, t1], [t1 + 0.36 - B['tube_stub'] - q[0] * S.FT for q in S.TUBE_BANDS]]))
     xs = xs[(xs >= t0) & (xs <= t1)]
-    ts = max(8, seg * 2 // 3)
+    ts = max(8, seg * 2 // 3) if d else 40
     revolve(t, boom_xyz(0, 0, 0), a, [(x, 0.078) for x in xs], ts,
             lambda i, q: ((xs[i] - t0) / (t1 - t0), 0.49 - 0.08 * q))
     t.fan(np.array([boom_xyz(t0, 0.078 * math.sin(v), 0.078 * math.cos(v)) for v in np.linspace(0, 2 * math.pi, ts + 1)[:-1]]),
           (0.01, 0.45), True)
     z = Part('boom_nozzle', 'M_Detail', 'boom_extend')
-    noz = [(t1 - 0.02, 0), (t1 - 0.02, 0.095), (t1 + 0.07, 0.10), (t1 + 0.09, 0.075), (t1 + 0.14, 0.085),
-           (t1 + 0.20, 0.070), (t1 + 0.30, 0.066), (t1 + 0.33, 0.060), (tip, 0.045), (tip, 0.0)]
-    cells = ['steel', 'steel', 'steel', 'dark_metal', 'steel', 'steel', 'steel', 'dark_metal', 'dark_metal', 'dark_metal']
-    revolve(z, boom_xyz(0, 0, 0), a, noz, ts, lambda i, q: pal(cells[i]))
+    # from the tip backwards: metres, radius, colour. Slim tip that goes 7 cm into the hole of the receiver, groove for its latches, rubber sleeve, steel body, collar (seen close by when it slides in)
+    noz = [(0, 0, 'dark_metal'), (0, .036, 'dark_metal'), (.006, .044, 'steel'), (.058, .050, 'dark_metal'), (.063, .045, 'dark_metal'), (.076, .045, 'steel'), (.081, .055, 'rubber'), (.105, .061, 'rubber'), (.155, .065, 'dark_metal'), (.162, .058, 'dark_metal'), (.178, .058, 'steel'), (.186, .070, 'steel'), (.215, .076, 'steel'), (.262, .081, 'dark_metal'), (.266, .076, 'dark_metal'), (.276, .076, 'steel'), (.280, .096, 'steel'), (.286, .099, 'steel'), (.345, .099, 'steel'), (.352, .095, 'steel'), (.380, .095, 'steel'), (.380, 0, 'steel')][::-1]
+    two = [(x, r, noz[k][2]) for k in range(len(noz) - 1) for x, r, _ in noz[k:k + 2]]               # every band has rings of its own, or the colours in between on the palette show up as yellow and white stripes
+    revolve(z, boom_xyz(0, 0, 0), a, [(tip - x, r) for x, r, _ in two], [48, 20, 10][d], lambda i, q: pal(two[min(i, len(two) - 1)][2]))
     out += [t, z]
     # ruddevators
     g = rad(B['rud_dihedral'])

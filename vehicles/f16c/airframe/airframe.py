@@ -555,9 +555,6 @@ def details(C, M):
     x = surf(4.48, z=-.22); add(tubev([(x-.01, 4.48, -.22), (x+.045, 4.48, -.265), (x+.050, 4.50, -.270), (x+.052, 4.55, -.272)], [.010, .008, .011, .008], 10), 0)
     for y in (.55, .30): add(grid([sup(y+d, .030*k, .020*k, .020*k, surf(y, x=0)-.002, 2.4, 0., 14) for d, k in ((.07, .1), (.05, .7), (0, 1.), (-.05, .7), (-.07, .1))], True, True, True), 1)
     add(ellv((0, -1.72, surf(-1.72, x=0)), (.028, .055, .022), 14, 8), 6)
-    # refuelling receptacle on the spine: slipway plate, dark slot, two lamps
-    add(patch(-.60, -1.12, 1, -.105, .105, 8, 8, .0025, 'top'), 9); add(patch(-.70, -.98, 1, -.050, .050, 5, 4, .0045, 'top'), 3); add(patch(-.92, -1.06, 1, -.034, .034, 3, 3, .0065, 'top'), 0)
-    for sg in (-1, 1): add(patch(-.66, -1.06, 1, sg*.080, sg*.088, 4, 1, .0045, 'top'), 10)
     # closed nose-gear door: shallow fairing with two flush landing lamps at its front edge
     R = []
     for y, w, h in ((1.955, .02, -.004), (1.94, .13, .006), (1.90, .185, .014), (1.60, .205, .016), (1.1, .205, .013), (.72, .185, .006), (.66, .12, -.004)):
@@ -577,6 +574,46 @@ def details(C, M):
 L0, L1, HX = -7.8, 7.6, 5.0; SZ0, SZ1 = -1.15, 1.25; TY0, TY1, TZ0, TZ1 = -7.8, -1.8, .9, 3.4
 WT = 6144
 _sl = lambda X, Y: ((760-X)/100., (355-Y)/97.); _tp = lambda X, Y: (7.42-(1393-X)/91.5, (423-Y)/82.2)
+# ---- receptacle for the boom of a tanker. Looked at: DVIDS, "Refueling the F-16" (F-16C from above, nozzle in place): an opening on the spine, wide in front and narrower behind, a ramp that leads down to the hole, white guide lines and the serial number in front of it. Sizes from that photo, with the nozzle of the boom (13 cm) as the ruler: ESTIMATE
+SLOT_F, SLOT_R, SLOT_WF, SLOT_WR, BOOM_IN, DOOR_OPEN = -.62, -.98, .140, .075, rad(30), 24.          # front and rear edge, half widths there (table space); the boom comes in 30 degrees steep; the door is hinged in front and turns down by so many degrees, then it is the ramp
+def slot(n=1, k=0.):
+    """outline of the opening, k metres smaller all round, corners cut -> points (x, y), n on every side"""
+    f, r, a, b, c = SLOT_F-k, SLOT_R+k, SLOT_WF-k, SLOT_WR-k, .016; w = lambda y: a+(b-a)*(f-y)/(f-r); q = [(a-c, f), (w(f-c), f-c), (w(r+c), r+c), (b-c, r)]; q = q+[(-x, y) for x, y in q[::-1]]; return [tuple(np.array(q[i])+(np.array(q[(i+1) % 8])-np.array(q[i]))*j/n) for i in range(8) for j in range(n)]
+def receptacle(C, M):
+    # cut the skin
+    o = bpy.data.objects['Fuselage']; b = bmesh.new(); b.from_mesh(o.data); P = slot(); W = [Vector(warp((x, y, surf(y, x=x)), 'Fuselage')) for x, y in P]; near = lambda f: (lambda c: abs(c.x) < .30 and min(q.y for q in W)-.15 < c.y < max(q.y for q in W)+.15 and c.z > .35)(f.calc_center_median())
+    for i in range(8): d = (W[(i+1) % 8]-W[i]); g = [f for f in b.faces if near(f)]; bmesh.ops.bisect_plane(b, geom=list({v for f in g for v in f.verts})+list({e for f in g for e in f.edges})+g, dist=1e-6, plane_co=W[i], plane_no=(d.y, -d.x, 0))
+    def inside(c): return all((W[(i+1) % 8].x-W[i].x)*(c.y-W[i].y)-(W[(i+1) % 8].y-W[i].y)*(c.x-W[i].x) < 1e-7 for i in range(8))
+    hit = [f for f in b.faces if near(f) and inside(f.calc_center_median())]; bmesh.ops.delete(b, geom=hit, context='FACES'); b.to_mesh(o.data); b.free(); o.data.update(); print('receptacle: faces cut out of the skin', len(hit))
+    # walls, rear wall square to the boom with the hole, latches, lamps
+    top = lambda x, y: surf(y, x=x); z0 = top(0, SLOT_R); parts = []; add = lambda vf, k: parts.append((vf[0], vf[1], k)); u, nrm = np.array((0, math.sin(BOOM_IN), -math.cos(BOOM_IN))), np.array((0, math.cos(BOOM_IN), math.sin(BOOM_IN)))          # down along the rear wall; out of the hole towards the tanker
+    ring = slot(6); n = len(ring); add((np.array([(x, y, top(x, y)-.0035-d) for d in (0, .010, .035, .20) for x, y in ring]), [(i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j) for i in range(3) for j in range(n)]), 0)
+    add((np.array([(x*1.02, y, top(x, y)-.199) for x, y in ring]), [tuple(range(n))[::-1]]), 2); c0 = np.array((0, SLOT_R, z0-.001)); hole = c0+u*.092; ex = np.array((1., 0, 0)); circ = lambda r, d, m=40: np.array([hole+nrm*d+r*(math.cos(t)*ex+math.sin(t)*u) for t in np.linspace(0, 2*pi, m, endpoint=False)])
+    # rear wall: from the hole out to a frame
+    def frame(m=40):
+        L = []
+        for t in np.linspace(0, 2*pi, m, endpoint=False): a, e = math.cos(t), math.sin(t); k = min(.098/max(1e-6, abs(a)), (.066 if e > 0 else .090)/max(1e-6, abs(e))); L.append(hole+k*(a*ex+e*u))
+        return np.array(L)
+    add(grid([frame(), circ(.069, .000)]), 3); add(grid([circ(r, d) for r, d in ((.069, .0), (.069, .010), (.0655, .0135), (.0600, .012), (.0560, .002), (.0535, -.020))]), 1); add(grid([circ(r, d) for r, d in ((.0535, -.020), (.0535, -.150), (.0005, -.152))]), 2)
+    for r, d in ((.0530, -.040), (.0530, -.072)): add(tubev([tuple(q) for q in np.r_[circ(r, d, 24), circ(r, d, 24)[:1]]], .0020, 6, False), 4)
+    R3 = np.stack([ex, nrm, -u], 1)
+    for sg in (-1, 1): V, F = boxv((0, 0, 0), (.020, .034, .030)); add((V@R3.T+hole+sg*.073*ex+nrm*.016, F), 4); V, F = boxv((0, 0, 0), (.026, .012, .014)); add((V@R3.T+hole+sg*.060*ex+nrm*.026, F), 1)
+    for sg in (-1, 1):
+        for y in (-.705, -.835): x = SLOT_WF+(SLOT_WR-SLOT_WF)*(SLOT_F-y)/(SLOT_F-SLOT_R); add(ellv((sg*(x-.001), y, top(x, y)-.020), (.004, .012, .009), 16, 8), 5)
+    V, F, fm = join(parts); mk('Refuelling slipway', V, F, [M['slip'], M['strut'], M['dark'], M['slip'], M['strut'], M['lens']], C, fm, sharp=32)
+    # the door lies in the skin when it is closed; its outside carries the paint on
+    g = slot(5, .0028); m = len(g); cx, cy = 0., (SLOT_F+SLOT_R)/2; L = [np.array([(cx+(x-cx)*q, cy+(y-cy)*q, top(cx+(x-cx)*q, cy+(y-cy)*q)-.0003) for x, y in g]) for q in (1., .96, .75, .5, .25, .02)]; low = [np.array([(x, y, top(x, y)-d) for x, y in g]) for d in (.0008, .009)]; inner = np.array([(cx+(x-cx)*.9, cy+(y-cy)*.94, top(x*.9, y)-.013) for x, y in g]); V, F = grid(low[::-1][:0]+L[::-1]+low+[inner], True, True, True); fm = [0]*len(F)
+    mk('Refuelling door', V, F, [M['paint']], C, fm, sharp=30, frame=((0, SLOT_F-.0028, top(0, SLOT_F)-.004), (1, 0, 0), (0, 0, 1)))
+MARK = (-.70, .30, .36)          # map of the markings on the spine: rear, front, half width (table space)
+def spine_marks():
+    """guide lines for the boom operator and the serial number, as the operator sees them: nose down, right wing on the left. Same order as on the photo: three bars that get wider away from the opening, their ends turned up, a line through the middle, then the number"""
+    from PIL import Image, ImageDraw, ImageFont
+    S = 1500; r, f, h = MARK; Wd, Hg = int(2*h*S), int((f-r)*S); im = Image.new('RGBA', (Wd, Hg), (208, 208, 200, 0)); d = ImageDraw.Draw(im); q = lambda x, y: ((h-x)*S, (y-r)*S); w = int(.024*S); lt = (172, 174, 170, 225)
+    for y, x, tip in ((-.560, .112, 0), (-.425, .160, .050), (-.270, .222, .066)):
+        d.line([q(x, y), q(-x, y)], fill=lt, width=w)
+        for sg in (-1, 1): tip and d.polygon([q(sg*x, y+.012), q(sg*(x-.030), y+.012), q(sg*(x-.030-tip*.45), y-tip), q(sg*(x-tip*.45), y-tip)], fill=lt)
+    d.line([q(0, -.560), q(0, -.270)], fill=lt, width=w); F = ImageFont.truetype(ROOT_+'/fonts/DejaVuSansCondensed-Bold.ttf', int(.082*S)); s = '99016'; b = F.getbbox(s); t = Image.new('RGBA', (b[2]+8, b[3]+8), (*lt[:3], 0)); ImageDraw.Draw(t).text((4, 2), s, font=F, fill=lt); t = t.crop(t.getbbox()); t = t.resize((int(t.width*1.35), t.height), Image.LANCZOS); x, y = q(0, -.165); im.alpha_composite(t, (int(x-t.width/2), int(y-t.height/2)))          # a number no F-16 has; the last three as on the fin
+    im.transpose(Image.TRANSPOSE).save(TX+'af_topmarks.png')
 def textures(W=WT):
     """line maps, packed: R grooves, G fasteners, B tone per panel, A grime trailing aft of the grooves. Drawn from scratch."""
     from PIL import Image, ImageDraw, ImageFont
@@ -759,6 +796,7 @@ def paint(name='F16 Paint', scheme=1., plain=False):
     under = M('MAXIMUM', n.rng(M('ADD', nz, M('MULTIPLY', M('SUBTRACT', nse(1.1, 2., 5.), .5), .16)), -.30, -.24), M('MULTIPLY', M('GREATER_THAN', Z, .95), M('LESS_THAN', Y, -2.2))); col = n.mix(under, low, upc); col = n.mix(step(Y, 4.71, .002), col, (.158, .171, .176)); col = n.mix(M('MULTIPLY', M('GREATER_THAN', Y, 6.36), 1.), col, (.120, .126, .128))
     mk1, mk2 = T('af_marks.png', u, vs, True), T('af_tailmarks.png', ut, vt2, True); worn = n.rng(nse(38., 5.), .36, .46); side = M('MULTIPLY', M('SUBTRACT', 1., flat), M('SUBTRACT', 1., tail)); wm = n.rng(nse(26., 6., 3.), .34, .42, .35, .92)
     col = n.mix(M('MULTIPLY', M('MULTIPLY', mk1.outputs[1], side), wm), col, n.mix(sch, (.045, .048, .052), mk1.outputs[0])); col = n.mix(M('MULTIPLY', M('MULTIPLY', mk2.outputs[1], tail), wm), col, n.mix(sch, (.034, .037, .041), mk2.outputs[0]))
+    mk3 = T('af_topmarks.png', M('DIVIDE', M('SUBTRACT', Y, MARK[0]), MARK[1]-MARK[0]), M('DIVIDE', M('ADD', X, MARK[2]), 2*MARK[2]), True); on = M('MULTIPLY', M('MULTIPLY', M('GREATER_THAN', nz, .3), M('LESS_THAN', ax, MARK[2])), M('MULTIPLY', M('GREATER_THAN', Y, MARK[0]), M('LESS_THAN', Y, MARK[1]))); col = n.mix(M('MULTIPLY', M('MULTIPLY', mk3.outputs[1], on), M('MULTIPLY', wm, .9)), col, mk3.outputs[0])
     # age: tone per panel, sun fade, aft-running streaks, grime off the grooves, touch-up patches
     stk = n.noise(P, 2.4, 8., (2.6, .16, 2.6)); fine = n.noise(P, 17., 7.); med = n.noise(P, 1.6, 6., None, 9.); f = M('MULTIPLY', n.rng(tone, 0., 1., .86, 1.13), n.rng(stk, .32, .70, .85, 1.09)); f = M('MULTIPLY', f, n.rng(fine, .30, .70, .92, 1.07)); f = M('MULTIPLY', f, n.rng(med, .30, .70, .90, 1.08)); col = n.scale(col, f)
     col = n.mix(M('MULTIPLY', n.rng(med, .45, .75), .16), col, n.scale(col, 1.55)); col = n.mix(M('MULTIPLY', grime, n.rng(up, 0., 1., .27, .40)), col, (.030, .027, .023)); patch_ = M('MULTIPLY', step(nse(2.6, 1.0, 77.), .665, .006), .5); col = n.mix(patch_, col, n.scale(col, .80))
@@ -814,16 +852,16 @@ def flaplay(n, u, s):
     """layout of the gas side: distance from the middle of the flap (0..1 at its edge, above that the seal), rows of small dents along both sides"""
     M = n.math; x = M('ABSOLUTE', M('SUBTRACT', M('FRACT', M('ADD', u, .96)), .5)); q = M('DIVIDE', x, .32); d = M('MULTIPLY', M('MULTIPLY', n.rng(M('ABSOLUTE', M('SUBTRACT', q, .64)), .24, .06), n.rng(M('COSINE', M('MULTIPLY', s, 2*pi/.0195)), -.3, 1.2)), M('MULTIPLY', M('GREATER_THAN', s, .56), M('LESS_THAN', s, 1.02))); return q, d
 def innermat():
-    """gas side of the nozzle: sooty flaps and seals with pale scorch marks"""
+    """gas side of the nozzle: coated flaps from sand to orange-brown, every one a little different, with soft streaks along them and darker seals in between; browner and darker towards the throat. After photos of F-16s with an F100 engine (a Belgian one from behind, f-16.net "Engine details" aaj; one on a stand from the side)"""
     m, n = new('F16 Nozzle liner'); M = n.math; P = n.attr('P0', 1); u, s = nzuv(n, P); r = n.attr('rnd'); q, d = flaplay(n, u, s); seal = M('GREATER_THAN', q, 1.); fw = M('LESS_THAN', s, .506); st = n.noise(P, 1., 7., (26., 2.2, 26.)); b = n.noise(P, 1., 5., (13., 3.6, 13.), 3.); f = n.noise(P, 45., 6., (1., .5, 1.))
-    pale = n.rng(M('ADD', M('ADD', M('MULTIPLY', b, .80), M('MULTIPLY', st, .45)), M('ADD', M('MULTIPLY', r, .20), M('ADD', n.rng(s, .56, .98, -.22, .12), M('MULTIPLY', seal, .05)))), .62, .88); pale = M('MULTIPLY', pale, M('SUBTRACT', 1., M('MULTIPLY', d, .22))); warm = n.rng(b, .40, .60)
-    c = n.mix(M('MULTIPLY', pale, .85), n.mix(r, (.030, .028, .027), (.050, .045, .041)), n.mix(warm, (.34, .29, .225), (.33, .335, .315))); c = n.mix(fw, c, n.scale((.150, .138, .120), n.rng(st, .3, .7, .5, 1.25))); c = n.scale(c, M('MULTIPLY', n.rng(f, .3, .7, .80, 1.12), n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.02)), .0, .05, .40, 1.)))
+    c = n.mix(seal, n.mix(r, (.50, .365, .235), (.36, .215, .120)), n.mix(r, (.150, .130, .112), (.255, .210, .165))); c = n.mix(fw, c, n.mix(seal, (.300, .185, .095), (.095, .078, .062)))
+    c = n.scale(c, M('MULTIPLY', n.rng(st, .3, .7, .66, 1.16), M('MULTIPLY', n.rng(b, .30, .62, .72, 1.06), n.rng(s, .506, .66, .62, 1.)))); c = n.scale(c, M('SUBTRACT', 1., M('MULTIPLY', d, .45))); c = n.scale(c, M('MULTIPLY', n.rng(f, .3, .7, .86, 1.08), n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.02)), .0, .05, .30, 1.)))
     kn = M('MULTIPLY', M('MULTIPLY', M('SINE', M('ADD', M('MULTIPLY', u, 150.), M('MULTIPLY', s, 420.))), M('SINE', M('SUBTRACT', M('MULTIPLY', u, 150.), M('MULTIPLY', s, 420.)))), M('MULTIPLY', seal, n.rng(b, .45, .62, .0, .10))); h = M('ADD', M('SUBTRACT', M('MULTIPLY', st, .40), M('MULTIPLY', d, n.rng(b, .35, .65, .75, .30))), kn)
-    n.out(n.bsdf(Base_Color=c, Roughness=n.rng(st, .3, .7, .72, .52), Metallic=.45, Normal=n('ShaderNodeBump', {'Strength': .55, 'Distance': .0035, 'Height': h}).outputs[0])); return m
+    n.out(n.bsdf(Base_Color=c, Roughness=n.rng(st, .3, .7, .86, .66), Metallic=.05, Normal=n('ShaderNodeBump', {'Strength': .55, 'Distance': .0035, 'Height': h}).outputs[0])); return m
 def linermat():
-    """augmentor liner: tan-grey, a ring every few centimetres, rows of cooling holes"""
+    """augmentor liner: brown, a ring every few centimetres, rows of cooling holes"""
     m, n = new('F16 Augmentor liner'); M = n.math; P = n.attr('P0', 1); u, s = nzuv(n, P); st = n.noise(P, 1., 6., (12., 1.2, 12.)); ro = M('FLOOR', M('DIVIDE', s, .0220)); a = M('SUBTRACT', M('FRACT', M('ADD', M('MULTIPLY', u, 10.), M('MULTIPLY', ro, .5))), .5); e = M('MULTIPLY', M('SUBTRACT', M('FRACT', M('DIVIDE', s, .0220)), .5), 1.1); ho = n.rng(M('ADD', M('MULTIPLY', a, a), M('MULTIPLY', e, e)), .040, .075)
-    c = n.scale((.205, .175, .140), n.rng(st, .3, .7, .55, 1.2)); c = n.mix(M('SUBTRACT', 1., ho), c, (.006, .006, .006)); n.out(n.bsdf(Base_Color=c, Roughness=.6, Metallic=.4)); return m
+    c = n.scale((.270, .190, .125), n.rng(st, .3, .7, .60, 1.2)); c = n.mix(M('SUBTRACT', 1., ho), c, (.020, .015, .012)); n.out(n.bsdf(Base_Color=c, Roughness=.7, Metallic=.1)); return m
 def flicker(n, P, stretch, det, rate):
     q = n('ShaderNodeVectorMath', {0: P, 1: stretch}, operation='MULTIPLY').outputs[0]; x = n('ShaderNodeTexNoise', {'Vector': q, 'Scale': 1., 'Detail': det, 'Roughness': .58}, noise_dimensions='4D'); d = x.inputs['W'].driver_add('default_value').driver; d.type = 'SCRIPTED'; d.expression = f'frame * {rate}'; return x.outputs[0]
 def adds(n, c, k):
@@ -856,7 +894,7 @@ def materials(scheme):
         navg=lamp('F16 Navigation green', (.03, .75, .22), .8), navr=lamp('F16 Navigation red', (.85, .035, .02), .8), white=s('F16 White marking', (.50, .50, .48), .6), mwhite=s('F16 Missile paint', (.34, .355, .36), .42, 0., .14), seeker=s('F16 Missile seeker', (.012, .012, .014), .07, 0., .05), myellow=s('F16 Missile band yellow', (.42, .27, .03), .5), mbrown=s('F16 Missile band brown', (.12, .055, .025), .5),
         band=shroud(), finger=heat('F16 Nozzle fingers', (.46, .435, .395), (.36, .33, .29), -6.5, -6.7, .34, .9, soot=.0), flap=petal(), seal2=s('F16 Nozzle seals', (.012, .0115, .011), .8, .2), div=heat('F16 Nozzle exit flaps', (.335, .315, .285), (.215, .195, .170), -7.0, -7.36, .44, .85, (26., 3., 26.), soot=.55), link=s('F16 Nozzle links', (.215, .203, .185), .40, .85, .3, 40.), label=worn('F16 Nozzle label', (.085, .083, .080), (.27, .26, .245)), stencil=worn('F16 Nozzle stencil', (.42, .41, .385), (.30, .285, .265)),
         inner=innermat(), liner=linermat(), hot=heat('F16 Flame holder', (.11, .095, .08), (.06, .05, .045), -4.6, -5.2, .5, .7))
-    M['strip'] = simple('F16 Lightning strips', (.20, .205, .20), .42, .5); p2 = simple('F16 Fitting paint', (.150, .160, .165), .5); M['paint2'] = p2
+    M['slip'] = worn('F16 Slipway', (.050, .052, .052), (.115, .115, .11)); M['strip'] = simple('F16 Lightning strips', (.20, .205, .20), .42, .5); p2 = simple('F16 Fitting paint', (.150, .160, .165), .5); M['paint2'] = p2
     M |= dict(b_heat=glow('Burner nozzle heat', .85),
               b_comb=flame('Burner combustion', ((0, (.35, .12, .03)), (.03, (.95, .44, .13)), (.055, (1., .50, .15)), (.075, (.62, .24, .06)), (.16, (.20, .07, .02)), (.5, (.07, .022, .010)), (1, (0, 0, 0))), .95, 0, 1., .75, spokes=24, stretch=(13., 1.5, 13.)),
               b_sheath=flame('Burner sheath', ((0, (.05, .08, .22)), (.05, (.26, .38, 1.)), (.20, (.34, .38, .80)), (.42, (.42, .25, .30)), (.65, (.38, .16, .09)), (1, (0, 0, 0))), .28, .26, .035, .75, endon=.3),
@@ -904,10 +942,11 @@ DESC = {'F16_Airframe': 'F-16C Block 52 exterior: small-mouth intake, F100-PW-22
 def build(scheme=0.):
     global ROOT
     if not all(os.path.exists(TX+f) for f in ('af_top.png', 'af_bot.png', 'af_side.png', 'af_tail.png', 'af_marks.png', 'af_tailmarks.png')): os.makedirs(TX, exist_ok=True); textures()
+    spine_marks()
     C = {}
     for k in DESC: c = bpy.data.collections.new(k); bpy.context.scene.collection.children.link(c); C[k] = c
     ROOT = bpy.data.objects.new('F-16', None); ROOT.empty_display_size = 5; ROOT.empty_display_type = 'PLAIN_AXES'; C['F16_Airframe'].objects.link(ROOT); M = materials(scheme); a = C['F16_Airframe']
-    fuselage(a, M); intake(a, M); wings(a, M); nozzle(a, M); details(a, M); canopy(C['F16_Canopy'], a, M); missiles(C['F16_Missiles'], M); burner(C['F16_Burner'], M); shapes()
+    fuselage(a, M); receptacle(a, M); intake(a, M); wings(a, M); nozzle(a, M); details(a, M); canopy(C['F16_Canopy'], a, M); missiles(C['F16_Missiles'], M); burner(C['F16_Burner'], M); shapes()
     for k, c in C.items():
         NTRI[k] = sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in c.objects if o.type == 'MESH')
     return ROOT, C

@@ -1,0 +1,19 @@
+# the exciting thumbnail: hard turn over the river with the afterburner on, from below and behind. Highest quality at full size, and 32 partial pictures of one exposure (1/60 s), which tools/thumbnail.py joins: true motion blur, as Unreal's film renderer makes it. python game/game.py test game/test/thumbnail_valley.txt 3840x2160
+0 hud 0
+0 finest -
+0 grade 1
+0 shafts 1
+0 cabin 0
+0 shake 0
+0 start 1
+0 auto 24 250
+0 sun 348 13
+0 haze .012
+0 expose 1.4
+0 shutter 0
+26.6 mount 3.0 -12.6 -1.8  0 6 .6  85
+26.98 slow .015625
+26.9917 record exposure
+27.0084 record -
+27.009 slow 1
+27.1 quit

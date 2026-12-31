@@ -1,0 +1,9 @@
+# the recorder: 5 seconds in HDR10, 5 seconds in SDR and an ordinary picture straight after. python game/test/read_film.py recorder checks the videos
+0 start 4
+0 throttle .42
+2 film hdr hdr
+7 film -
+7 film sdr sdr
+12 film -
+12 shot after
+13 quit
