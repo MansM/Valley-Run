@@ -25,10 +25,10 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 Picture
 - [x] **Receptacle for the boom on the F-16** (asked for by the owner on 31 December 2026): opening with a door that turns down and becomes the ramp, slanted back wall with the hole, latches, lamps, white guide lines and serial number, after a DVIDS photo of an F-16C from above ("Refueling the F-16"). The nozzle of the boom is finer. New shots: it searches over the skin, slides over the door into the hole, and leaves it again. Still an estimate: all sizes, taken from that photo with the nozzle as the ruler.
 - [ ] Shadows in creases and corners in the cockpit textures (red channel of `*_orm.png`); the hood above the panel is too light in direct sun.
-- [x] Exhaust without afterburner: was a black hole (owner). Now one sees the liner with its ribs and only far inside it is dark, as on photos of real F-16s (`Nozzle daylight`, `Nozzle ember` in `VRJet`, command `nozzle`). The nozzle moves: 35 % open at idle, 10 % at the run-up, 100 % with the afterburner.
-- [x] Hot air behind the engine (`M_Heat`, command `heat`): a trembling blur of what lies behind it, after YouTube m06uWM_tABM at 0:17, where lamps dissolve into boiling blobs. Bending the picture (refraction) looked like broken glass. Only from 15 m away, and hardly any at speed.
+- [x] Exhaust without afterburner: was a black hole (owner). Compared with photos of F-16s with an F100 engine (a Belgian one straight from behind, f-16.net "Engine details", picture aaj; one on a stand from the side): the flaps inside are evenly sand-coloured to orange-brown with darker seals in between, not black with pale spots. Repainted (`innermat`, `linermat` in `airframe.py`), and lit by a window of light in the opening that looks forward (`Nozzle daylight` in `VRJet`, command `nozzle`), so it gets darker inwards by itself. A dull red deep inside at high power (`Nozzle ember`). The nozzle moves: 35 % open at idle, 10 % at the run-up, 100 % with the afterburner.
+- [x] Hot air behind the engine (`M_Heat`, command `heat`): a trembling blur of what lies behind it, after YouTube m06uWM_tABM at 0:17, where lamps dissolve into boiling blobs. How far a point moves depends on how far it is behind the hot air (1 - Z/D): the wing right behind it only trembles, trees and lamps in the distance boil. Without that the wing dissolved into streaks; bending the picture (refraction) looked like broken glass. Only from 15 m away, and hardly any at speed.
 - [ ] Tyre smoke at touchdown: no usable film of an F-16 found so far, so left out.
-- [ ] Compartment of the boom operator: mirror above the window, instruments.
+- [x] Compartment of the boom operator: mirror above the window, beam and struts as dark shapes. Left out: instruments, one would not see them in the dark.
 - [ ] Remarks of the owner about the cuts.
 
 Sound: the table under task H.
@@ -109,7 +109,7 @@ Script commands: `behind <back> <below>`, `fuel <lb>`, `join -`, `enough -`, `bo
 **Checks:** nozzle to receptacle less than 5 cm while hooked up; jet stays within half of the limits for 60 s; nothing touches except the nozzle; twice the same result; pictures from cockpit, boom and outside.
 
 ### E Boom operator, breakaway (mostly done with D)
-Done with the second version: operator, round window (the angular edge came from Nanite, which is off for these three models). Still different from the real photos: no mirror above the window, no instruments, a bare wall.
+Done with the second version: operator, round window (the angular edge came from Nanite, which is off for these three models). The mirror above the window came later. Still different from the real photos: no instruments, a bare wall.
 
 **The task was:**
 The view through the window of the boom pod (frame, a little of the controls; no person). Disconnect, drop back 50 ft, roll away to the right and down.

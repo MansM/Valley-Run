@@ -852,16 +852,16 @@ def flaplay(n, u, s):
     """layout of the gas side: distance from the middle of the flap (0..1 at its edge, above that the seal), rows of small dents along both sides"""
     M = n.math; x = M('ABSOLUTE', M('SUBTRACT', M('FRACT', M('ADD', u, .96)), .5)); q = M('DIVIDE', x, .32); d = M('MULTIPLY', M('MULTIPLY', n.rng(M('ABSOLUTE', M('SUBTRACT', q, .64)), .24, .06), n.rng(M('COSINE', M('MULTIPLY', s, 2*pi/.0195)), -.3, 1.2)), M('MULTIPLY', M('GREATER_THAN', s, .56), M('LESS_THAN', s, 1.02))); return q, d
 def innermat():
-    """gas side of the nozzle: sooty flaps and seals with pale scorch marks"""
+    """gas side of the nozzle: coated flaps from sand to orange-brown, every one a little different, with soft streaks along them and darker seals in between; browner and darker towards the throat. After photos of F-16s with an F100 engine (a Belgian one from behind, f-16.net "Engine details" aaj; one on a stand from the side)"""
     m, n = new('F16 Nozzle liner'); M = n.math; P = n.attr('P0', 1); u, s = nzuv(n, P); r = n.attr('rnd'); q, d = flaplay(n, u, s); seal = M('GREATER_THAN', q, 1.); fw = M('LESS_THAN', s, .506); st = n.noise(P, 1., 7., (26., 2.2, 26.)); b = n.noise(P, 1., 5., (13., 3.6, 13.), 3.); f = n.noise(P, 45., 6., (1., .5, 1.))
-    pale = n.rng(M('ADD', M('ADD', M('MULTIPLY', b, .80), M('MULTIPLY', st, .45)), M('ADD', M('MULTIPLY', r, .20), M('ADD', n.rng(s, .56, .98, -.22, .12), M('MULTIPLY', seal, .05)))), .62, .88); pale = M('MULTIPLY', pale, M('SUBTRACT', 1., M('MULTIPLY', d, .22))); warm = n.rng(b, .40, .60)
-    c = n.mix(M('MULTIPLY', pale, .85), n.mix(r, (.030, .028, .027), (.050, .045, .041)), n.mix(warm, (.34, .29, .225), (.33, .335, .315))); c = n.mix(fw, c, n.scale((.150, .138, .120), n.rng(st, .3, .7, .5, 1.25))); c = n.scale(c, M('MULTIPLY', n.rng(f, .3, .7, .80, 1.12), n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.02)), .0, .05, .40, 1.)))
+    c = n.mix(seal, n.mix(r, (.50, .365, .235), (.36, .215, .120)), n.mix(r, (.150, .130, .112), (.255, .210, .165))); c = n.mix(fw, c, n.mix(seal, (.300, .185, .095), (.095, .078, .062)))
+    c = n.scale(c, M('MULTIPLY', n.rng(st, .3, .7, .66, 1.16), M('MULTIPLY', n.rng(b, .30, .62, .72, 1.06), n.rng(s, .506, .66, .62, 1.)))); c = n.scale(c, M('SUBTRACT', 1., M('MULTIPLY', d, .45))); c = n.scale(c, M('MULTIPLY', n.rng(f, .3, .7, .86, 1.08), n.rng(M('ABSOLUTE', M('SUBTRACT', q, 1.02)), .0, .05, .30, 1.)))
     kn = M('MULTIPLY', M('MULTIPLY', M('SINE', M('ADD', M('MULTIPLY', u, 150.), M('MULTIPLY', s, 420.))), M('SINE', M('SUBTRACT', M('MULTIPLY', u, 150.), M('MULTIPLY', s, 420.)))), M('MULTIPLY', seal, n.rng(b, .45, .62, .0, .10))); h = M('ADD', M('SUBTRACT', M('MULTIPLY', st, .40), M('MULTIPLY', d, n.rng(b, .35, .65, .75, .30))), kn)
-    n.out(n.bsdf(Base_Color=c, Roughness=n.rng(st, .3, .7, .72, .52), Metallic=.45, Normal=n('ShaderNodeBump', {'Strength': .55, 'Distance': .0035, 'Height': h}).outputs[0])); return m
+    n.out(n.bsdf(Base_Color=c, Roughness=n.rng(st, .3, .7, .86, .66), Metallic=.05, Normal=n('ShaderNodeBump', {'Strength': .55, 'Distance': .0035, 'Height': h}).outputs[0])); return m
 def linermat():
-    """augmentor liner: tan-grey, a ring every few centimetres, rows of cooling holes"""
+    """augmentor liner: brown, a ring every few centimetres, rows of cooling holes"""
     m, n = new('F16 Augmentor liner'); M = n.math; P = n.attr('P0', 1); u, s = nzuv(n, P); st = n.noise(P, 1., 6., (12., 1.2, 12.)); ro = M('FLOOR', M('DIVIDE', s, .0220)); a = M('SUBTRACT', M('FRACT', M('ADD', M('MULTIPLY', u, 10.), M('MULTIPLY', ro, .5))), .5); e = M('MULTIPLY', M('SUBTRACT', M('FRACT', M('DIVIDE', s, .0220)), .5), 1.1); ho = n.rng(M('ADD', M('MULTIPLY', a, a), M('MULTIPLY', e, e)), .040, .075)
-    c = n.scale((.205, .175, .140), n.rng(st, .3, .7, .55, 1.2)); c = n.mix(M('SUBTRACT', 1., ho), c, (.006, .006, .006)); n.out(n.bsdf(Base_Color=c, Roughness=.6, Metallic=.4)); return m
+    c = n.scale((.270, .190, .125), n.rng(st, .3, .7, .60, 1.2)); c = n.mix(M('SUBTRACT', 1., ho), c, (.020, .015, .012)); n.out(n.bsdf(Base_Color=c, Roughness=.7, Metallic=.1)); return m
 def flicker(n, P, stretch, det, rate):
     q = n('ShaderNodeVectorMath', {0: P, 1: stretch}, operation='MULTIPLY').outputs[0]; x = n('ShaderNodeTexNoise', {'Vector': q, 'Scale': 1., 'Detail': det, 'Roughness': .58}, noise_dimensions='4D'); d = x.inputs['W'].driver_add('default_value').driver; d.type = 'SCRIPTED'; d.expression = f'frame * {rate}'; return x.outputs[0]
 def adds(n, c, k):
