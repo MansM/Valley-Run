@@ -22,13 +22,13 @@
   {"group": "radio", "scene": "hookup", "at": 13.7, "file": "game/export/sound/radio/04 cleared.wav", "gain": 0, "text": "Cleared contact."},
   {"group": "radio", "scene": "hookup", "at": 16.6, "file": "game/export/sound/radio/05 ten.wav", "gain": 0, "text": "Forward ten."},
   {"group": "radio", "scene": "hookup", "at": 18.7, "file": "game/export/sound/radio/06 five.wav", "gain": 0, "text": "Five."},
-  {"group": "radio", "scene": "hookup", "at": 20.4, "file": "game/export/sound/radio/07 three.wav", "gain": 0, "text": "Three. Two. One."},
-  {"group": "radio", "scene": "hookup", "at": 24.4, "file": "game/export/sound/radio/08 contact 1.wav", "gain": 0, "text": "Contact."},
-  {"group": "radio", "scene": "hookup", "at": 25.5, "file": "game/export/sound/radio/09 contact 2.wav", "gain": 0, "text": "Contact."},
-  {"group": "radio", "scene": "hookup", "at": 29.5, "file": "game/export/sound/radio/10 how much.wav", "gain": 0, "text": "You're taking fuel. How much today?"},
-  {"group": "radio", "scene": "hookup", "at": 32.2, "file": "game/export/sound/radio/11 top-off.wav", "gain": 0, "text": "Top-off, please."},
-  {"group": "radio", "scene": "hookup", "at": 40.6, "file": "game/export/sound/radio/12 disconnect.wav", "gain": 0, "text": "Raven one one, disconnect."},
-  {"group": "radio", "scene": "hookup", "at": 43.7, "file": "game/export/sound/radio/13 clear.wav", "gain": 0, "text": "Disconnect. You're clear to the right. Fly safe."},
-  {"group": "radio", "scene": "hookup", "at": 47.6, "file": "game/export/sound/radio/14 thanks.wav", "gain": 0, "text": "Thanks for the gas."}
+  {"group": "radio", "scene": "hookup", "at": 20.6, "file": "game/export/sound/radio/07 three.wav", "gain": 0, "text": "Three. Two. One."},
+  {"group": "radio", "scene": "hookup", "after": "contact", "at": 0.27, "file": "game/export/sound/radio/08 contact 1.wav", "gain": 0, "text": "Contact."},
+  {"group": "radio", "scene": "hookup", "after": "contact", "at": 1.4, "file": "game/export/sound/radio/09 contact 2.wav", "gain": 0, "text": "Contact."},
+  {"group": "radio", "scene": "hookup", "after": "contact", "at": 5.4, "file": "game/export/sound/radio/10 how much.wav", "gain": 0, "text": "You're taking fuel. How much today?"},
+  {"group": "radio", "scene": "hookup", "after": "contact", "at": 8.1, "file": "game/export/sound/radio/11 top-off.wav", "gain": 0, "text": "Top-off, please."},
+  {"group": "radio", "scene": "hookup", "after": "letgo", "at": -0.35, "file": "game/export/sound/radio/12 disconnect.wav", "gain": 0, "text": "Raven one one, disconnect."},
+  {"group": "radio", "scene": "hookup", "after": "letgo", "at": 2.2, "file": "game/export/sound/radio/13 clear.wav", "gain": 0, "text": "Disconnect. You're clear to the right. Fly safe."},
+  {"group": "radio", "scene": "hookup", "after": "letgo", "at": 6.2, "file": "game/export/sound/radio/14 thanks.wav", "gain": 0, "text": "Thanks for the gas."}
  ]
 }

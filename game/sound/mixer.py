@@ -178,7 +178,9 @@ def cues(names, starts, n, desk=DESK):
     T = {}; own = lambda q: re.sub('_sdr$', '', q)
     for q in desk['cues']:
         if not desk['groups'][q['group']]['on'] or q['scene'] not in map(own, names): continue
-        f = q['file'] if os.path.isabs(q['file']) else os.path.join(os.path.dirname(G), q['file']); w = WAVE(f.replace('\\', '/'))[0]*db(q.get('gain', 0)+desk['groups'][q['group']]['gain']); a = round((starts[[own(z) for z in names].index(q['scene'])]+q['at'])*SR); m = min(len(w), n-a); y = T.setdefault(q['group'], np.zeros((n, 6), np.float32))
+        own_t = 0.          # 'after': the moment counts from an event of the scene (contact, letgo), so a call stays with the picture when the cut changes
+        if q.get('after'): sc = Scene(next(z for z in names if own(z) == q['scene'])); own_t = next(np.searchsorted(sc.film, np.searchsorted(sc.t, t))/FPS for t, n, *_ in sc.single if n == '!'+q['after'])
+        f = q['file'] if os.path.isabs(q['file']) else os.path.join(os.path.dirname(G), q['file']); w = WAVE(f.replace('\\', '/'))[0]*db(q.get('gain', 0)+desk['groups'][q['group']]['gain']); a = round((starts[[own(z) for z in names].index(q['scene'])]+own_t+q['at'])*SR); m = min(len(w), n-a); y = T.setdefault(q['group'], np.zeros((n, 6), np.float32))
         if m > 0 and q['group'] == 'music': y[a:a+m, :2] += w[:m]*.8; y[a:a+m, 4:] += w[:m]*.3
         elif m > 0: y[a:a+m, 2] += w[:m].mean(1)
     return T
