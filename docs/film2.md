@@ -11,20 +11,21 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | D Hook-up | done; second version, more like a cinema film |
 | *Show the owner pictures and clips of A to D, wait for approval* | approved on 31 December 2026: make the rest in the same style, "don't forget the take-off" |
 | D2 Take-off, climb, first sight of the tanker | done, 33 s; since rough cut 4 the pilot runs the engine up against the wheel brakes, lets go and lights the afterburner at once (owner's wish) |
-| E Boom operator, breakaway | |
+| E Boom operator, breakaway | done, in the refuelling |
 | F Light: low sun, dusk; valley and landing filmed | done, sent to the owner as "rough cut 1" (all four scenes, 2:20, no sound) |
-| G The film as a programme in the game | |
-| H Sound and radio | |
-| I Recording the whole film | |
-| J Docs | |
+| G The film as a programme in the game | to be talked over first, see "To do" |
+| H Sound and radio | engine and radio in the cut, to be judged; the other groups are made but switched off |
+| I Recording the whole film | the settings for YouTube are built in; to be done when the cut is approved: film `takeoff`, `hookup`, `river` and `landing` in `game/test/` at 3840x1608 (they are written for HDR), then `mixer.py film` |
+| J Docs | kept up to date with every commit |
 
-**Next step:** what the owner says about `renders/check game/whole film, rough cut 4, engine and radio, full size.mp4` (engine with the real whistle, run-up on the brakes, radio). Then the next group of the sound (H2 to H6), one at a time. Meanwhile the points under "To do", Picture.
+**Next step:** what the owner says about `renders/check game/whole film, rough cut 7, small.mp4` and `... full size.mp4` (thunder in flight, whistle only on the ground, new exhaust, receptacle with close-ups, hot air, cockpit with soft shadows). Then the next group of the sound (H2 to H6), one at a time. Meanwhile the points under "To do", Picture.
 **Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
 ## To do
 Picture
 - [x] **Receptacle for the boom on the F-16** (asked for by the owner on 31 December 2026): opening with a door that turns down and becomes the ramp, slanted back wall with the hole, latches, lamps, white guide lines and serial number, after a DVIDS photo of an F-16C from above ("Refueling the F-16"). The nozzle of the boom is finer. New shots: it searches over the skin, slides over the door into the hole, and leaves it again. Still an estimate: all sizes, taken from that photo with the nozzle as the ruler.
-- [ ] Shadows in creases and corners in the cockpit textures (red channel of `*_orm.png`); the hood above the panel is too light in direct sun.
+- [x] Shadows in creases and corners in the cockpit textures: a pass of its own in `bake.py` (`SHADE`), laid over colour and gloss in `ue_import.py`. Compared from the same places before and after: better.
+- [ ] The hood above the panel is still a little light in direct sun.
 - [x] Exhaust without afterburner: was a black hole (owner). Compared with photos of F-16s with an F100 engine (a Belgian one straight from behind, f-16.net "Engine details", picture aaj; one on a stand from the side): the flaps inside are evenly sand-coloured to orange-brown with darker seals in between, not black with pale spots. Repainted (`innermat`, `linermat` in `airframe.py`), and lit by a window of light in the opening that looks forward (`Nozzle daylight` in `VRJet`, command `nozzle`), so it gets darker inwards by itself. A dull red deep inside at high power (`Nozzle ember`). The nozzle moves: 35 % open at idle, 10 % at the run-up, 100 % with the afterburner.
 - [x] Hot air behind the engine (`M_Heat`, command `heat`): a trembling blur of what lies behind it, after YouTube m06uWM_tABM at 0:17, where lamps dissolve into boiling blobs. How far a point moves depends on how far it is behind the hot air (1 - Z/D): the wing right behind it only trembles, trees and lamps in the distance boil. Without that the wing dissolved into streaks; bending the picture (refraction) looked like broken glass. Only from 15 m away, and hardly any at speed.
 - [ ] Tyre smoke at touchdown: no usable film of an F-16 found so far, so left out.
@@ -232,5 +233,6 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - The AI pilot closed the throttle in the air if `land -` came in the same moment as the start; fixed in `Runway`.
 - 11:35, rough cut 2 after the owner's remarks: the shot between the clouds is out; no more wobbling (the AI pilot corrected too late at high speed: now `RollTo` and `Climb` in `VRJet`, numbers searched in `game/test/test_calm.py`; the same fault was in the roll away from the tanker, and the nose dropped too fast after landing). `test_calm.py <scene>` finds wobbling in a filmed scene: run it on every scene before sending.
 - Speed in the valley: 24 m over the water instead of 60, wide lenses, cameras low, short shots, and the longest exposure (`shutter 1`; before, the smear was cut off at 3 % of the width). At 265 m/s and more the AI pilot hits the ground in the bends.
-- 11:45, rough cut 3: the cockpit looked like a computer game (owner). Compared with the Blender film: two helper lamps without shadows lit it flat, the lens was too wide (80 degrees), the black paint shone in the sun. In films now `cabin 0` (only real light; .3 for the fuel gauge), 56 to 60 degrees, paint with a specular of .2, HUD symbols 6 instead of 9. **Still open:** the baked textures hold no shadows in creases and corners (the red channel of `*_orm.png` is empty), so buttons sit flat on the panel, as soon as light falls on it; bake it in `game/models/bake.py` (panel, sides, cockpit). The hood above the panel is still a little too light in direct sun.
+- 11:45, rough cut 3: the cockpit looked like a computer game (owner). Compared with the Blender film: two helper lamps without shadows lit it flat, the lens was too wide (80 degrees), the black paint shone in the sun. In films now `cabin 0` (only real light; .3 for the fuel gauge), 56 to 60 degrees, paint with a specular of .2, HUD symbols 6 instead of 9. **Then still open, done in rough cut 7:** the baked textures held no shadows in creases and corners (the red channel of `*_orm.png` is empty), so buttons sit flat on the panel, as soon as light falls on it; bake it in `game/models/bake.py` (panel, sides, cockpit). The hood above the panel is still a little too light in direct sun.
 - Neighbouring shots showed the jet driving to different sides; the view from the cockpit now stands between them. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 14:20, rough cut 7: picture and sound of the owner's remarks about rough cut 4 to 6. Lesson about the exhaust: the light was not the fault but the colour; a look at two real photos settled in minutes what three rounds of turning up lamps had not.
