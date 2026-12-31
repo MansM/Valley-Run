@@ -47,6 +47,8 @@ def py(script, *a):
 def test(script, *a):
     """plays a test script (game/test/*.txt) in the game without the editor's windows, 60 pictures a second of game time; results in game/Saved/Test"""
     res = next((q for q in a if q[0].isdigit() and 'x' in q), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
+    for n in ('log.csv', 'scene.csv', 'sound.csv'):          # old results must not pass for new ones if this run is stopped
+        f = os.path.join(ROOT, 'game', 'Saved', 'Test', os.path.splitext(os.path.basename(script))[0], n); os.path.exists(f) and os.remove(f)
     world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *([f'-VRFfmpeg={shutil.which("ffmpeg")}'] if shutil.which('ffmpeg') else []), *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
 def package(*a):
     """a folder that runs on its own: renders/Valley Run game. The first time takes long, because every material is compiled for it"""
