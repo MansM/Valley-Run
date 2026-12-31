@@ -17,13 +17,14 @@
 #include "UnrealClient.h"
 #include "VRJet.h"
 #include "VRSound.h"
+#include "VRTanker.h"
 
 AVRMode::AVRMode() { DefaultPawnClass = AVRJet::StaticClass(); HUDClass = AVRHud::StaticClass(); PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.bTickEvenWhenPaused = true; }
 void AVRMode::BeginPlay()
 {
 	Super::BeginPlay(); FString F; if (!FParse::Value(FCommandLine::Get(), TEXT("VRTest="), F)) return; FString T; if (!FFileHelper::LoadFileToString(T, *F)) { UE_LOG(LogTemp, Error, TEXT("VR: no test script %s"), *F); return; }
 	TArray<FString> L; T.ParseIntoArrayLines(L); for (const FString& S : L) { FString A = S; int C; if (A.FindChar('#', C)) A.LeftInline(C); TArray<FString> W; A.ParseIntoArrayWS(W); if (W.Num() < 2) continue; FLine Q; Q.T = FCString::Atod(*W[0]); Q.What = W[1]; for (int I = 2; I < W.Num(); I++) Q.V.Add(W[I]); Script.Add(Q); }
-	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("sink,t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms\n");
+	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("sink,t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms,tank_x,tank_y,tank_z,tank_heading,tank_bank\n");
 }
 void AVRMode::Do(const FLine& L, AVRJet* J)
 {
@@ -32,9 +33,9 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	else if (W == TEXT("start")) J->StartAt(int(V(0))); else if (W == TEXT("cam")) { J->CamAz = V(0); J->CamEl = V(1); J->CamDist = V(2); } else if (W == TEXT("look")) { J->CamAz = V(0); J->CamEl = V(1); J->CamDist = 0; } else if (W == TEXT("fov")) { J->Fov = V(0); J->Chase->SetFieldOfView(float(V(0))); } else if (W == TEXT("up")) I.Up = V(0); else if (W == TEXT("down")) I.Down = V(0);
 	else if (W == TEXT("place")) { FStart S; S.Name = TEXT("Test"); S.X = V(0); S.Y = V(1); S.Z = V(2); S.Heading = V(3); S.Speed = V(4); S.Gear = V(5) > 0; J->Starts.Add(S); J->StartAt(J->Starts.Num()-1); } else if (W == TEXT("console")) { FString C = FString::Join(L.V, TEXT(" ")); if (APlayerController* Pc = GetWorld()->GetFirstPlayerController()) Pc->ConsoleCommand(C); }
 	else if (W == TEXT("auto")) { J->Auto = V(0); J->AutoSpeed = V(1); J->Task = V(0) > 0 ? AVRJet::ETask::Route : AVRJet::ETask::None; if (V(0) <= 0) I.Pitch = I.Roll = 0; }
-	else if (W == TEXT("track") || W == TEXT("mount"))
+	else if (W == TEXT("track") || W == TEXT("mount") || (W == TEXT("tanker") && J->Tanker))
 	{
-		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W == TEXT("mount"); FreeAs = M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
+		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
 	}
 	else if (W == TEXT("record")) { Record = L.V.Num() && L.V[0] != TEXT("-") ? L.V[0] : FString(); Frame = 0; } else if (W == TEXT("hud")) NoWords = V(0) <= 0;
 	else if (W == TEXT("menu")) { Menu.Begun = V(0) > 0; J->Outside(true); OpenMenu(J, true); }
@@ -66,6 +67,7 @@ void AVRMode::MenuKeys(AVRJet* J, APlayerController* C)
 void AVRMode::FreeCamera(AVRJet* J, float Dt)
 {
 	if (!Free || FreeAs == EFree::Off || FreeAs == EFree::Still) return;
+	if (FreeAs == EFree::Tanker) { const FTransform M = J->Tanker->GetActorTransform(); const FVector A = M.TransformPosition(FVector(FreeA.Y, FreeA.X, FreeA.Z)*100), B = M.TransformPosition(FVector(FreeB.Y, FreeB.X, FreeB.Z)*100); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, FVector::UpVector).ToQuat()); return; }
 	if (FreeAs == EFree::Mount) { const FTransform M = J->Model->GetComponentTransform(); const FVector A = M.TransformPosition(VR::Model(FreeA.X, FreeA.Y, FreeA.Z)), B = M.TransformPosition(VR::Model(FreeB.X, FreeB.Y, FreeB.Z)), Up = M.TransformVector(FVector::UpVector).GetSafeNormal(); Free->SetActorLocationAndRotation(A, FRotationMatrix::MakeFromXZ(B-A, Up).ToQuat()); return; }
 	// somebody with a camera: looks a little ahead of the jet, never quite still
 	const FVector A = VR::World(FreeA), To = J->GetActorLocation()+VR::World(J->Jet.Velocity())*.05; Aim = Aim.IsZero() ? To : FMath::Lerp(Aim+VR::World(J->Jet.Velocity())*Dt, To, 1-FMath::Exp(-Dt/.12f)); const double T = Time; const FVector Sh(FMath::PerlinNoise1D(float(T*1.7))*.12, FMath::PerlinNoise1D(float(T*1.3+9))*.12, FMath::PerlinNoise1D(float(T*1.9+20))*.10); Free->SetActorLocationAndRotation(A, ((Aim-A).GetSafeNormal()+Sh*.03).Rotation());
@@ -78,8 +80,8 @@ void AVRMode::Tick(float Dt)
 	while (Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J);
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
 	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); }
-	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos();
-	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000);
+	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos(), Tk = J->Tanker ? J->Tanker->Pos : FVector::ZeroVector;
+	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000, Tk.X, Tk.Y, Tk.Z, J->Tanker ? J->Tanker->Heading : 0., J->Tanker ? J->Tanker->Bank : 0.);
 	Time += Dt; FreeCamera(J, Dt);
 }
 

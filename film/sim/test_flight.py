@@ -1,7 +1,7 @@
 """Checks the flights of the film's pilot (step 2 of docs/plan.md) and draws build/flight/flight.png.   python film/sim/test_flight.py
 Needs film/flight.npz from pilot.py. Version 13 is only read here to compare."""
 import math, os, subprocess, sys, time, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]; import folders
 import pilot as P, graph, version13 as F, route as R, scene as S, terrain3 as T; from jet import DT
 OUT = os.path.join(os.path.dirname(ROOT_), 'build', 'flight'); BAD = []; FOREST = {}; D = np.load(P.OUT); SB = P.SB
 def check(ok, what, value): print(f'{"ok  " if ok else "FAIL"}  {what:74} {value}'); ok or BAD.append(what)

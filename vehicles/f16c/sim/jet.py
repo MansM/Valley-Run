@@ -1,7 +1,7 @@
 """Python's door to the aircraft in jet.c.   j = Jet(speed=250); out = j.step(pitch=.3, roll=0., yaw=0., throttle=.8)
 Every number of a run: j.fly(seconds, pilot) with pilot(t, out) -> (pitch, roll, yaw, throttle); gives a dict of arrays."""
 import ctypes as C, os, sys, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path.append(ROOT_); import cc
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE))); sys.path.append(os.path.join(ROOT, 'film')); import cc
 DT = 1/480.
 def _s(name, words, **arrays):
     return type(name, (C.Structure,), dict(_fields_=[(w, C.c_double*arrays[w] if w in arrays else C.c_double) for w in words.split()]))

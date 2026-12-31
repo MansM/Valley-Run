@@ -1,7 +1,7 @@
 """Does the landing gear fold without going through its doors or the belly? python game/test/test_fold.py
-Uses the finished models (game/export) and the same movements as AVRJet::Gear(); all numbers come from places() in game/models/gear.py. It looks at everything that moves while a door is at least three quarters open; with the door nearly shut nobody can look in."""
+Uses the finished models (game/export/f16c) and the same movements as AVRJet::Gear(); all numbers come from places() in vehicles/f16c/gear/gear.py. It looks at everything that moves while a door is at least three quarters open; with the door nearly shut nobody can look in."""
 import json, math, os, struct, sys, numpy as np
-G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); E = os.path.join(G, 'export'); V = lambda a: np.array(a, float)
+G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); E = os.path.join(G, 'export', 'f16c'); V = lambda a: np.array(a, float)
 def mesh(p):
     """triangles of a glb in film axes (x right, y nose, z up)"""
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20+n]); d = b[28+n:]; out = []

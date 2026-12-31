@@ -11,20 +11,22 @@ Logs are in build/logs. A step that fails stops the build; run the same command 
 import glob, hashlib, json, os, subprocess, sys, time
 ROOT = os.path.dirname(os.path.abspath(__file__)); F = os.path.join(ROOT, 'film'); LOG = os.path.join(ROOT, 'build', 'logs'); STATE = os.path.join(ROOT, 'build', 'state.json')
 VENV = os.path.join(ROOT, '.venv'); VPY = os.path.join(VENV, 'Scripts', 'python.exe') if os.name == 'nt' else os.path.join(VENV, 'bin', 'python')
+J, K = '../vehicles/f16c/', '../vehicles/kc135r'                                                                                         # the F-16, the tanker
 CORE = ['cc.py', 'scene.py', 'scene2.py', 'route.py', 'terrain3.py']                                        # the shape of the valley
-FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'wing_bend.py', 'flight.py', 'fly_shots.py']       # the route, the flight, the cameras and the shot list
-# name: (what it is, needs, scripts it depends on, commands (folder, arguments), results). All paths are inside film/
+FLIGHT = CORE+['shots.py', 'shots2.py', 'shots3.py', 'f16.py', 'film3.py', 'folders.py', J+'wing_bend.py', 'flight.py', 'fly_shots.py']       # the route, the flight, the cameras and the shot list
+# name: (what it is, needs, scripts it depends on, commands (folder, arguments), results). All paths start in film/
 STEPS = {
  'terrain':  ('where every boulder in the river lies', [], CORE, [('.', ['-c', 'import terrain3 as T; T.boulders()'])], ['boulders.npz']),
- 'flight':   ('the flight: the pilot flies the valley', [], CORE+['sim/jet.c', 'sim/jet.py', 'sim/pilot.py'], [('.', ['sim/pilot.py'])], ['flight.npz']),
+ 'flight':   ('the flight: the pilot flies the valley', [], CORE+['folders.py', J+'sim/jet.c', J+'sim/jet.py', 'sim/pilot.py'], [('.', ['sim/pilot.py'])], ['flight.npz']),
  'rocks':    ('boulders, cobbles and five ground textures', ['terrain'], CORE+['assets/rocks/*.py', 'assets/rocks/rk.c'], [('assets/rocks', ['rocks.py', 'all'])], ['assets/rocks/River rocks.blend', 'assets/rocks/tex/meta.json', 'assets/rocks/tex/forest_floor_hgt.png']),
  'trees':    ('nine kinds of trees and undergrowth', [], ['scene.py', 'assets/trees/*.py'], [('assets/trees', ['twigs.py']), ('assets/trees', ['trees.py', 'save'])], ['assets/trees/Valley trees.blend']),
  'river':    ('the simulated water', ['terrain'], CORE+['assets/river/*.py', 'assets/river/swe.c'], [('assets/river', ['simulate.py', 'coarse']), ('assets/river', ['simulate.py', 'fine']), ('assets/river', ['simulate.py', 'demo']), ('assets/river', ['demo.py', 'build', 'River.blend'])], ['assets/river/river_full.npz', 'assets/river/River.blend']),
- 'airframe': ('the F-16C Block 52', [], ['assets/airframe/*.py', 'wing_bend.py', 'fonts/*.ttf'], [('assets/airframe', ['airframe.py'])], ['assets/airframe/F-16C Block 52 airframe.blend']),
- 'cockpit':  ('cockpit, ejection seat, HUD', ['terrain', 'flight'], FLIGHT+['instruments.py', 'assets/cockpit/*.py', 'assets/cockpit/fonts/*.ttf', 'assets/airframe/airframe.py', 'assets/pilot/sdf.py', 'assets/pilot/throttle_shape.py'], [('assets/cockpit', ['ck_tex.py']), ('assets/cockpit', ['cockpit.py', 'build']), ('assets/cockpit', ['fit_front.py'])], ['assets/cockpit/F-16 cockpit.blend']),
- 'pilot':    ('pilot with simulated suit, helmet, mask, gloves', [], ['cc.py', 'scene.py', 'assets/pilot/*.py', 'assets/pilot/cloth.c', 'fonts/*.ttf'], [('assets/pilot', [s+'.py']) for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1')]+[('assets/pilot', ['pilot.py', '--save'])], ['assets/pilot/Fighter pilot.blend']),
+ 'airframe': ('the F-16C Block 52', [], [J+'airframe/*.py', J+'wing_bend.py', 'fonts/*.ttf'], [(J+'airframe', ['airframe.py'])], [J+'airframe/F-16C Block 52 airframe.blend']),
+ 'cockpit':  ('cockpit, ejection seat, HUD', ['terrain', 'flight'], FLIGHT+['instruments.py', J+'cockpit/*.py', J+'cockpit/fonts/*.ttf', J+'airframe/airframe.py', J+'pilot/sdf.py', J+'pilot/throttle_shape.py'], [(J+'cockpit', ['ck_tex.py']), (J+'cockpit', ['cockpit.py', 'build']), (J+'cockpit', ['fit_front.py'])], [J+'cockpit/F-16 cockpit.blend']),
+ 'pilot':    ('pilot with simulated suit, helmet, mask, gloves', [], ['cc.py', 'scene.py', J+'pilot/*.py', J+'pilot/cloth.c', 'fonts/*.ttf'], [(J+'pilot', [s+'.py']) for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1')]+[(J+'pilot', ['pilot.py', '--save'])], [J+'pilot/Fighter pilot.blend']),
+ 'tanker':   ('the KC-135R, with textures and Unreal files', [], [K+f'/kc135/{f}.py' for f in ('spec', 'meshlib', 'airframe', 'rig', 'texpaint')]+[K+'/blender/kc_blender.py', K+'/blender/export.py'], [(K, ['-m', 'kc135.texpaint', 'export/textures']), (K, ['blender/export.py', '--', '--blend'])], [K+f'/export/fbx/SK_KC135R_LOD{i}.fbx' for i in range(3)]+[K+'/export/kc135_tanker_data.json', K+'/export/KC135R.blend']),
  'bridge':   ('the cable-stayed bridge as its own file', [], CORE+['film3.py', 'bridge.py'], [('.', ['bridge.py', 'bridge'])], ['assets/bridge/Valley bridge.blend']),
- 'displays': ('HUD and instruments for every cockpit frame', ['terrain', 'flight', 'cockpit'], FLIGHT+['instruments.py', 'displays.py', 'assets/cockpit/live.py', 'assets/cockpit/ck_lib.py'], [('.', ['displays.py'])], ['live4k/hud_0315.png', 'live4k/live_0850.jpg']),
+ 'displays': ('HUD and instruments for every cockpit frame', ['terrain', 'flight', 'cockpit'], FLIGHT+['instruments.py', 'displays.py', J+'cockpit/live.py', J+'cockpit/ck_lib.py'], [('.', ['displays.py'])], ['live4k/hud_0315.png', 'live4k/live_0850.jpg']),
  'sound':    ('the rough sound track, stereo and 5.1', ['terrain', 'flight'], FLIGHT+['rig.py', 'instruments.py', 'sound.py', 'sound_geo.py'], [('.', ['sound_geo.py', '../build/geo.npz', '../build/geo.json']), ('.', ['sound.py', '../build/geo.npz', '../build/geo.json', '../renders/Valley run rough sound.wav', '.5'])], ['../renders/Valley run rough sound.wav', '../renders/Valley run rough sound 5.1.wav']),
 }
 def sha(name):
@@ -62,7 +64,7 @@ def build(names, force):
             if os.path.exists(os.path.join(F, p)): os.remove(os.path.join(F, p))
         with open(log, 'w', encoding='utf-8') as f:
             for d, a in STEPS[n][3]:
-                for q in ('tex', 'tex/tiles', 'cache', 'work', 't', 'r', 'st', 'wip'): d != '.' and os.makedirs(os.path.join(F, d, q), exist_ok=True)
+                for q in ('tex', 'tex/tiles', 'cache', 'work', 't', 'r', 'st', 'wip'): d not in ('.', K) and os.makedirs(os.path.join(F, d, q), exist_ok=True)
                 print('$', ' '.join(a), file=f, flush=True); t1 = time.time(); r = subprocess.run([py, *a], cwd=os.path.join(F, d), stdout=f, stderr=subprocess.STDOUT, env=env)
                 if r.returncode: f.flush(); print(f'\nFAILED: {" ".join(a)}\nLog: {log}\n'); print(''.join(open(log, encoding='utf-8', errors='replace').readlines()[-25:])); sys.exit(1)
                 print(f'          {" ".join(a)[:60]}  {time.time()-t1:.0f} s', flush=True)

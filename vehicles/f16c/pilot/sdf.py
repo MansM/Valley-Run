@@ -1,5 +1,5 @@
 """Signed distance helpers, marching cubes, remeshing and the C cloth solver bridge for the pilot."""
-import os as _os, sys as _sys; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); _sys.path.append(ROOT_); import cc
+import os as _os, sys as _sys; ROOT_ = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), 'film'); _sys.path.append(ROOT_); import cc
 import numpy as np, ctypes, os, subprocess
 from skimage import measure
 HERE = os.path.dirname(os.path.abspath(__file__)); CA = HERE+'/cache/'; os.makedirs(CA, exist_ok=True)

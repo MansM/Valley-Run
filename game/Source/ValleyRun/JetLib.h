@@ -1,4 +1,4 @@
-// The door to the aircraft of the film: film/sim/jet.c, the same source the film uses (JetLib.c compiles it). The structures must be the same as there; FJet::Check() compares their sizes at the start.
+// The door to the aircraft of the film: vehicles/f16c/sim/jet.c, the same source the film uses (JetLib.c compiles it). The structures must be the same as there; FJet::Check() compares their sizes at the start.
 #pragma once
 #include "CoreMinimal.h"
 struct FJetControls { double Pitch, Roll, Yaw, Throttle, GustRight, GustUp; };

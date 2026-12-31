@@ -1,5 +1,5 @@
 """Draws what the HUD and the lit instruments show, for every frame of the cockpit shots -> live4k/.   python displays.py"""
-import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE+'/assets/cockpit']; OUT = HERE+'/live4k'
+import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); OUT = HERE+'/live4k'
 from concurrent.futures import ProcessPoolExecutor
 def one(a):
     import instruments as IN, live; nm, i = a; st = IN.state(nm, i/24); f = IN.FIRST[nm]+i; live.hud(st, 8192, 2048).save(f'{OUT}/hud_{f:04d}.png')

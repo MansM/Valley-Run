@@ -2,7 +2,7 @@
 Published sizes: tyres 27.75 x 8.75 and 18 x 5.7 inches, wheelbase 4.0 m, track 2.37 m. Everything else is measured in the photo or fitted to the jet: ESTIMATE.
 How it folds, after films of real F-16s on jacks (watched, nothing taken over): the doors open first and stay wide open. A main leg is a triangle, a shock strut from the side of the body (A) and a lower strut from the belly (B) that meet at the axle (C). It turns
 about the line A-B forwards; the wheel stays upright between belly and door and tips over only at the end, hub upwards, struts below it. The nose leg turns about P backwards, its wheel turns flat at the end. The doors close last. The exact numbers were searched by
-computer so that nothing touches (game/test/test_fold.py checks it). The places where the wheels touch the ground are the same numbers as LEG in film/sim/jet.c.
+computer so that nothing touches (game/test/test_fold.py checks it). The places where the wheels touch the ground are the same numbers as LEG in sim/jet.c.
 Model space of the film: metres, +X right wing, +Y nose, +Z up. Legs hang free (no weight on them)."""
 import bpy, math, numpy as np
 from mathutils import Matrix, Quaternion, Vector

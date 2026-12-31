@@ -1,0 +1,4 @@
+# one whole round of the KC-135R, only for its course in log.csv: python game/test/read_tanker.py reads it. Small pictures are enough: game.py test game/test/tanker_round.txt 320x180
+0 start 4
+0 eye 0 -9000 3000  0 0 4000 60
+515 quit

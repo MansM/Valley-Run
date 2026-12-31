@@ -1,7 +1,7 @@
 """Air and water that react to the jet: wing-tip trails that stay in the air, mist over the wings under g, spray and wind marks on the river."""
 import os, bpy, math, numpy as np
 from mathutils import Vector, Matrix
-import scene as S, fly_shots as FS, wing_bend as WB
+import folders, scene as S, fly_shots as FS, wing_bend as WB
 TIP = 4.88, -4.08, .012
 def frame_value(n, expr='frame'):
     v = n('ShaderNodeValue'); d = v.outputs[0].driver_add('default_value').driver; d.type = 'SCRIPTED'; d.expression = expr; return v.outputs[0]

@@ -1,5 +1,5 @@
 /* The aircraft: flight computer, surfaces, engine, air forces, motion. One step function, no files, no global state, no Blender.
-   It only gets stick, pedals and throttle. It knows nothing about the valley, so a program (sim/pilot.py) or a player can fly it.
+   It only gets stick, pedals and throttle. It knows nothing about the valley, so a program (film/sim/pilot.py) or a player can fly it.
 
    World: metres, z up. Jet axes as everywhere in this project: +X right wing, +Y nose, +Z up. Angles that go out are in degrees.
    Signs that go out: bank + = right wing down, p + = rolling right, q + = nose up, r + = nose right, flaperon + = rolls right, tail + = nose down,

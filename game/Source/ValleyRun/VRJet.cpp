@@ -20,6 +20,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "VRLand.h"
 #include "VRSound.h"
+#include "VRTanker.h"
 
 static const double KT = 1.943844, FT = 3.28084; static const FVector EYE(0, 2.50, .865);
 static double Smooth(double A, double B, double X) { const double T = FMath::Clamp((X-A)/(B-A), 0., 1.); return T*T*(3-2*T); }
@@ -51,7 +52,7 @@ void AVRJet::ReadParts()
 	Live = NewObject<ULive>(this); Live->Setup(this); int N = 0, Lost = 0;
 	for (const TCHAR* Group : {TEXT("airframe"), TEXT("gear"), TEXT("panel"), TEXT("sides"), TEXT("cockpit"), TEXT("seat"), TEXT("pilot")})
 	{
-		const TSharedPtr<FJsonObject> O = Json(FString(Group)+TEXT(".json")); if (!O) continue;
+		const TSharedPtr<FJsonObject> O = Json(FString(TEXT("f16c/"))+Group+TEXT(".json")); if (!O) continue;
 		if (O->HasField(TEXT("_rail"))) { const TArray<double> R = Nums(O, TEXT("_rail")); for (int I = 0; I < 6 && I < R.Num(); I++) HandRail[I] = R[I]; }
 		{ const TArray<double> R = Nums(O, TEXT("_lamps")); for (int I = 0; I+2 < R.Num(); I += 3) LampAt.Add(VR::Model(R[I], R[I+1], R[I+2])); }
 		const TSharedPtr<FJsonObject>* Lg; if (O->TryGetObjectField(TEXT("_legs"), Lg)) for (int I = 0; I < 3; I++)
@@ -63,7 +64,7 @@ void AVRJet::ReadParts()
 		for (const auto& It : O->Values)
 		{
 			const FString Name(It.Key); if (Name.StartsWith(TEXT("_"))) continue; const TSharedPtr<FJsonObject> Q = It.Value->AsObject(); const TArray<double> L = Nums(Q, TEXT("loc")), R = Nums(Q, TEXT("quat")); const FString File = Q->GetStringField(TEXT("file"));
-			const FString Path = FString::Printf(TEXT("/Game/Jet/%s/%s.%s"), Group, *File, *File); FJetPart P; P.Loc = FVector(L[0], L[1], L[2]); P.Rest = VR::Model(R[0], R[1], R[2], R[3]); const TArray<TSharedPtr<FJsonValue>>* Ks; if (Q->TryGetArrayField(TEXT("keys"), Ks)) for (const auto& K : *Ks) P.Keys.Add(FName(*K->AsString()), NAME_None);
+			const FString Path = FString::Printf(TEXT("/Game/Vehicles/f16c/%s/%s.%s"), Group, *File, *File); FJetPart P; P.Loc = FVector(L[0], L[1], L[2]); P.Rest = VR::Model(R[0], R[1], R[2], R[3]); const TArray<TSharedPtr<FJsonValue>>* Ks; if (Q->TryGetArrayField(TEXT("keys"), Ks)) for (const auto& K : *Ks) P.Keys.Add(FName(*K->AsString()), NAME_None);
 			UObject* A = StaticLoadObject(UObject::StaticClass(), nullptr, *Path, nullptr, LOAD_Quiet|LOAD_NoWarn); UMeshComponent* C = nullptr; const FName Id = MakeUniqueObjectName(this, UMeshComponent::StaticClass(), FName(*File));
 			if (UStaticMesh* S = Cast<UStaticMesh>(A)) { P.Still = NewObject<UStaticMeshComponent>(this, Id); P.Still->SetStaticMesh(S); C = P.Still; }
 			else if (USkeletalMesh* K = Cast<USkeletalMesh>(A)) { P.Soft = NewObject<USkeletalMeshComponent>(this, Id); P.Soft->SetSkeletalMeshAsset(K); auto Bare = [](const FString& T) { FString R; for (TCHAR Ch : T) if (FChar::IsAlnum(Ch)) R.AppendChar(FChar::ToLower(Ch)); return R; }; for (auto& Kn : P.Keys) for (UMorphTarget* Mt : K->GetMorphTargets()) if (Mt && Bare(Mt->GetName()) == Bare(Kn.Key.ToString())) Kn.Value = Mt->GetFName(); P.Soft->SetForcedLOD(1); P.Soft->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; P.Soft->SetBoundsScale(3); C = P.Soft; }
@@ -93,17 +94,18 @@ void AVRJet::ReadWorld()
 		const TArray<double> P = Nums(O, TEXT("point")); if (P.Num() == 3) Point = FVector(P[0], P[1], P[2]); const TArray<double> B = Nums(O, TEXT("map")); if (B.Num() == 4) Live->MapBox = FVector4d(B[0], B[1], B[2], B[3]);
 	}
 	if (!Starts.Num()) { FStart S; S.Name = TEXT("Runway"); S.Gear = true; Starts.Add(S); S.Name = TEXT("In the air"); S.Z = 600; S.Speed = 200; S.Gear = false; Starts.Add(S); }
+	if (Tanker && Tanker->Ready()) { FStart S; S.Name = TEXT("Behind the KC-135R tanker, 15,000 ft"); S.Tanker = true; Starts.Add(S); }
 }
 void AVRJet::BeginPlay()
 {
-	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); ReadParts(); ReadWorld(); Sound = NewObject<UVRSound>(this); Sound->RegisterComponent(); Sound->Setup(this); StartAt(0); Outside(false);
+	Super::BeginPlay(); FJet::Check(); Land = Cast<AVRLand>(UGameplayStatics::GetActorOfClass(this, AVRLand::StaticClass())); if (!Land && GetWorld()->GetMapName().Contains(TEXT("Valley"))) Land = GetWorld()->SpawnActor<AVRLand>(); if (Land) { Tanker = GetWorld()->SpawnActor<AVRTanker>(); AddTickPrerequisiteActor(Tanker); } ReadParts(); ReadWorld(); Sound = NewObject<UVRSound>(this); Sound->RegisterComponent(); Sound->Setup(this); StartAt(0); Outside(false);
 	// first what stands on the ground, then the player's eyes
 	AddTickPrerequisiteActor(GetWorld()->GetFirstPlayerController());
 }
 void AVRJet::Say(const FString& T, double Sec) { Message = T; MessageTime = Sec; UE_LOG(LogTemp, Display, TEXT("VR: %s"), *T); }
 void AVRJet::StartAt(int Start)
 {
-	StartNow = (Start+Starts.Num()) % Starts.Num(); const FStart& S = Starts[StartNow]; const double Toe = 0; Jet = FJet(); Crashed = false; FuelLb = 6900; GMax = 1; InBurner = false; Tipped = 0; SBrakeOut = false; Down = false; LandI = 0; Pull = 0; ChaseNew = true; LookAz = LookEl = 0; (void)Toe;
+	StartNow = (Start+Starts.Num()) % Starts.Num(); FStart S = Starts[StartNow]; if (S.Tanker) { Tanker->Reset(); const FVector P = Tanker->Behind(260, 35); S.X = P.X; S.Y = P.Y; S.Z = P.Z; S.Heading = Tanker->Heading; S.Speed = AVRTanker::SPEED; } const double Toe = 0; Jet = FJet(); Crashed = false; FuelLb = 6900; GMax = 1; InBurner = false; Tipped = 0; SBrakeOut = false; Down = false; LandI = 0; Pull = 0; ChaseNew = true; LookAz = LookEl = 0; (void)Toe;
 	Jet.P.Mass = 12100;
 	if (S.Speed <= 0)
 	{
@@ -198,6 +200,7 @@ void AVRJet::Touch(const FVector& Was)
 		if (OnGround && I >= 3 && I <= 5 && Hit < 4) { Shake = 1; if (MessageTime <= 0) Say(TEXT("Tail strike"), 1.5); continue; }
 		Crash(H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) ? TEXT("Into the water") : TEXT("Crashed")); return;
 	}
+	if (Tanker && FVector::DistSquared(P, Tanker->Pos) < 40.*40) for (const FVector& Q : Pt) for (int K = 0; K < 3; K++) if (Tanker->Hits(FMath::Lerp(Was, P, K/3.)+Jet.ToWorld(Q-FVector(0, Jet.Cg(), 0)))) { Crash(TEXT("Into the tanker")); return; }
 	if (AglM < 45 && Land) for (int I : {0, 2, 5, 7, 8}) for (int K = 0; K < 3; K++) if (Land->HitsTree(FMath::Lerp(Was, P, K/3.)+Jet.ToWorld(Pt[I]-FVector(0, Jet.Cg(), 0)))) { Crash(TEXT("Into the trees")); return; }
 	for (int I = 0; I < 3; I++) if (Jet.G.Off[I] == 0 && Jet.G.Sink[I] > 6.5) { Crash(TEXT("Landed too hard: the gear broke")); return; }
 	if (OnGround && FMath::Abs(Jet.O.Bank) > 50) Crash(TEXT("Rolled over"));
@@ -229,7 +232,7 @@ void AVRJet::Animate(double Dt)
 	const double Da = O.Flaperon, De = O.Tail, Dd = O.DTail, Lef = O.Lef, Dr = G.Droop;
 	Turn(TEXT("Flaperon R"), R(-Da+Dr, X)); Turn(TEXT("Flaperon L"), R(Da+Dr, X)); Turn(TEXT("Stabilator R"), R(De-Dd, X)); Turn(TEXT("Stabilator L"), R(De+Dd, X)); Turn(TEXT("Rudder"), R(O.Rudder, X)); Turn(TEXT("Leading-edge flap R"), R(-Lef, X)); Turn(TEXT("Leading-edge flap L"), R(-Lef, X));
 	for (const TCHAR* S : {TEXT("R"), TEXT("L")}) { Turn(*FString::Printf(TEXT("Speed brake upper %s"), S), R(-G.SBrake, X)); Turn(*FString::Printf(TEXT("Speed brake lower %s"), S), R(G.SBrake, X)); }
-	// wings bend with the load like a spring that calms down (film/wing_bend.py), and tremble at a high angle of attack
+	// wings bend with the load like a spring that calms down (vehicles/f16c/wing_bend.py), and tremble at a high angle of attack
 	auto F = [](double Q) { return .0254*(.49381+2.2938*Q+.10467*Q*Q-.023238*Q*Q*Q); }; auto Lift = [&](double N) { const double Hi = (F(5.7)-F(5.2))/.5, Lo = (F(.5)-F(0))/.5; return N > 5.7 ? F(5.7)+Hi*(N-5.7) : N < 0 ? F(0)+Lo*N : F(N); };
 	const double Pd = (O.P-WasP)/Dt; WasP = O.P; const double Lag = FM::Clamp(.10*Pd/1000, -.5, .5), C = OnGround ? Lift(-.4)/Lift(5) : Lift(O.G)/Lift(5), Bf = FM::Clamp((O.Alpha-8.5)/6.5, 0., 1.)*(OnGround ? 0 : 1), W0 = 2*PI*6; int N = FM::Max(1, FM::CeilToInt(Dt*240));
 	for (int I = 0; I < N; I++) { const double H = Dt/N; BendVR += (W0*W0*(C+Lag-BendR)-2*.07*W0*BendVR)*H; BendR += BendVR*H; BendVL += (W0*W0*(C-Lag-BendL)-2*.07*W0*BendVL)*H; BendL += BendVL*H; } BendR = FM::Clamp(BendR, -1.5, 3.); BendL = FM::Clamp(BendL, -1.5, 3.);
@@ -254,7 +257,7 @@ void AVRJet::Animate(double Dt)
 		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
 }
 
-// ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in game/models/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
+// ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in vehicles/f16c/gear/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows
 void AVRJet::Put(const FString& Name, const FVector& Loc, const FQuat& Q) { if (FJetPart* P = Parts.Find(Name)) P->Get()->SetRelativeLocationAndRotation(Loc, Q); }
 void AVRJet::Gear()
 {

@@ -1,5 +1,5 @@
 """Materials. Principled based, one output each, procedural or packed-image driven."""
-import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import os as _os; ROOT_ = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), 'film')
 import bpy, numpy as np
 import sys; sys.path.insert(0, ROOT_)
 class N:

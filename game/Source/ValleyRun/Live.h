@@ -1,4 +1,4 @@
-// What is lit up in the cockpit, drawn for every frame from the flight. The same symbols, sizes and places as film/assets/cockpit/live.py, where they are explained
+// What is lit up in the cockpit, drawn for every frame from the flight. The same symbols, sizes and places as vehicles/f16c/cockpit/live.py, where they are explained
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/Font.h"

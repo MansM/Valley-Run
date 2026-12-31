@@ -2,7 +2,7 @@
    python cockpit.py build            -> 'F-16 cockpit.blend'
    python cockpit.py <width> <samples> view,view  -> st/<view>.png
 Collections: F16_Cockpit, F16_Seat, both parented to the empty 'F-16 cockpit'. Objects HUD_Glass and HUD_Symbols are separate."""
-import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import os as _os; ROOT_ = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), 'film')
 import bpy, sys, os, math, time, numpy as np, addon_utils
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, ROOT_]
 from ck_lib import *; import ck_lib, ck_tex, live, grips as GP

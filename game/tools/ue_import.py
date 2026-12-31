@@ -1,6 +1,6 @@
-"""Runs inside Unreal (python game/game.py py game/tools/ue_import.py [group ...]): brings game/export into the project. Models as Nanite or, with shape keys, as skeletal meshes; textures; materials."""
+"""Runs inside Unreal (python game/game.py py game/tools/ue_import.py [group ...]): brings the F-16 (game/export/f16c) into the project; the other ue_*.py scripts use its helpers. Models as Nanite or, with shape keys, as skeletal meshes; textures; materials."""
 import unreal as U, glob, json, os, shutil, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.dirname(HERE); EXP = os.path.join(GAME, 'export'); FILM = os.path.join(os.path.dirname(GAME), 'film'); DATA = os.path.join(GAME, 'Content', 'Data')
+HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.dirname(HERE); EXP = os.path.join(GAME, 'export'); F16 = os.path.join(os.path.dirname(GAME), 'vehicles', 'f16c'); EJ = os.path.join(EXP, 'f16c'); DATA = os.path.join(GAME, 'Content', 'Data')
 EA = U.EditorAssetLibrary; AT = U.AssetToolsHelpers.get_asset_tools(); ME = U.MaterialEditingLibrary; T0 = time.time()
 def log(*a):
     t = 'IMPORT %6.1fs %s' % (time.time()-T0, ' '.join(map(str, a))); U.log(t)
@@ -16,7 +16,7 @@ def texture(path, dest, kind, size=None):
     if not t: log('NOT IMPORTED', path); return None
     t.set_editor_property('srgb', kind in ('colour', 'glow')); C = U.TextureCompressionSettings; t.set_editor_property('compression_settings', {'normal': C.TC_NORMALMAP, 'mask': C.TC_MASKS, 'grey': C.TC_GRAYSCALE}.get(kind, C.TC_BC7 if kind == 'colour' else C.TC_DEFAULT)); t.set_editor_property('lod_group', U.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if kind == 'normal' else U.TextureGroup.TEXTUREGROUP_WORLD); t.set_editor_property('mip_gen_settings', U.TextureMipGenSettings.TMGS_SHARPEN1 if kind == 'colour' else U.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
     if size: t.set_editor_property('max_texture_size', size)
-    if '/Jet/' in dest: t.set_editor_property('never_stream', True)          # always sharp in the cockpit
+    if dest.startswith('/Game/Vehicles/f16c/'): t.set_editor_property('never_stream', True)          # always sharp in the cockpit
     EA.save_loaded_asset(t); return t
 # ------------------------------------------------------------------ materials
 class Mat:
@@ -55,7 +55,7 @@ class Mat:
         for q in u: ME.set_base_material_usage(s.m, getattr(U.MaterialUsage, 'MATUSAGE_'+q))
 def baked(group):
     """the material of a baked group"""
-    d = f'/Game/Jet/{group}'; e = os.path.join(EXP, group, f'{group}_e.png'); T = {k: texture(os.path.join(EXP, group, f'{group}_{k}.png'), d, v) for k, v in (('bc', 'colour'), ('n', 'normal'), ('orm', 'mask')) if os.path.exists(os.path.join(EXP, group, f'{group}_{k}.png'))}
+    d = f'/Game/Vehicles/f16c/{group}'; e = os.path.join(EJ, group, f'{group}_e.png'); T = {k: texture(os.path.join(EJ, group, f'{group}_{k}.png'), d, v) for k, v in (('bc', 'colour'), ('n', 'normal'), ('orm', 'mask')) if os.path.exists(os.path.join(EJ, group, f'{group}_{k}.png'))}
     if len(T) < 3: raise SystemExit(f'{group}: textures are missing, only {sorted(T)} found. Bake it first (game.py build)')
     m = Mat(f'{d}/M_{group}', two_sided=True); m.usage('NANITE', 'SKELETAL_MESH', 'MORPH_TARGETS'); S = U.MaterialSamplerType; O = {}
     if 'bc' in T: O['colour'] = (m('TextureSample', texture=T['bc'], sampler_type=S.SAMPLERTYPE_COLOR), 'RGB')
@@ -65,7 +65,7 @@ def baked(group):
     return m.out(**O), T
 def specials():
     """glass, HUD symbols, live displays, flames"""
-    d = '/Game/Jet/special'; B = U.BlendMode; SH = U.MaterialShadingModel; R = {}; TL = U.TranslucencyLightingMode
+    d = '/Game/Vehicles/f16c/special'; B = U.BlendMode; SH = U.MaterialShadingModel; R = {}; TL = U.TranslucencyLightingMode
     # HUD symbols: focused at infinity. Which symbol a point of the glass shows depends only on the direction the eye looks through it (film/rig.py)
     m = Mat(d+'/M_HudSymbols', blend_mode=B.BLEND_ADDITIVE, shading_model=SH.MSM_UNLIT, two_sided=False, translucency_pass=U.MaterialTranslucencyPass.MTP_AFTER_MOTION_BLUR); m.usage('SKELETAL_MESH')
     cam, pos = m('CameraPositionWS'), m('WorldPosition'); P = {k: m('VectorParameter', parameter_name=k, default_value=U.LinearColor(*v, 0)) for k, v in (('Right', (0, 1, 0)), ('Nose', (1, 0, 0)), ('Up', (0, 0, 1)))}
@@ -85,10 +85,10 @@ def specials():
     m = Mat(f'{d}/M_Collar', two_sided=True); m.usage('NANITE'); R['Collar'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.17, .18, .115, 1)), rough=.92)
     # landing lights: a beam, so they are very bright seen from the front and much weaker from the side
     m = Mat(f'{d}/M_GearWhite'); m.usage('NANITE'); R['GearWhite'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.6, .62, .64, 1)), rough=.08, glow=m.code('float c = saturate(dot(V, N)); return float3(1., .95, .86)*G*(.12+pow(c, 10.));', 3, V=m('CameraVectorWS'), N=m('PixelNormalWS'), G=m('ScalarParameter', parameter_name='Glow', default_value=0.)))
-    m = Mat(d+'/M_Rwr', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); p = os.path.join(FILM, 'assets', 'cockpit', 'tex', 'rwr.png')
-    if os.path.exists(p): t = texture(p, '/Game/Jet/live', 'colour'); q = m('TextureSample', {'UVs': m('TextureCoordinate', coordinate_index=1)}, texture=t, sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Rwr'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .008, 1)), rough=.28, glow=m('Multiply', {'A': (q, 'RGB'), 'B': m('Constant', r=2.5)}))
-    # afterburner: the layers, colours and formulas of the film (flame(), glow() and materials() in film/assets/airframe/airframe.py). Light only, added to what is behind it. t = along a layer, 0 at its beginning; s = metres behind the nozzle lip
-    info = json.load(open(os.path.join(EXP, 'airframe', 'parts.json'))); lip = info['Flame sheath']['from']+.025; CELL = 1.0195
+    m = Mat(d+'/M_Rwr', shading_model=SH.MSM_DEFAULT_LIT); m.usage('NANITE'); p = os.path.join(F16, 'cockpit', 'tex', 'rwr.png')
+    if os.path.exists(p): t = texture(p, '/Game/Vehicles/f16c/live', 'colour'); q = m('TextureSample', {'UVs': m('TextureCoordinate', coordinate_index=1)}, texture=t, sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Rwr'] = m.out(colour=m('Constant3Vector', constant=U.LinearColor(.008, .008, .008, 1)), rough=.28, glow=m('Multiply', {'A': (q, 'RGB'), 'B': m('Constant', r=2.5)}))
+    # afterburner: the layers, colours and formulas of the film (flame(), glow() and materials() in vehicles/f16c/airframe/airframe.py). Light only, added to what is behind it. t = along a layer, 0 at its beginning; s = metres behind the nozzle lip
+    info = json.load(open(os.path.join(EJ, 'airframe', 'parts.json'))); lip = info['Flame sheath']['from']+.025; CELL = 1.0195
     def ramp(st): return 'float3 k = float3(%g, %g, %g); ' % st[0][1]+''.join('k = lerp(k, float3(%g, %g, %g), smoothstep(%g, %g, t)); ' % (*c1, a, b) for (a, _), (b, c1) in zip(st, st[1:]))
     N3 = """struct F { static float h(float3 p) { p = frac(p*.1031); p += dot(p, p.zyx+31.32); return frac((p.x+p.y)*p.z); }
  static float n(float3 p) { float3 i = floor(p), f = frac(p); f = f*f*(3-2*f); return lerp(lerp(lerp(h(i), h(i+float3(1,0,0)), f.x), lerp(h(i+float3(0,1,0)), h(i+float3(1,1,0)), f.x), f.y), lerp(lerp(h(i+float3(0,0,1)), h(i+float3(1,0,1)), f.x), lerp(h(i+float3(0,1,1)), h(i+float3(1,1,1)), f.x), f.y), f.z); }
@@ -115,10 +115,10 @@ def pipeline(soft):
     p = U.InterchangeGenericAssetsPipeline(); p.material_pipeline.import_materials = False; p.material_pipeline.texture_pipeline.import_textures = False; p.animation_pipeline.import_animations = False; c = p.common_meshes_properties; c.import_lods = False; c.recompute_normals = False; c.recompute_tangents = True; c.use_mikk_t_space = True; c.use_full_precision_u_vs = True; c.use_high_precision_tangent_basis = True
     c.force_all_mesh_as_type = U.InterchangeForceMeshType.IFMT_SKELETAL_MESH if soft else U.InterchangeForceMeshType.IFMT_STATIC_MESH; q = p.mesh_pipeline; q.import_static_meshes = not soft; q.import_skeletal_meshes = soft; q.combine_static_meshes_behavior = U.InterchangeCombineStaticMeshesBehavior.ALL; q.import_morph_targets = True; q.create_physics_asset = False; q.build_nanite = not soft; return p
 def models(group, mats):
-    info = json.load(open(os.path.join(EXP, group, 'parts.json'))); dest = f'/Game/Jet/{group}'; n = 0
+    info = json.load(open(os.path.join(EJ, group, 'parts.json'))); dest = f'/Game/Vehicles/f16c/{group}'; n = 0
     for name, q in info.items():
         if name.startswith('_'): continue
-        soft = bool(q['keys']); f = os.path.join(EXP, group, q['file']+'.glb'); want = f"{dest}/{q['file']}"
+        soft = bool(q['keys']); f = os.path.join(EJ, group, q['file']+'.glb'); want = f"{dest}/{q['file']}"
         for old in (want,):
             if EA.does_asset_exist(old): EA.delete_asset(old)
         tmp = f"{dest}/_in"; EA.delete_directory(tmp); opt = U.InterchangePipelineStackOverride(); opt.add_pipeline(pipeline(soft)); got = task([f], tmp, opt)[0]; found = [a for a in EA.list_assets(tmp, True) if isinstance(EA.load_asset(a), (U.StaticMesh, U.SkeletalMesh))]
@@ -141,18 +141,18 @@ def pick(slot, mats, group):
         if k.lower() == s.lower() or (k.startswith('Flame_') and s.lower().startswith(k.lower())): return mats[k]
     return mats.get(group)
 def data():
-    os.makedirs(os.path.join(DATA, 'Fonts'), exist_ok=True)
-    for f in ('B612Mono-Regular.ttf', 'B612Mono-Bold.ttf', 'BarlowCondensed-SemiBold.ttf', 'OFL B612Mono.txt', 'OFL Barlow.txt'): shutil.copy(os.path.join(FILM, 'assets', 'cockpit', 'fonts', f), os.path.join(DATA, 'Fonts', f))
+    [os.makedirs(os.path.join(DATA, d), exist_ok=True) for d in ('Fonts', 'f16c')]
+    for f in ('B612Mono-Regular.ttf', 'B612Mono-Bold.ttf', 'BarlowCondensed-SemiBold.ttf', 'OFL B612Mono.txt', 'OFL Barlow.txt'): shutil.copy(os.path.join(F16, 'cockpit', 'fonts', f), os.path.join(DATA, 'Fonts', f))
     for g in ('airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot'):
-        p = os.path.join(EXP, g, 'parts.json')
-        if os.path.exists(p): shutil.copy(p, os.path.join(DATA, g+'.json'))
+        p = os.path.join(EJ, g, 'parts.json')
+        if os.path.exists(p): shutil.copy(p, os.path.join(DATA, 'f16c', g+'.json'))
     for n, k in (('mfd_stores', 'colour'), ('valley_map', 'colour')):
-        p = os.path.join(EXP, 'world', n+'.png'); p = p if os.path.exists(p) else os.path.join(FILM, 'assets', 'cockpit', 'tex', n+'.png')
-        if os.path.exists(p): texture(p, '/Game/Jet/live', k)
+        p = os.path.join(EXP, 'world', n+'.png'); p = p if os.path.exists(p) else os.path.join(F16, 'cockpit', 'tex', n+'.png')
+        if os.path.exists(p): texture(p, '/Game/Vehicles/f16c/live', k)
 def main():
-    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Jet/special') else {n[2:]: EA.load_asset('/Game/Jet/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Jet/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
+    groups = [a for a in sys.argv[1:] if not a.startswith('-')] or ['special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot']; data(); mats = specials() if 'special' in groups or not EA.does_directory_exist('/Game/Vehicles/f16c/special') else {n[2:]: EA.load_asset('/Game/Vehicles/f16c/special/'+n) for n in (a.rsplit('/', 1)[1].split('.')[0] for a in EA.list_assets('/Game/Vehicles/f16c/special')) if n.startswith('M_')}; log('materials', *mats); groups = [g for g in groups if g != 'special']
     for g in groups:
-        if not os.path.exists(os.path.join(EXP, g, 'parts.json')): log('nothing exported for', g); continue
+        if not os.path.exists(os.path.join(EJ, g, 'parts.json')): log('nothing exported for', g); continue
         m, _ = baked(g); log(g, 'textures'); models(g, {**mats, g: m, 'Decal': m})
-    EA.save_directory('/Game/Jet', only_if_is_dirty=True, recursive=True); log('done')
+    EA.save_directory('/Game/Vehicles/f16c', only_if_is_dirty=True, recursive=True); log('done')
 if __name__ == '__main__': main()

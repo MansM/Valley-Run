@@ -1,9 +1,9 @@
-"""Checks the aircraft alone (step 1 of docs/plan.md) and draws build/flight/aircraft.png.   python film/sim/test.py
+"""Checks the aircraft alone (step 1 of docs/plan.md) and draws build/flight/aircraft.png.   python vehicles/f16c/sim/test.py
 Version 13 is only read here to compare."""
 import os, sys, time, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE))); sys.path[:0] = [HERE, os.path.join(ROOT, 'film'), os.path.join(ROOT, 'film', 'sim')]
 import jet, graph; from jet import Jet, DT
-OUT = os.path.join(os.path.dirname(ROOT_), 'build', 'flight'); BAD = []
+OUT = os.path.join(ROOT, 'build', 'flight'); BAD = []
 LIMITS = dict(tail=(25, 60), dtail=(5.375, 60), flaperon=(21.5, 80), rudder=(30, 120), lef=(25, 25))          # degrees, degrees a second: NASA TP-1538 p. 34-35
 def check(ok, what, value): print(f'{"ok  " if ok else "FAIL"}  {what:66} {value}'); ok or BAD.append(what)
 def reversal(start=78., at=1.5):
@@ -36,5 +36,5 @@ def main():
     P = [dict(title='Reversal: bank', unit='degrees, + right wing down', lines=two('bank', 'bank'), y=(-100, 100)), dict(title='Hard pull: load', unit='g', lines=[('asked for', pt[e], pull['g_command'][e], graph.THIRD), ('flown', pt[e], pull['g'][e], NW)], y=(0, 10), limits=[(9, 'limit 9')]), dict(title='Level: change of speed', unit='m/s, steady controls', lines=[('', lt, level['speed']-level['speed'][0], NW)], y=(-1, 1)),
          dict(title='Reversal: roll rate', unit='degrees a second', lines=two('p', 'p'), y=(-350, 150), limits=[(-308, 'limit 308')]), dict(title='Hard pull: angle of attack', unit='degrees', lines=[('', pt[e], pull['alpha'][e], NW)], y=(0, 30), limits=[(25, 'limit 25')]), dict(title='Level: change of height', unit='metres, steady controls', lines=[('', lt, level['z']-level['z'][0], NW)], y=(-1, 1)),
          dict(title='Reversal: flaperons', unit='degrees, + rolls right', lines=two('flaperon', 'da'), y=(-25, 25), limits=[(21.5, 'stop 21.5'), (-21.5, '')]), dict(title='Hard pull: tailplanes', unit='degrees, − lifts the nose', lines=[('', pt[e], pull['tail'][e], NW)], y=(-20, 10)), dict(title='Throttle from idle to full', unit='percent', lines=[('engine power', st, slam['power'], NW), ('nozzle opening (estimate)', st, slam['nozzle']*100, graph.THIRD)], y=(0, 105))]
-    print('graphs:', graph.sheet(os.path.join(OUT, 'aircraft.png'), 'The aircraft alone, at 250 m/s', 'Calculated by film/sim/jet.c', P)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
+    print('graphs:', graph.sheet(os.path.join(OUT, 'aircraft.png'), 'The aircraft alone, at 250 m/s', 'Calculated by vehicles/f16c/sim/jet.c', P)); print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed: '+'; '.join(BAD)); return bool(BAD)
 if __name__ == '__main__': sys.exit(main())

@@ -5,8 +5,8 @@ from mathutils import Matrix, Vector
 import scene as S, route as R, terrain3 as T
 WIN = None    # (s0, s1): build only this stretch
 def inwin(s, pad=0.): return np.ones(np.shape(s), bool) if WIN is None else (s > WIN[0]-pad) & (s < WIN[1]+pad)
-AS = os.path.dirname(os.path.abspath(__file__))+'/assets/'
-FILES = dict(airframe=AS+'airframe/F-16C Block 52 airframe.blend', cockpit=AS+'cockpit/F-16 cockpit.blend', pilot=AS+'pilot/Fighter pilot.blend', trees=AS+'trees/Valley trees.blend', rocks=AS+'rocks/River rocks.blend', river=AS+'river/River.blend')
+from folders import F16; AS = os.path.dirname(os.path.abspath(__file__))+'/assets/'
+FILES = dict(airframe=F16+'/airframe/F-16C Block 52 airframe.blend', cockpit=F16+'/cockpit/F-16 cockpit.blend', pilot=F16+'/pilot/Fighter pilot.blend', trees=AS+'trees/Valley trees.blend', rocks=AS+'rocks/River rocks.blend', river=AS+'river/River.blend')
 TEX = AS+'rocks/tex/' if os.path.exists(AS+'rocks/tex/forest_floor_hgt.png') and not os.environ.get('PH') else os.path.dirname(os.path.abspath(__file__))+'/ph/'
 BY, DECK, SB = S.BY, S.DECK, T.SB; X0 = float(S.cx(BY))
 

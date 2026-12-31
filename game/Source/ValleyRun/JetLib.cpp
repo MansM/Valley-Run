@@ -4,7 +4,7 @@ bool FJet::Check()
 {
 	int N[4]; jet_sizes(N); double D[13]; const int M = jet_places(D);
 	const bool Ok = N[0]*8 == sizeof(FJetControls) && N[1]*8 == sizeof(FJetParams) && N[2]*8 == sizeof(FJetState) && N[3]*8 == sizeof(FJetOut) && M*8 == sizeof(FJetGear);
-	UE_CLOG(!Ok, LogTemp, Fatal, TEXT("film/sim/jet.c and JetLib.h do not agree about their structures: %d %d %d %d %d"), N[0], N[1], N[2], N[3], M); return Ok;
+	UE_CLOG(!Ok, LogTemp, Fatal, TEXT("vehicles/f16c/sim/jet.c and JetLib.h do not agree about their structures: %d %d %d %d %d"), N[0], N[1], N[2], N[3], M); return Ok;
 }
 static FVector Rot(double W, double X, double Y, double Z, const FVector& V)
 {

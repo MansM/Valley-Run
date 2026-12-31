@@ -1,4 +1,4 @@
-"""The flight of version 13, only kept to compare the new one with (test.py, test_flight.py). The film does not use it any more; see jet.c, pilot.py and ../flight.py.
+"""The flight of version 13, only kept to compare the new one with (test.py, test_flight.py). The film does not use it any more; see vehicles/f16c/sim/jet.c, pilot.py and ../flight.py.
 How the jet was flown along the valley line: a small flight simulation, 480 steps a second.
 The pilot holds each bend at full bank and full g, unloads, snaps the jet over at up to 300 deg/s, and pulls again. Everything the film shows (bank, g, nose angle, HUD, dials, control surfaces, pilot, sound) reads from here.
 Signs: bank + = right wing down, p + = rolling right, off + = right of the valley line, psi = heading of the flight path, degrees left of north as in route.py."""

@@ -1,6 +1,6 @@
 """Numbers for the HUD and every dial, taken from the flight (flight.py) and the shot list, plus the pictures the film loads: python instruments.py <out folder>"""
 import sys, os, math, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE+'/assets/cockpit']
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import folders
 import shots3 as Q3, fly_shots as FS, flight as F, terrain3 as T
 from mathutils import Vector
 Q = Q3.Q; SHOTS = {s[0]: s for s in FS.get(Q)}; LIVE = ('04', '05', '09', '13', '17'); FIRST = {}; _f = 1

@@ -70,11 +70,11 @@ Measured in version 13:
 
 | File | What |
 |---|---|
-| `film/sim/jet.c` | the aircraft: flight computer, surfaces, engine, air forces, motion, and the NASA tables |
-| `film/sim/jet.py` | makes the aircraft usable from Python |
-| `film/sim/graph.py` | draws the graphs |
+| `vehicles/f16c/sim/jet.c` | the aircraft: flight computer, surfaces, engine, air forces, motion, and the NASA tables |
+| `vehicles/f16c/sim/jet.py` | makes the aircraft usable from Python |
+| `vehicles/f16c/sim/graph.py` | draws the graphs |
 | `film/sim/pilot.py` | the film pilot; flies the route and writes `film/flight.npz` |
-| `film/sim/test.py`, `test_flight.py` | the checks in section 6, for the aircraft and for the flight |
+| `vehicles/f16c/sim/test.py`, `film/sim/test_flight.py` | the checks in section 6, for the aircraft and for the flight |
 
 `cc.py` compiles `jet.c`, as it does for the river and the cloth. Blender itself only reads `flight.npz`, so it needs nothing new.
 
@@ -174,9 +174,9 @@ Along the wing at 5 g, front spar and rear spar:
 
 | File | What |
 |---|---|
-| `film/sim/jet.c`, `sim/pilot.py` | **nothing.** The bending is only shown, it does not change the flight. A player's flight can use it in the same way |
+| `vehicles/f16c/sim/jet.c`, `sim/pilot.py` | **nothing.** The bending is only shown, it does not change the flight. A player's flight can use it in the same way |
 | `film/flight.py` | calculates it from the recorded flight: new numbers `bend_l`, `bend_r` (a spring that follows g, with a difference between left and right while rolling) and `buffet` (from the angle of attack). Fixed random seed |
-| `film/assets/airframe/airframe.py` | builds a shape key `Wing bend` (bending and twist at 5 g = 1.0) into the six parts of each wing: `Wing box`, `Wing tip panel`, `Leading-edge flap`, `Flaperon`, `Static wicks`, `Tip rail and missile`, each with L and R. Nothing moves at the wing root. Shape keys also work in Unreal and three.js |
+| `vehicles/f16c/airframe/airframe.py` | builds a shape key `Wing bend` (bending and twist at 5 g = 1.0) into the six parts of each wing: `Wing box`, `Wing tip panel`, `Leading-edge flap`, `Flaperon`, `Static wicks`, `Tip rail and missile`, each with L and R. Nothing moves at the wing root. Shape keys also work in Unreal and three.js |
 | `film/rig.py` | sets the shape keys for every frame, left and right separately, and keeps the flaps on their hinge lines |
 | `film/fx.py` | the vapour trails start at the moved wing tip (`TIP`), and the mist over the wing (`WingMist`) moves along |
 | `film/fly_shots.py` | the shaking of the cameras (`shake`) uses `buffet` instead of its own rule |
@@ -200,9 +200,9 @@ Along the wing at 5 g, front spar and rear spar:
 | `instruments.py` | engine numbers and speed from the record |
 | `sound_geo.py`, `sound.py` | pass on and use the engine power |
 | `film3.py`, `fx.py` | flame follows the afterburner; trails and mist follow the bent wing |
-| `assets/airframe/airframe.py` | nozzle positions; shape keys for the bent wing |
-| `assets/cockpit/cockpit.py` | movable throttle grip |
-| `assets/pilot/hands.py`, `pilot.py` | left hand and sleeve follow the throttle, tension in the right forearm |
+| `vehicles/f16c/airframe/airframe.py` | nozzle positions; shape keys for the bent wing |
+| `vehicles/f16c/cockpit/cockpit.py` | movable throttle grip |
+| `vehicles/f16c/pilot/hands.py`, `pilot.py` | left hand and sleeve follow the throttle, tension in the right forearm |
 | `tools/check.py` | flight numbers added |
 
 ## 6. Steps, checks and approval points
@@ -236,7 +236,7 @@ These limits are my proposals. If one turns out to be unrealistic, I report it i
 
 ### 6.1 Result of step 1
 
-`python film/sim/test.py` runs all checks in a few seconds and draws `build/flight/aircraft.png`. All checks pass.
+`python vehicles/f16c/sim/test.py` runs all checks in a few seconds and draws `build/flight/aircraft.png`. All checks pass.
 
 | Check | Wanted | Result |
 |---|---|---|
@@ -303,10 +303,10 @@ Version 14: all 19 shots fly with the new flight. The whole film was rendered at
 
 ### 6.5 Step 5: the hands
 
-- **Left hand and throttle** swing along the curved rail in the side wall to its marks: idle, full power without afterburner (MIL), afterburner. The elbow, sleeve and cuff follow: both arm bones keep their length and the elbow moves as little as possible (`film/assets/pilot/arms.py`, shape keys `Throttle forward`, `Throttle back`, `Throttle tipped`).
+- **Left hand and throttle** swing along the curved rail in the side wall to its marks: idle, full power without afterburner (MIL), afterburner. The elbow, sleeve and cuff follow: both arm bones keep their length and the elbow moves as little as possible (`vehicles/f16c/pilot/arms.py`, shape keys `Throttle forward`, `Throttle back`, `Throttle tipped`).
 - **The step to the afterburner:** he pushes to full power, waits against the step for about a quarter of a second, tips the grip outboard by 14 degrees, slides across, lets it down and pushes on. This is part of the flight (`Lever` in `film/sim/pilot.py`, column `tipped`), so the engine lights at the right moment. It happens five times. The path of the flight changes by less than half a metre. An accident report of the US Air Force describes the outboard turn of the grip for the cutoff stop; that it is also needed for the afterburner, the angle and the times are ESTIMATES.
 - **Right hand:** the stick only tips up to 3.5 degrees, because the real one mainly measures force. Wrist and sleeve follow (`Stick back`, `Stick right`). Earlier the stick followed the flaperons and moved up to 7 degrees.
-- **Throttle and stick are new** (`film/assets/cockpit/grips.py`, shape of the throttle in `film/assets/pilot/throttle_shape.py`, because the glove closes round it). The first version was made for a distant view and looked wrong in a close-up. Outline and look come from the owner's photos and the drawings in the flight manual. Sizes and directions of the switches were measured on Spock's printable F-16 throttle (printables.com/model/552322, CC BY-NC); no file or part of it is in this project.
+- **Throttle and stick are new** (`vehicles/f16c/cockpit/grips.py`, shape of the throttle in `vehicles/f16c/pilot/throttle_shape.py`, because the glove closes round it). The first version was made for a distant view and looked wrong in a close-up. Outline and look come from the owner's photos and the drawings in the flight manual. Sizes and directions of the switches were measured on Spock's printable F-16 throttle (printables.com/model/552322, CC BY-NC); no file or part of it is in this project.
 - **Not included:** visible tension in the muscles of the right forearm. The sleeve hides it.
 - **Still to fix:** the gloved left hand on the throttle is not correct yet according to the owner. Parked for now, see the open points in `CLAUDE.md`.
 
@@ -359,7 +359,7 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 
 Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller. HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
 
-**The film stays as it is.** The game lives in `game/` and on its own branch. It reads the models and the aircraft of the film and changes neither. `film/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
+**The film stays as it is.** The game lives in `game/`. It reads the models and the aircraft of the film and changes neither. `vehicles/f16c/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
 
 ### 11.1 Steps
 
@@ -444,3 +444,30 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 **Still wrong:** the high ground outside the valley looks like smooth green dunes, and the upper edge of the cockpit below the canopy is very dark.
 
 **Not checked:** a complete build from an empty folder, other graphics cards, how the vibration of the controller feels.
+
+## 12. More vehicles
+
+Approved by the owner on 31 December 2026: folders for more than one aircraft, and the KC-135R tanker beside the F-16.
+
+### 12.1 Folders
+
+Everything of the F-16 moved from `film/assets/`, `film/sim/` and `game/models/` to `vehicles/f16c/`; the landscape stayed in `film/`. In Unreal `/Game/Jet` became `/Game/Vehicles/f16c`. Nothing else changed, and that was checked by building again from the new places and comparing with a copy of the old state:
+
+| Checked | Result |
+|---|---|
+| The film's flight, 180 rows of numbers | the same to the last digit |
+| Airframe, cockpit and pilot: 227 objects with materials and pictures | identical |
+| 373 pictures of HUD and displays, both sound tracks | identical |
+| 7 pictures of the film, rendered before and after | identical |
+| 96 models for Unreal | identical when made by the old and the new scripts |
+| The valley test in the game, 2,700 pictures long | the same flight to the last digit |
+
+### 12.2 The tanker
+
+It was made in a separate project of the owner, also only from code; `vehicles/kc135r/docs/REFERENCES.md` lists its sources. Checked here: Blender 5.3 builds exactly the same model as the original, Unreal 5.9 imports it, and it fits our F-16. With the boom at 25 to 40 degrees and 6 to 18 ft out, the nozzle reaches the receptacle on the spine while the rest of the F-16 stays at least 5.2 m away from the body of the tanker.
+
+**In the game** it flies an oval, 20 km long legs, the western one straight above the valley, 15,000 ft above the sea and at about 310 knots on the dial. The menu has a start 260 m behind it. The height is lower than usual for refuelling, so that it is quickly reached and stays below the clouds. Flying into it is a crash.
+
+**Repaired:** the bulge of the boom operator, both boom fins and one antenna were inside out. Blender draws surfaces from both sides, so only the game showed it: the bulge was black and the number on the fins read 132 instead of 135. Cause: `orient()` in `airframe.py` measured from a point far away, which fails for shells with an open end. Dirt streaks no longer appear as light specks on the black nose.
+
+**Not built yet:** refuelling in the air. Needed for it: the boom moves to the receptacle, the signal lights guide the pilot, contact and disconnect, fuel, wake of the tanker. The calculation for boom and lights is in `vehicles/kc135r/kc135/refuel.py`. The tanker has no sound.

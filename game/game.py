@@ -4,7 +4,7 @@
   python game/game.py build              makes everything that is missing or whose scripts changed: models, land, code, level
   python game/game.py build jet level    only these parts and what they need        --force = again, even if unchanged
   python game/game.py list               state of every part: missing / changed / ready / found (made before this list existed)
-  python game/game.py compile            compiles the C++ code (with film/sim/jet.c in it)
+  python game/game.py compile            compiles the C++ code (with vehicles/f16c/sim/jet.c in it)
   python game/game.py compile Game       the same for the version without the editor
   python game/game.py py <script> [...]  runs a Python script inside Unreal, without a window
   python game/game.py test <script> [1920x1080]  plays a test script of game/test without a window; pictures and numbers in game/Saved/Test
@@ -55,28 +55,29 @@ def package(*a):
     e = glob.glob(os.path.join(out, '*', 'ValleyRun.exe')); print('ready: '+e[0] if e else 'no ValleyRun.exe'); return r
 def play(*a): return subprocess.Popen([os.path.join(BIN, 'UnrealEditor.exe'), PROJECT, '-game', '-fullscreen', *a]) and 0
 # ------------------------------------------------------------------ build: name: (what, needs, scripts it depends on, commands, results). Paths from the root of the repository
-BAKE = ['game/models/bake.py']; LAND = ['game/world/land.py', 'film/scene.py', 'film/route.py', 'film/terrain3.py']; EXP, CON = 'game/export/', 'game/Content/'; FA = 'film/assets/'
+BAKE = ['game/models/bake.py']; LAND = ['game/world/land.py', 'film/scene.py', 'film/route.py', 'film/terrain3.py']; EXP, CON = 'game/export/', 'game/Content/'; FA, J = 'film/assets/', 'vehicles/f16c/'
 STEPS = {
- 'bake cockpit': ('cockpit of the film, textures for Unreal', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'cockpit')], [EXP+'cockpit/parts.json']),
- 'bake panel': ('front panel of the cockpit, sharp enough to read', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'panel')], [EXP+'panel/parts.json']),
- 'bake sides': ('both sides of the cockpit, sharp enough to read', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'sides')], [EXP+'sides/parts.json']),
- 'bake seat': ('ejection seat', [], BAKE+[FA+'cockpit/*.py'], [('blender', BAKE[0], 'seat')], [EXP+'seat/parts.json']),
- 'bake pilot': ('pilot', [], BAKE+[FA+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'pilot/parts.json']),
- 'bake airframe': ('outside of the jet and landing gear', [], BAKE+['game/models/jet_parts.py', 'game/models/gear.py', FA+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'airframe/parts.json', EXP+'gear/parts.json']),
+ 'bake cockpit': ('cockpit of the film, textures for Unreal', [], BAKE+[J+'cockpit/*.py'], [('blender', BAKE[0], 'cockpit')], [EXP+'f16c/cockpit/parts.json']),
+ 'bake panel': ('front panel of the cockpit, sharp enough to read', [], BAKE+[J+'cockpit/*.py'], [('blender', BAKE[0], 'panel')], [EXP+'f16c/panel/parts.json']),
+ 'bake sides': ('both sides of the cockpit, sharp enough to read', [], BAKE+[J+'cockpit/*.py'], [('blender', BAKE[0], 'sides')], [EXP+'f16c/sides/parts.json']),
+ 'bake seat': ('ejection seat', [], BAKE+[J+'cockpit/*.py'], [('blender', BAKE[0], 'seat')], [EXP+'f16c/seat/parts.json']),
+ 'bake pilot': ('pilot', [], BAKE+[J+'pilot/*.py'], [('blender', BAKE[0], 'pilot')], [EXP+'f16c/pilot/parts.json']),
+ 'bake airframe': ('outside of the jet and landing gear', [], BAKE+[J+'gear/*.py', J+'airframe/*.py'], [('blender', BAKE[0], 'airframe')], [EXP+'f16c/airframe/parts.json', EXP+'f16c/gear/parts.json']),
  'bridge': ('bridge', [], ['game/models/bridge.py', 'film/bridge.py'], [('blender', 'game/models/bridge.py')], [EXP+'bridge/place.json']),
  'tunnels': ('tunnels at the ends of the bridge', [], LAND+['game/world/tunnels.py', 'game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/tunnels.py')], [EXP+'tunnels/place.json']),
  'plants': ('trees and boulders of the film', [], ['game/models/plants.py', FA+'trees/*.py', FA+'rocks/*.py'], [('blender', 'game/models/plants.py')], [EXP+'plants/plants.json']),
  'land': ('land, water, forest, map', [], LAND+['game/world/make_world.py'], [('python', 'game/world/make_world.py')], [EXP+'world/'+f for f in ('height_south.png', 'height_north.png', 'mask.png', 'far.glb', 'river.json', 'trees.bin', 'stones.bin', 'world.json', 'valley_map.png')]),
  'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
  'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
- 'code': ('C++ code with film/sim/jet.c', [], ['game/Source/ValleyRun/*', 'film/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
- 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Jet/airframe/Airframe.uasset', CON+'Jet/pilot/Body.uasset', CON+'Data/cockpit.json', CON+'Jet/panel/Panel.uasset']),
+ 'code': ('C++ code with vehicles/f16c/sim/jet.c', [], ['game/Source/ValleyRun/*', 'vehicles/f16c/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
+ 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Vehicles/f16c/airframe/Airframe.uasset', CON+'Vehicles/f16c/pilot/Body.uasset', CON+'Data/f16c/cockpit.json', CON+'Vehicles/f16c/panel/Panel.uasset']),
+ 'tanker': ('the KC-135R in Unreal', ['code'], ['game/tools/ue_tanker.py', 'game/tools/ue_import.py', *['vehicles/kc135r/'+f for f in ('kc135/spec.py', 'kc135/meshlib.py', 'kc135/airframe.py', 'kc135/rig.py', 'kc135/texpaint.py', 'blender/kc_blender.py', 'blender/export.py')]], [('unreal', 'game/tools/ue_tanker.py')], [CON+'Vehicles/kc135r/KC135R.uasset', CON+'Data/kc135r/tanker.json']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
  'sound in Unreal': ('the sounds in Unreal', ['code', 'sound'], ['game/tools/ue_sound.py'], [('unreal', 'game/tools/ue_sound.py')], [CON+'Sound/warning.uasset']),
- 'level': ('the level', ['ground', 'forest', 'jet'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
+ 'level': ('the level', ['ground', 'forest', 'jet', 'tanker'], ['game/tools/ue_world.py', 'game/tools/ue_simple_map.py'], [('unreal', 'game/tools/ue_world.py', 'level')], [CON+'Maps/Valley.umap']),
 }
-FILM_PARTS = [FA+f for f in ('cockpit/F-16 cockpit.blend', 'pilot/Fighter pilot.blend', 'airframe/F-16C Block 52 airframe.blend', 'bridge/Valley bridge.blend', 'trees/Valley trees.blend', 'rocks/River rocks.blend', 'river/river_full.npz')]+['film/boulders.npz']
+FILM_PARTS = [J+f for f in ('cockpit/F-16 cockpit.blend', 'pilot/Fighter pilot.blend', 'airframe/F-16C Block 52 airframe.blend')]+[FA+f for f in ('bridge/Valley bridge.blend', 'trees/Valley trees.blend', 'rocks/River rocks.blend', 'river/river_full.npz')]+['film/boulders.npz', 'vehicles/kc135r/export/fbx/SK_KC135R_LOD0.fbx']
 STATE = os.path.join(ROOT, 'build', 'game_state.json')
 def sha(name):
     import hashlib; h = hashlib.sha256()
