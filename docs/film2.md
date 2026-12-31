@@ -25,8 +25,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 Picture
 - [ ] **Receptacle for the boom on the F-16** (asked for by the owner on 31 December 2026): built (`receptacle()` in `airframe.py`, after a DVIDS photo of an F-16C from above), being baked; then the close-up. It was only a flat dark patch on the spine. Model the slipway with its door, the hole with latches, the frame and the white guide lines, from photos of a real F-16C; the door opens before contact and closes afterwards. Then a close-up of the nozzle sliding in becomes possible (shot 14 of the script). It is part of the airframe (`vehicles/f16c/airframe/`), so film, game and texture baking all change: `film/version.txt`, `bake airframe`.
 - [ ] Shadows in creases and corners in the cockpit textures (red channel of `*_orm.png`); the hood above the panel is too light in direct sun.
-- [ ] Exhaust without afterburner: was a black hole (owner); now daylight on the liner and a dull red deep inside at high power (`Nozzle daylight`, `Nozzle ember` in `VRJet`). To be judged beside real photos.
-- [ ] Hot air behind the engine (`M_Heat`, command `heat`), after the film YouTube m06uWM_tABM at 0:17. To be judged.
+- [x] Exhaust without afterburner: was a black hole (owner). Now one sees the liner with its ribs and only far inside it is dark, as on photos of real F-16s (`Nozzle daylight`, `Nozzle ember` in `VRJet`, command `nozzle`). The nozzle moves: 35 % open at idle, 10 % at the run-up, 100 % with the afterburner.
+- [x] Hot air behind the engine (`M_Heat`, command `heat`): a trembling blur of what lies behind it, after YouTube m06uWM_tABM at 0:17, where lamps dissolve into boiling blobs. Bending the picture (refraction) looked like broken glass. Only from 15 m away, and hardly any at speed.
 - [ ] Tyre smoke at touchdown: no usable film of an F-16 found so far, so left out.
 - [ ] Compartment of the boom operator: mirror above the window, instruments.
 - [ ] Remarks of the owner about the cuts.
