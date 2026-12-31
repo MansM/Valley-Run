@@ -44,14 +44,14 @@ RIVER = LOOK+[(0, 'start 1'), (0, 'auto 24 250'), (0, 'sun 348 13'), (0, 'haze .
  (33.0, 'inside 58'), (33.2, 'resume -'),
  (35.0, 'track -170 2769 3.1  26'), (35.0, 'glide -170 2769 3.1  0 0 0  62 1.1'), (35.35, 'slow .5'), (36.0, 'slow 1'),          # behind the bridge: between the pylons, straight at the camera
  (35.55, 'climb 20'), (36.2, 'sun 2 9'), (36.6, 'inside 56'), (38.4, 'outside 52'), (38.4, 'cam 10 -2 1800'), (42, 'film -'), (42.2, 'quit')]          # up, straight into the sun
-# dusk: the sun stands just behind the mountains in the west; seen from the east side the jet always goes to the right. It touches down 72 s after the start, near -1,130
+# dusk: the sun stands just behind the mountains in the west; seen from the east side the jet always goes to the right. It touches down 72.1 s after the start, near -1,190, and stays down from 73.6 s, near -1,070 (with the air brakes open; when the AI pilot lands differently, move the cameras along)
 LANDING = LOOK+[(0, 'start 3'), (0, 'land -'), (0, 'sun 262 3'), (0, 'haze .006'), (0, 'expose 1.3'),
  (43, f'track {at(-1350, 1.5, 1.2)} 4'), (44, 'film landing hdr'), (48.5, 'pause -'),      # a light far away in the dark valley
  (59.5, 'inside 44'), (59.5, 'look 0 -7'), (60, 'resume -'), (63.6, 'pause -'),
- (65.0, f'track {at(-1540, 42, 1.0)} 36'), (65.4, 'resume -'), (68.4, 'pause -'),
- (71.0, f'track {at(-1088, 40, .9)} 32'), (71.3, 'resume -'), (71.9, 'slow .5'), (73.2, 'slow 1'), (73.8, 'pause -'),
- (75.0, f'track {at(-760, 46, .8)} 28'), (75.4, 'resume -'), (77.6, 'pause -'),
- (80.8, f'stand {at(-590, 5, 1.1)}  {at(-150, 0, 3.0)}  11'), (80.8, f'glide {at(-575, 2, 1.0)}  {at(-100, 0, 3.0)}  9 9'), (81.2, 'resume -'), (89.5, 'film -'), (89.7, 'quit')]
+ (65.0, f'track {at(-1560, 42, 1.0)} 36'), (65.4, 'resume -'), (68.4, 'pause -'),
+ (70.6, f'track {at(-1148, 40, .9)} 32'), (70.9, 'resume -'), (71.55, 'slow .5'), (72.85, 'slow 1'), (73.5, 'pause -'),
+ (75.0, f'track {at(-787, 46, .8)} 28'), (75.4, 'resume -'), (77.6, 'pause -'),
+ (80.8, f'stand {at(-622, 5, 1.1)}  {at(-182, 0, 3.0)}  11'), (80.8, f'glide {at(-607, 2, 1.0)}  {at(-132, 0, 3.0)}  9 9'), (81.2, 'resume -'), (89.5, 'film -'), (89.7, 'quit')]
 if __name__ == '__main__':
     sdr = 'sdr' in sys.argv
     for n, L in dict(takeoff=TAKEOFF, river=RIVER, landing=LANDING).items(): open(os.path.join(os.path.dirname(G), 'build', n+'_sdr.txt') if sdr else os.path.join(G, 'test', n+'.txt'), 'w', encoding='utf-8', newline='').write('# written by game/test/make_scenes.py\n'+'\n'.join(f'{t:g} {c}' for t, c in sorted(L, key=lambda q: q[0])).replace(' hdr', ' sdr' if sdr else ' hdr')+'\n')

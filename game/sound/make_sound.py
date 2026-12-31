@@ -22,8 +22,8 @@ def save(name, x, level=-14., loop=False, two=None):
     x = np.stack([x, two], 1) if two is not None else x[:, None]; x = x/x.std()*db(level); x = np.tanh(x*1.05)/1.05 if np.abs(x).max() > .8 else x; wavfile.write(os.path.join(OUT, name+'.wav'), SR, (np.clip(x, -1, 1)*32000).astype(np.int16)); INFO[name] = dict(loop=loop, seconds=round(len(x)/SR, 2)); print(f'SOUND {name:12} {len(x)/SR:5.2f} s  peak {20*np.log10(np.abs(x).max()):6.1f} dB', 'loop' if loop else '')
 N = 8*SR; pair = lambda f: (f(0), f(1))
 def loops():
-    # in the cockpit: the engine through the airframe, the air over the canopy, the afterburner in the back
-    L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -4), (240, -12), (700, -26), (2500, -44), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)+.05*wave(N, 1180, 3, .4)+.035*wave(N, 2360, 4, .4)); save('engine_in', L, -20, True, R)
+    # in the cockpit (no high tones in flight, owner's wish; test_tones.py looks for them): the engine through the airframe, the air over the canopy, the afterburner in the back
+    L, R = pair(lambda k: .9*noise(N, [(5, -30), (28, -6), (60, 0), (110, -3), (240, -6), (500, -11), (900, -20), (2500, -42), (16000, -70)], 10+k)*(1+.10*slow(N, 5, 20+k))+.20*wave(N, 97, 1, .5)+.12*wave(N, 194, 2, .5)); save('engine_in', L, -20, True, R)
     L, R = pair(lambda k: noise(N, [(20, -34), (90, -14), (300, -4), (900, 0), (2200, -5), (5000, -13), (12000, -26), (20000, -40)], 30+k)*(1+.07*slow(N, 2.5, 34+k))); save('wind_in', L, -20, True, R)
     L, R = pair(lambda k: noise(N, [(5, -14), (18, -2), (38, 0), (75, -3), (150, -12), (400, -24), (3000, -50), (8000, -72), (20000, -95)], 40+k)*(1+.24*slow(N, 11, 44+k))+.22*thud(crackle(N, 60, 48+k))); save('burner_in', L, -17, True, R)
     L, R = pair(lambda k: noise(N, [(5, -20), (12, -4), (30, 0), (70, -8), (200, -22), (900, -34), (4000, -60)], 50+k)*np.clip(1+.8*slow(N, 9, 54+k), .1, 3)); save('buffet', L, -17, True, R)
