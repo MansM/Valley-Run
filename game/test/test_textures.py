@@ -2,7 +2,7 @@
 Pixels per centimetre on every part, along both directions; a part fails if its pixels are drawn out more than 3 : 1 on half of its surface and it is not very sharp anyway"""
 import glob, json, os, struct, sys, numpy as np
 from concurrent.futures import ThreadPoolExecutor
-E = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'export')
+E = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'export', 'f16c')
 def faces(p):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20+n]); d = b[28+n:]
     def acc(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]; t = {5126: 'f4', 5125: 'u4', 5123: 'u2'}[a['componentType']]; return np.frombuffer(d, t, a['count']*k, v.get('byteOffset', 0)+a.get('byteOffset', 0)).reshape(-1, k)

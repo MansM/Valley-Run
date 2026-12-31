@@ -5,12 +5,12 @@ Tables stay in "table space"; warp() turns them into aircraft space, where pilot
   python airframe.py            -> builds 'F-16C Block 52 airframe.blend'
   import airframe; airframe.build(scheme=0.)   1 = green/grey/sand camouflage, 0 = two-tone grey
 """
-import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import os as _os; ROOT_ = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), 'film')
 import bpy, bmesh, math, os, sys, numpy as np
 from mathutils import Vector, Matrix
 from scipy.interpolate import PchipInterpolator as PC
 HERE = os.path.dirname(os.path.abspath(__file__)); TX = HERE+'/tex/'
-sys.path.insert(0, HERE); sys.path.append(ROOT_); import wing_bend
+sys.path.insert(0, HERE); sys.path.append(os.path.dirname(HERE)); import wing_bend
 rad, pi = math.radians, math.pi
 RNG = np.random.default_rng(16)
 ROOT = None; NTRI = {}
@@ -889,7 +889,7 @@ def round_(g):
     return f
 FLAPS = 'Leading-edge flap', 'Flaperon'; WINGS = 'Wing box', 'Wing tip panel', 'Static wicks', 'Tip rail and missile', *FLAPS
 def shapes():
-    """'Nozzle closed' 0 = open .. 1 = closed; 'Short flame' 1 = 45 % of the length; 'Wing bend' 1 = 5 g (film/wing_bend.py). Flaps turn on their hinges, so they get the bend in two directions and rig.py mixes them"""
+    """'Nozzle closed' 0 = open .. 1 = closed; 'Short flame' 1 = 45 % of the length; 'Wing bend' 1 = 5 g (../wing_bend.py). Flaps turn on their hinges, so they get the bend in two directions and rig.py mixes them"""
     bpy.context.view_layer.update(); O = bpy.data.objects
     for n in ('Nozzle convergent-divergent liner', 'Nozzle divergent flaps outer', 'Burner nozzle heat'): shape(O[n], 'Nozzle closed', round_(shut))
     for n in ('Nozzle outer flaps', 'Nozzle seals'): shape(O[n], 'Nozzle closed', round_(shut_outer))

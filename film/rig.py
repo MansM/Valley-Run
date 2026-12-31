@@ -1,7 +1,7 @@
 """Moves everything on the jet from the flight numbers: control surfaces, HUD, dials, stick, pilot. Used by fly.py for every shot."""
 import bpy, math, os, sys, numpy as np
 from mathutils import Matrix, Vector, Quaternion
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE+'/assets/cockpit']
+HERE = os.path.dirname(os.path.abspath(__file__)); import folders
 import fly_shots as FS, flight as F
 LIVEDIR = HERE+'/live4k/'; RAD = math.radians; ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
 def hold(): import instruments as IN; return IN.FIRST['04']+30          # the instrument picture used where the cockpit is only seen from outside

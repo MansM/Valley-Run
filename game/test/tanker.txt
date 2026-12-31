@@ -1,0 +1,22 @@
+# the KC-135R: start behind it, look at it from the cockpit and from all sides. Its course for a whole round: tanker_round.txt
+0 start 4
+0 throttle .5
+2 shot cockpit_start
+3 tanker 32 30 9  0 -2 0 40
+4 shot front_right
+5 tanker -45 -8 2  0 -3 1 55
+6 shot left
+7 tanker 0 -62 -14  0 0 0 45
+8 shot behind_below
+9 tanker 13 -34 -4  0 -20 1 45
+10 shot boom
+11 tanker 22 14 -5  8 0 -1.5 40
+12 shot engines
+13 tanker 2 -3 -48  0 -3 0 60
+14 shot below
+15 tanker 14 34 2.5  0 15 .5 35
+16 shot nose
+17 eye -
+17 view 1
+18 shot chase
+19 quit

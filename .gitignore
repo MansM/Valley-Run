@@ -22,6 +22,14 @@ film/assets/*/st/
 film/assets/*/t/
 film/assets/*/*.npz
 film/assets/river/validation.*
+vehicles/f16c/*/tex/
+vehicles/f16c/*/cache/
+vehicles/f16c/*/work/
+vehicles/f16c/*/wip/
+vehicles/f16c/*/r/
+vehicles/f16c/*/st/
+vehicles/f16c/*/t/
+vehicles/kc135r/export/
 # the game: Unreal makes these again (python game/game.py)
 game/Binaries/
 game/Intermediate/

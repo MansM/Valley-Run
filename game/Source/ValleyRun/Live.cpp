@@ -194,7 +194,7 @@ void ULive::Setup(UObject* World)
 	{
 		UFont* F = NewObject<UFont>(this); F->FontCacheType = EFontCacheType::Runtime; F->LegacyFontSize = 12; F->GetMutableInternalCompositeFont().DefaultTypeface.AppendFont(TEXT("Regular"), FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir()/TEXT("Data/Fonts")/N)+TEXT(".ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad); Fonts.Add(F);
 	}
-	Map = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Jet/live/valley_map.valley_map")); Stores = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Jet/live/mfd_stores.mfd_stores"));
+	Map = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Vehicles/f16c/live/valley_map.valley_map")); Stores = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Vehicles/f16c/live/mfd_stores.mfd_stores"));
 }
 void ULive::Draw(UObject* World, const FLiveState& S, float Dt)
 {

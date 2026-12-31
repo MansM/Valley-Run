@@ -1,4 +1,4 @@
-// The F-16 the player flies. Flight: film/sim/jet.c. Parts and their movements: the models of the film, moved by the same rules as film/rig.py
+// The F-16 the player flies. Flight: vehicles/f16c/sim/jet.c. Parts and their movements: the models of the film, moved by the same rules as film/rig.py
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
@@ -15,10 +15,10 @@ struct FJetPart
 	FVector Loc = FVector::ZeroVector; FQuat Rest = FQuat::Identity; FVector Axis = FVector(1, 0, 0); TMap<FName, FName> Keys;                 // name in the film -> name of the morph target in Unreal
 	USceneComponent* Get() const;
 };
-struct FStart { FString Name; double X = 0, Y = 0, Z = 0, Heading = 0, Speed = 0; bool Gear = false; };                // film coordinates, metres; speed 0 = parked
+struct FStart { FString Name; double X = 0, Y = 0, Z = 0, Heading = 0, Speed = 0; bool Gear = false, Tanker = false; };                // film coordinates, metres; speed 0 = parked; Tanker: behind the KC-135R
 struct FPlayInput { double Pitch = 0, Roll = 0, Yaw = 0, Up = 0, Down = 0, LookX = 0, LookY = 0; bool Brake = false, Gear = false, SBrake = false, View = false, Restart = false, Pause = false, Ahead = false, Next = false; };
 
-// Rest points and turns of a landing gear leg, from game/models/gear.py (names there)
+// Rest points and turns of a landing gear leg, from vehicles/f16c/gear/gear.py (names there)
 struct FLeg { FVector A = FVector::ZeroVector, B = A, C = A, W = A, P = A, F = A, D = A, L = A; FQuat Turn = FQuat::Identity, Lay = FQuat::Identity; double Brace[2] = {.4, .4}, Swing[2] = {.3, 1}, Tip[2] = {.6, 1}, Door = 90; bool Ok = false; int32 Shown = 0, Swap = 0; };
 
 UCLASS()
@@ -38,7 +38,7 @@ public:
 	enum class ETask { None, Route, TakeOff, Land }; ETask Task = ETask::None; void Runway(FPlayInput& I); FVector RwC = FVector::ZeroVector; double RwH = 0, RwL = 2800, LandI = 0, TouchPitch = 0; bool Down = false;          // the runway: middle, degrees left of north, length
 	double Fov = 78, Auto = 0, AutoSpeed = 0; void Pilot(FPlayInput& I);                 // Auto: metres above the river; follows the route by itself (tests, demonstration)
 	UPROPERTY() TObjectPtr<USceneComponent> Root; UPROPERTY() TObjectPtr<USceneComponent> Model; UPROPERTY() TObjectPtr<UCameraComponent> Eye; UPROPERTY() TObjectPtr<UCameraComponent> Chase;
-	double ViewAz() const { return LookAz; } UPROPERTY() TObjectPtr<class UVRSound> Sound; UPROPERTY() TObjectPtr<class AVRLand> Land; UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> GearMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps; TArray<FVector> LampAt;
+	double ViewAz() const { return LookAz; } UPROPERTY() TObjectPtr<class UVRSound> Sound; UPROPERTY() TObjectPtr<class AVRLand> Land; UPROPERTY() TObjectPtr<class AVRTanker> Tanker; UPROPERTY() TMap<FString, FJetPart> Parts; UPROPERTY() TObjectPtr<ULive> Live; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> HudMats; UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> GearMats; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> FlameMats; UPROPERTY() TObjectPtr<UPointLightComponent> Glow; UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Lamps; TArray<FVector> LampAt;
 private:
 	void ReadParts(); void ReadWorld(); void Input(double Dt); void Feel(); void Touch(const FVector& Was); void Animate(double Dt); void Look(double Dt); void Gauges(double Dt);
 	bool Trace(const FVector& FromFilm, const FVector& ToFilm, FHitResult& Hit) const;

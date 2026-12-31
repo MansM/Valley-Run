@@ -1,4 +1,4 @@
-"""The outside of the jet for Unreal: cuts the gear doors out of the skin along the lines the film paints there, joins what does not move, and adds the landing gear (gear.py) with its own textures. Called by bake.py airframe"""
+"""The outside of the jet for Unreal: cuts the gear doors out of the skin along the lines the film paints there, joins what does not move, and adds the landing gear (gear.py) with its own textures. Called by game/models/bake.py airframe"""
 import bpy, bmesh, json, math, os, numpy as np, gear as G
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree

@@ -26,6 +26,15 @@
   "size_y": 1.381,
   "size_z": 1.1587
  },
+ "tanker": {
+  "objects": 1,
+  "triangles": 65522,
+  "materials": 25,
+  "collections": 0,
+  "size_x": 42.3846,
+  "size_y": 39.88,
+  "size_z": 12.7042
+ },
  "rocks": {
   "objects": 208,
   "triangles": 4426854,

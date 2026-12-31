@@ -3,7 +3,7 @@ python tools/check.py --write   makes the present parts the new reference. Do th
 import json, os, sys, bpy, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.join(os.path.dirname(HERE), 'film')+'/'; REF = HERE+'/reference.json'
 if '--film' in sys.argv: F = sys.argv[sys.argv.index('--film')+1].rstrip('/')+'/'
-BLENDS = {'airframe': 'assets/airframe/F-16C Block 52 airframe.blend', 'cockpit': 'assets/cockpit/F-16 cockpit.blend', 'pilot': 'assets/pilot/Fighter pilot.blend', 'rocks': 'assets/rocks/River rocks.blend', 'trees': 'assets/trees/Valley trees.blend', 'bridge': 'assets/bridge/Valley bridge.blend', 'river demo': 'assets/river/River.blend'}
+BLENDS = {'airframe': '../vehicles/f16c/airframe/F-16C Block 52 airframe.blend', 'cockpit': '../vehicles/f16c/cockpit/F-16 cockpit.blend', 'pilot': '../vehicles/f16c/pilot/Fighter pilot.blend', 'tanker': '../vehicles/kc135r/export/KC135R.blend', 'rocks': 'assets/rocks/River rocks.blend', 'trees': 'assets/trees/Valley trees.blend', 'bridge': 'assets/bridge/Valley bridge.blend', 'river demo': 'assets/river/River.blend'}
 def blend(p):
     bpy.ops.wm.open_mainfile(filepath=F+p); O = [o for o in bpy.data.objects if o.type == 'MESH']; tris = sum(int((lambda a: (o.data.polygons.foreach_get('loop_total', a), (a-2).sum())[1])(np.zeros(len(o.data.polygons), np.int32))) for o in O); lo, hi = np.full(3, 1e9), np.full(3, -1e9)
     for o in O:

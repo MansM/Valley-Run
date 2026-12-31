@@ -1,5 +1,5 @@
 """Original artwork for the F-16 cockpit: instrument dials, display pages, HUD symbology."""
-import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import os as _os; ROOT_ = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), 'film')
 import math, os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from ck_lib import *

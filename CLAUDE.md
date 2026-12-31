@@ -2,12 +2,14 @@
 
 A 47-second photorealistic Blender film (21 shots, 1,138 frames, 24 fps, 2.39:1): a single-seat US Air Force F-16C Block 52 flies low and fast through a curving river valley and between the pylons of a bridge.
 **Every model, texture, simulation, camera move and sound is made by the scripts in this repository.** There are no downloaded models or photo textures. Nothing that can be built is stored in git.
+The same F-16 also flies in a game for Unreal Engine (`game/`), together with a KC-135R tanker. Every aircraft or vehicle has its own folder in `vehicles/`.
 
 ## Commands
 ```
 python build.py setup            # once: .venv with bpy (Blender as a Python module) and the other packages. Needs Python 3.13
 python build.py                  # builds what is missing or whose scripts changed
 python build.py pilot            # one part and what it needs        --force = again, even if unchanged
+python build.py tanker           # the KC-135R: textures, model, files for Unreal (2 minutes)
 python build.py list             # state of every part: missing / changed / ready / found (copied in, not built here)
 python build.py check            # compares all parts with the numbers in tools/reference.json
 ```
@@ -32,13 +34,16 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 ## Layout
 | where | what |
 |---|---|
-| `build.py` | the parts, their order, their inputs and results (table `STEPS`) |
+| `build.py` | the parts, their order, their inputs and results (table `STEPS`); its paths start in `film/`, `J` is the F-16's folder and `K` the tanker's |
+| `vehicles/f16c/` | the F-16C, used by film and game: `airframe/`, `cockpit/`, `pilot/` (model scripts), `sim/` (flight model), `gear/` (landing gear, only for the game), `wing_bend.py` |
+| `vehicles/kc135r/` | the KC-135R tanker, only in the game so far. Its own README explains it |
 | `film/` | everything that makes the film; run scripts with this as the working folder |
 | `film/scene.py`, `route.py`, `scene2.py`, `terrain3.py` | helpers, course of the river, shape of the valley, boulders |
-| `film/sim/jet.c`, `jet.py` | the aircraft: flight computer, surfaces with real speed limits, engine, air forces from NASA data. It only gets stick, pedals and throttle and knows nothing about the valley, so a player could fly it. Keep it that way |
+| `vehicles/f16c/sim/jet.c`, `jet.py` | the aircraft: flight computer, surfaces with real speed limits, engine, air forces from NASA data. It only gets stick, pedals and throttle and knows nothing about the valley, so a player could fly it. Keep it that way |
 | `film/sim/pilot.py` | the film's pilot: flies the valley with that aircraft and writes `flight.npz` (`build.py flight`, 1 s). Four takes: `main`, `low` (shot 02), `exit` (18), `sun` (19) |
-| `film/sim/test.py`, `test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in `film/sim/`. `version13.py` is the old flight, only for comparing. `jet.c` also flies the game (landing gear, ground), see below |
-| `film/wing_bend.py` | how far the wings bend, measured by NASA on an F-16C. Used by the model, `flight.py` and `fx.py` |
+| `vehicles/f16c/sim/test.py`, `film/sim/test_flight.py` | checks of the aircraft and of the flight, with graphs in `build/flight/`. Run both after any change in one of the two `sim/` folders. `version13.py` is the old flight, only for comparing. `jet.c` also flies the game (landing gear, ground), see below |
+| `film/folders.py` | where the vehicles are. A film script that needs a module of the F-16 (`live`, `jet`, `wing_bend`) imports this first |
+| `vehicles/f16c/wing_bend.py` | how far the wings bend, measured by NASA on an F-16C. Used by the model, `flight.py` and `fx.py` |
 | `film/flight.py` | reads `flight.npz`. Cameras, HUD, dials, control surfaces, pilot and sound all get their numbers here |
 | `film/shots2.py`, `shots3.py`, `fly_shots.py` | cameras and shot list. `fly_shots.py` has the last word: every shot is a window in a take (table `PLACE`) |
 | `film/film3.py` | puts the valley, forest, rocks, water, haze and aircraft together; `FILES` lists the model files |
@@ -47,10 +52,10 @@ Render the film (needs Blender 5.3 or newer with a GPU, not only the Python modu
 | `film/fly.py`, `render_film.py`, `groups.py`, `win_run.py` | renders one stretch of the film; runs the whole film; starts a script inside Blender |
 | `film/sound_geo.py`, `sound.py`, `surround.py` | rough sound from the real distances and speeds, in stereo and 5.1 (`renders/Valley run rough sound.wav`, `... 5.1.wav`). `surround.py` puts both into a finished film without touching the pictures (needs ffmpeg); `render_film.py` does it by itself. After a change in `sound.py` only: run it and then `surround.py`, 10 seconds in all |
 | `film/shim/` | the few scipy functions the film scripts need, for Blender's own Python, which has no scipy |
-| `film/assets/<part>/` | model scripts: `airframe`, `cockpit`, `pilot`, `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
+| `film/assets/<part>/` | model scripts of the landscape: `river`, `rocks`, `trees`; `bridge` is made by `film/bridge.py` |
 | `tools/` | `jet_shot.py` test pictures, `check.py` and `reference.json` comparison with a known good build |
 
-Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
+Order when everything is built: terrain → rocks, river; flight; trees; airframe; cockpit → displays; pilot; tanker; bridge; sound (cockpit, displays and sound need the flight). `build.py` handles it.
 
 Inside the parts:
 - **pilot**: `tex.py` → `body.py` → `suit.py` (cloth simulation, `cloth.c`) → `hands.py` → `head.py` (helmet, visor, mask) → `build1.py` (harness, g-suit, boots, neck) → `pilot.py --save` (also adds the moving arms from `arms.py`). After a change to `head.py` only: run `head.py`, `build1.py -g`, `pilot.py --save` in that folder. `-g` keeps the g-suit simulation.
@@ -58,8 +63,15 @@ Inside the parts:
 - **river**: `simulate.py coarse`, `fine`, `demo` (shallow-water solver `swe.c`) → `demo.py build`. The film uses `river_full.npz` and the water material in `River.blend`. Details: `film/assets/river/README.md`.
 - **rocks**: `rocks.py all`. **trees**: `twigs.py` (renders twigs to a texture sheet) → `trees.py save`.
 
+- **tanker**: `kc135/texpaint.py` paints the textures, `blender/export.py` makes the model with bones for Unreal and Blender. Dimensions with their sources: `kc135/spec.py`.
+
+### Adding a vehicle
+1. A folder `vehicles/<name>/` with scripts, a README and the sources of its dimensions; what the scripts make goes into `export/` there and into `.gitignore`.
+2. A part in `STEPS` of `build.py`, and its numbers in `tools/check.py` and `tools/reference.json`.
+3. For the game: an import script `game/tools/ue_<name>.py` that writes to `/Game/Vehicles/<name>` and `Content/Data/<name>/`, a part in `STEPS` of `game/game.py` (also needed by `level`), and an actor like `VRTanker`. Look at it in the game from all sides: Unreal shows surfaces that are inside out, Blender hides them.
+
 ## The game (Unreal Engine 5.9, folder `game/`)
-The same jet, cockpit and valley, flown with an Xbox controller or the keyboard. Plan, controls and test results: `docs/plan.md`, section 11. It reads the finished parts of the film and never changes them, so run `python build.py` first.
+The same jet, cockpit and valley, flown with an Xbox controller or the keyboard, and a KC-135R tanker on a fixed oval above the valley (start "Behind the KC-135R tanker" in the menu). Plan, controls and test results: `docs/plan.md`, section 11. It reads the finished parts of the film and never changes them, so run `python build.py` first.
 ```
 python game/game.py build        # makes what is missing or changed, in the right order; build <part> = one part and what it needs
 python game/game.py list         # state of every part
@@ -71,15 +83,16 @@ python game/game.py package      # renders/Valley Run game: a folder with Valley
 | where | what |
 |---|---|
 | `game/game.py` | the parts, their order and results (table `STEPS`), starting, testing, packaging |
-| `game/Source/ValleyRun/` | C++: `JetLib` (door to `film/sim/jet.c`, compiled from there), `VRJet` (controls, ground contact, crash, moving parts, cameras, test pilots), `Live` (HUD and displays, a port of `live.py`), `VRLand` (plants the trees), `VRSound`, `VRMode` (menu, test scripts; the commands are listed in `VRMode.h`) |
-| `game/models/` | run in Blender: `bake.py` bakes the film's materials into textures (groups `airframe` with the gear, `panel`, `sides`, `cockpit`, `seat`, `pilot`), `jet_parts.py` cuts out the gear doors, `gear.py` is the landing gear, `bridge.py`, `plants.py` |
+| `game/Source/ValleyRun/` | C++: `JetLib` (door to `vehicles/f16c/sim/jet.c`, compiled from there), `VRJet` (controls, ground contact, crash, moving parts, cameras, test pilots), `Live` (HUD and displays, a port of `live.py`), `VRTanker` (the KC-135R: course, fans, beacons, collision), `VRLand` (plants the trees), `VRSound`, `VRMode` (menu, test scripts; the commands are listed in `VRMode.h`) |
+| `game/models/` | run in Blender: `bake.py` bakes the F-16's materials into textures (groups `airframe` with the gear, `panel`, `sides`, `cockpit`, `seat`, `pilot`; results in `game/export/f16c`), `bridge.py`, `plants.py` |
+| `vehicles/f16c/gear/` | `gear.py` is the landing gear, `jet_parts.py` cuts out the gear doors; `bake.py airframe` runs both |
 | `game/world/` | `land.py` the land as a function of place (the film's ground, 10 km more river, a plain), `make_world.py` heights, trees, water, map, `airfield.py`, `tunnels.py` (at both ends of the bridge) |
 | `game/sound/make_sound.py` | all sounds |
-| `game/tools/ue_*.py` | run inside Unreal: import, materials, level |
-| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `test_textures.py` (are the baked textures sharp and not stretched), `inspect_*.txt` (56 pictures from all sides to look for mistakes), `film.py` (recordings with sound), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
+| `game/tools/ue_*.py` | run inside Unreal: `ue_import.py` the F-16 (and helpers for the others), `ue_tanker.py` the tanker, `ue_world.py` ground and level, `ue_plants.py`, `ue_sound.py`. The vehicles end up in `/Game/Vehicles/f16c` and `/Game/Vehicles/kc135r` |
+| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `test_textures.py` (are the baked textures sharp and not stretched), `inspect_*.txt` (56 pictures from all sides to look for mistakes), `tanker.txt` (the tanker from all sides), `tanker_round.txt` (one whole round of it), `film.py` (recordings with sound), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
 
 - **Nothing is made by hand in the Unreal editor.** `game/Content` is not in git and is overwritten by the next build. Change the scripts instead.
-- **`film/sim/jet.c` serves both.** Everything for the game hangs on `JetGear`; the film passes 0. After a change there, check that the film's flight stays the same, and run `game/test/test_gear.py`. Compare in a copy of `film/`: `sim/pilot.py` writes straight over the `flight.npz` that a running render reads. `build.py list` then calls the flight "changed"; a rebuild gives the same numbers.
+- **`vehicles/f16c/sim/jet.c` serves both.** Everything for the game hangs on `JetGear`; the film passes 0. After a change there, check that the film's flight stays the same, and run `game/test/test_gear.py`. Compare in a copy of `film/` with `vehicles/` beside it: `film/sim/pilot.py` writes straight over the `flight.npz` that a running render reads. `build.py list` then calls the flight "changed"; a rebuild gives the same numbers.
 - Structures in `jet.c` and `JetLib.h` must match; the game stops at the start if they don't.
 - **Baking takes long** (jet and gear 16 minutes on an RTX 5090). To try out a shape, `VR_NOBAKE=1 python game/game.py build "bake airframe" --force` writes only the models (10 seconds), and `test_fold.py` checks them. `VR_NOBAKE=airframe` bakes only the landing gear. Always bake at the end if a shape changed: its place in the texture changes too.
 - `game.py list` says "found" for parts that were there before it kept notes; it does not notice changes in those. Build them with `--force`.
@@ -89,14 +102,14 @@ python game/game.py package      # renders/Valley Run game: a folder with Valley
 - Unreal's editor build wants the .NET Framework SDK, although it does not use it here; `game.py` offers an empty stand-in if it is missing. Visual Studio 2026's compiler 14.51 is blocked by Unreal 5.9, the one of Visual Studio 2022 works.
 
 ## Rules
-- Units are metres. Jet axes: +X right wing, +Y nose, +Z up. Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
+- Units are metres. Jet axes: +X right wing, +Y nose, +Z up (the tanker: +X nose, +Y left wing, +Z up). Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
 - `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame`, `Wing bend`, `Throttle forward`, `Throttle back`, `Throttle tipped`, `Stick back` and `Stick right`, the objects `Throttle grip`, `Left hand` and `Right hand`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
-- No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder).
+- No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder, also in the scripts of the F-16, which take fonts and the C compiler helper `cc.py` from there).
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
 - Scripts that run inside Blender (`film/*.py` used by `fly.py`) may only use numpy, bpy and what is in `shim/`. Pillow and scikit-image are for the build only.
 - The code is dense on purpose (long lines, short names). Change it in small steps and check with a picture.
-- No real logos, unit badges or names on the jet and pilot. Real photos are reference only, never textures.
+- No real logos, unit badges or names on the jet and pilot. The tanker carries the national markings ("U.S. Air Force", star, flag); the owner decided on 31 December 2026 to leave them for now. Real photos are reference only, never textures.
 - If you add a script or a data file, add it to `STEPS` in `build.py`, or changes to it won't be noticed.
 
 ## Checking your work
@@ -118,12 +131,12 @@ The picture numbers of everything after it shift. Touch these places: `SHOTS` in
 ## Open points (version 16)
 The flight engine is finished and in the film, see `docs/plan.md`; version 16 was rendered in 4K on 30 December 2026. Since version 16 the film shows the push into the afterburner (shot 04a) and the engine lighting up (04b) before the view over the shoulder (04), see plan section 6.5.
 
-1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers them most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `film/assets/pilot/head.py`, glass: `goldvisor` in `mats.py`.
+1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers them most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `vehicles/f16c/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 37 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
 3. **Brown hillsides in shots 04 and 10** lack detail. The smooth, light stripes that version 15 showed at 10 to 11 s are still in the valley (cause unknown), but shot 04 now starts later and no longer shows them.
 4. **HUD at 24 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
 5. **Sound** is a rough version. No sounds of the pilot: the owner had voice, straining and breathing taken out on 31 December 2026, so don't add them again. The cockpit has air over the canopy, vents, engine, shaking and rattling in hard turns, knocks when a roll starts, and the pylons of the bridge; its spectrum follows a measurement in an F-16A (NATO RTO-EN-HFM-111, chapter 5, figure 3), only the engine's bass is stronger on purpose. The hiss of the g-suit is gone too, it sounded like a breath. Nobody has judged the 5.1 version on real speakers yet. Wanted: real F-16 recordings.
-6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `film/assets/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
+6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `vehicles/f16c/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
 
 ## Open points of the game
 1. Nobody has judged the feel of the controls and the sounds yet.
@@ -131,8 +144,10 @@ The flight engine is finished and in the film, see `docs/plan.md`; version 16 wa
 3. The high ground away from the valley looks like smooth green dunes; the film never shows it. It is the most visible fault left.
 4. The upper edge of the cockpit, just below the canopy, is very dark in the shade (it belongs to the airframe and gets no light from the lamps in `VRJet`).
 5. One shape of conifer and one of leaf tree, turned and scaled. Unreal can grow more (`ProceduralVegetationEditorSubsystem`).
-6. No weapons, damage, wind, weather or other traffic.
+6. No weapons, damage, wind or weather.
 7. Not tried: a complete build of the game from an empty folder, other graphics cards.
+8. **Tanker:** refuelling in the air is not built yet. The boom stays stowed and the signal lights stay dark; the calculation is ready in `vehicles/kc135r/kc135/refuel.py`, and the F-16 has its receptacle on the spine at (0, -.99, .73). The tanker has no sound, no cockpit interior and no wheel bays.
+9. The game's front panel and pilot were baked before `bake.py` was improved on 30 December 2026 ("found" in `game.py list`). They look right; baking them again takes 45 minutes and changes their texture layout, so do model and textures together.
 
 ## How the owner likes to work
 - Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.

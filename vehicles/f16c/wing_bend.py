@@ -1,4 +1,4 @@
-"""How the wings bend. Measured in flight on an F-16C with missiles on the wing tips: NASA TM-4646 (1995), figures 15 to 17. Used by the model (assets/airframe/airframe.py), the flight numbers (flight.py) and the trails (fx.py).
+"""How the wings bend. Measured in flight on an F-16C with missiles on the wing tips: NASA TM-4646 (1995), figures 15 to 17. Used by the model (airframe/airframe.py), the flight numbers (film/flight.py) and the trails (film/fx.py).
 Only shown: the flight model does not know about it."""
 import numpy as np
 ROOT, TIP, TOP, LAST = 1.05, 4.65, .2967, 5.7          # metres from the middle where the wing starts and where its tip was measured; rear end of the tip at 5 g, m up; the last g NASA measured

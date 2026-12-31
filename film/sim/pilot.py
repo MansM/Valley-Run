@@ -1,4 +1,4 @@
-"""The film's pilot. He looks ahead along the valley and moves stick and throttle; the aircraft in jet.c does the rest.   python film/sim/pilot.py
+"""The film's pilot. He looks ahead along the valley and moves stick and throttle; the aircraft in vehicles/f16c/sim/jet.c does the rest.   python film/sim/pilot.py
 Writes film/flight.npz: every number of four flights (takes), 480 times a second. The names in it are  <take>_<number>, for example main_bank.
   main  the whole valley and the bridge: all shots except these three
   low   shot 02, the same first bend 14 m above the river
@@ -6,7 +6,7 @@ Writes film/flight.npz: every number of four flights (takes), 480 times a second
   sun   shot 19, away from us and up into the sun
 He flies as in version 13: full bank and full pull through a bend, let go, snap over, pull again. When to snap over he judges by eye: he imagines doing it now and looks where he would come out."""
 import math, os, sys, time, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT_ = os.path.dirname(HERE); sys.path[:0] = [HERE, ROOT_]; import folders
 import route as R, scene as S, terrain3 as T; from jet import Jet, KEYS, DT
 V, G, SB = 250., 9.80665, R.SB; OUT = os.path.join(ROOT_, 'flight.npz'); SLOPE = T.K
 EXTRA = ['x', 'y', 'z', 's', 'off', 'high', 'stick_pitch', 'stick_roll', 'pedal', 'throttle', 'tipped', 'want_bank', 'want_g', 'qw', 'qx', 'qy', 'qz']        # off: metres right of the valley line, high: metres above the valley floor line

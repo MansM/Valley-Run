@@ -1,9 +1,9 @@
-"""Turns a model of the film into something Unreal can use: one new UV map for the whole group, the Blender materials baked into textures, parts that move kept apart, everything else joined.
+"""Turns the F-16 of the film (vehicles/f16c) into something Unreal can use: one new UV map for the whole group, the Blender materials baked into textures, parts that move kept apart, everything else joined.
   blender --background --factory-startup --python game/models/bake.py -- <group> [size]       groups: see GROUPS
-Writes game/export/<group>/: <part>.glb, <group>_bc.png (colour), _orm.png (red = opacity, green = roughness, blue = metal), _n.png (bumps, green downwards as in Unreal), _e.png (own light) and parts.json (place, shape keys and materials of every part).
+Writes game/export/f16c/<group>/: <part>.glb, <group>_bc.png (colour), _orm.png (red = opacity, green = roughness, blue = metal), _n.png (bumps, green downwards as in Unreal), _e.png (own light) and parts.json (place, shape keys and materials of every part).
 Metres and jet axes as in the film (+X right wing, +Y nose, +Z up)."""
 import bpy, json, math, os, sys, time, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); FA = os.path.join(ROOT, 'film', 'assets'); OUT = os.path.join(ROOT, 'game', 'export')
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); FA = os.path.join(ROOT, 'vehicles', 'f16c'); OUT = os.path.join(ROOT, 'game', 'export', 'f16c')
 LIVE = ('Live ias', 'Live alt', 'Live oil', 'Live noz', 'Live rpm', 'Live ftit', 'Live fuel a', 'Live fuel b', 'Live main ball', 'Live standby ball', 'Live compass card')
 GLASS = {'F-16 HUD glass': 'HudGlass', 'F-16 HUD lens': 'Glass', 'F-16 Instrument glass': 'DialGlass', 'F-16 HUD exit lens': 'Glass', 'F-16 HUD symbols': 'HudSymbols', 'F-16 Live': 'Live', 'F-16 RWR': 'Rwr', 'F-16 Decal': 'Decal', 'F16 Canopy glass': 'Canopy', 'Pilot visor JHMCS': 'Visor', 'Gear light': 'GearGreen', 'Gear lever lamp': 'GearRed', 'F16 Navigation green': 'NavGreen', 'F16 Navigation red': 'NavRed', 'F16 Formation strip': 'NavStrip'}       # these keep a material of their own
 PANEL = ('Main panel structure', 'MFD', 'Threat', 'Data entry', 'Standby', 'Misc arm', 'Engine gauges', 'Up-front', 'Centre pedestal', 'Eyebrow', 'Indexers', 'Left auxiliary', 'Right auxiliary')+LIVE          # what the player looks at all the time: a texture of its own, about 6 pixels a millimetre
@@ -163,7 +163,7 @@ def gear_lever(ob):
     k = bmesh.new(); k.from_mesh(me); k.faces.ensure_lookup_table(); bmesh.ops.delete(k, geom=[f for f in k.faces if f.index in globals()['_taken']], context='FACES'); k.to_mesh(me); k.free(); bpy.context.view_layer.update(); return R
 def main(group, size=None):
     os.makedirs(os.path.join(OUT, group), exist_ok=True); info = {}
-    if group == 'airframe': sys.path.insert(0, HERE); import jet_parts; ob, sz, move, sharp = load(group); return jet_parts.run(sys.modules[__name__], ob, int(size or sz), sharp)
+    if group == 'airframe': sys.path.insert(0, os.path.join(FA, 'gear')); import jet_parts; ob, sz, move, sharp = load(group); return jet_parts.run(sys.modules[__name__], ob, int(size or sz), sharp)
     ob, sz, move, sharp = load(group); more = gear_lever(ob) if group == 'panel' else {}; log(group, len(ob), 'objects', sum(len(o.data.polygons) for o in ob), 'faces'); bake(group, ob, int(size or sz), sharp); final_materials(ob, group)
     if group == 'pilot':
         head = [o for o in ob if o.parent and o.parent.name == 'Pilot_Head']; hands = [o for o in ob if o.name in move]; info['_head'] = [round(v, 6) for v in bpy.data.objects['Pilot_Head'].matrix_world.translation]; info['_rail'] = list(bpy.data.objects['Left hand']['rail'])

@@ -1,0 +1,7 @@
+# flies into the tanker from behind (must crash), then passes 16 m lower (must not)
+0 start 4
+0 place 0 -11110 3962 0 262 0
+4 start 4
+4 place 0 -11110 3946 0 262 0
+4 throttle .6
+7 quit

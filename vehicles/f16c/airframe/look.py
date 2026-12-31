@@ -1,5 +1,5 @@
-import os as _os; ROOT_ = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-import sys, time; sys.path.insert(0,ROOT_+'/assets/airframe')
+import os; HERE = os.path.dirname(os.path.abspath(__file__))
+import sys, time; sys.path.insert(0, HERE)
 import bpy, airframe as A, addon_utils, math
 from mathutils import Vector
 VIEWS=dict(three=((9.2,14.5,3.7),(0,-.35,.62),45),front=((0,13.5,-.05),(0,2,-.05),62),hero=((-3.3,6.6,-1.15),(-.1,2.0,-.42),38),side=((-42,-.1,.7),(0,-.1,.7),0),below=((-6,7,-10),(0,-.3,0),42),rear=((-4.6,-11.2,1.5),(0,-6.0,.25),48),noz=((-1.6,-9.6,.85),(0,-6.6,.05),42),top=((0,-.2,40),(0,-.2,0),0),nose=((2.9,8.2,1.5),(0,3.5,.25),45),pit=((-2.2,5.2,2.1),(0,2.5,.7),50),close=((-1.9,5.2,-1.15),(0,2.0,-.62),40),wingcam=((-4.2,-3.6,1.0),(-.8,2.2,.2),24),tail=((5.5,-9.5,2.4),(0,-5.3,1.2),45),belly=((0,1,-14),(0,-1,0),50),fq=((4.2,8.2,.4),(0,2.6,-.05),55),spine=((2.5,-3.5,3.2),(0,-.3,.6),35),gun=((-3.2,3.0,1.0),(-.6,1.7,.1),50),burn=((-9.5,-13.5,1.6),(0,-8.2,.1),45),burnb=((-2.2,-13.2,.7),(0,-7.0,.05),50),blades=((1.0,6.2,1.25),(0,4.2,.45),50))
@@ -30,4 +30,4 @@ if __name__=='__main__':
         for o in bpy.data.objects:
             q={'Flap':20,'Lead':-22,'Stab':-14,'Rudd':18,'Spee':0}.get(o.name[:4])
             if q is not None: o.rotation_mode='QUATERNION'; o.rotation_quaternion=o.rotation_quaternion@__import__('mathutils').Quaternion((1,0,0),math.radians(q if 'Speed' not in o.name else (-30 if 'upper' in o.name else 30)))
-    for k in sys.argv[3].split(','): shoot(sc,k,W,spp,f'{ROOT_}/assets/airframe/r/{k}.png')
+    for k in sys.argv[3].split(','): shoot(sc,k,W,spp,f'{HERE}/r/{k}.png')

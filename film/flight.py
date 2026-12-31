@@ -1,7 +1,7 @@
-"""The flight, as the film's pilot flew it (sim/pilot.py with the aircraft sim/jet.c; 'python build.py flight' writes flight.npz). HUD, dials, control surfaces, pilot, cameras and sound all read it from here.
+"""The flight, as the film's pilot flew it (sim/pilot.py with the aircraft vehicles/f16c/sim/jet.c; 'python build.py flight' writes flight.npz). HUD, dials, control surfaces, pilot, cameras and sound all read it from here.
 There are four takes: main (the valley and the bridge), low (shot 02), exit (shot 18), sun (shot 19). Time t is seconds from the start of a take.
 Signs: bank + = right wing down, p + = rolling right, off + = right of the valley line, psi = heading of the flight path, radians left of north as in route.py."""
-import math, os, numpy as np, route as R, wing_bend as W
+import math, os, numpy as np, folders, route as R, wing_bend as W
 HERE = os.path.dirname(os.path.abspath(__file__)); FILE = HERE+'/flight.npz'; V, G, DT = 250., 9.80665, 1/480.            # V: the speed he aims for; the real one is at(...)['speed']
 SB = R.SB; MSL0 = 2000*.3048                     # assumed: the river under the bridge lies 2,000 ft above sea level
 if not os.path.exists(FILE): raise SystemExit('film/flight.npz is missing. Run: python build.py flight')

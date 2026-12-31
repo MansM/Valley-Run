@@ -1,6 +1,6 @@
-"""The aircraft of film/sim/jet.c with landing gear, flaps, speed brakes and ground, for checks outside Unreal. Same numbers and same order as FJet in Source/ValleyRun/Jet.h"""
+"""The aircraft of vehicles/f16c/sim/jet.c with landing gear, flaps, speed brakes and ground, for checks outside Unreal. Same numbers and same order as FJet in Source/ValleyRun/Jet.h"""
 import ctypes as C, math, os, sys, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); FILM = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'film'); sys.path[:0] = [FILM+'/sim', FILM]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path[:0] = [os.path.join(ROOT, 'vehicles', 'f16c', 'sim'), os.path.join(ROOT, 'film')]
 import jet; from jet import Params, State, Out, Controls, LIB, DT, _s
 Gear = _s('Gear', 'lever brake_lever toe plane grip down sbrake droop steer spin angle stroke load sink skid off wow', toe=2, plane=9, down=3, spin=3, angle=3, stroke=3, load=3, sink=3, skid=3, off=3); P_ = C.POINTER; KT = 1.943844
 LIB.jet_step_gear.argtypes = [P_(Params), P_(State), P_(Controls), P_(Gear), C.c_double, P_(Out)]; LIB.jet_park.argtypes = [P_(Params), P_(State), P_(Gear)]+[C.c_double]*3; _p = (C.c_double*13)()
