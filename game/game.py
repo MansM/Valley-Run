@@ -11,7 +11,7 @@
   python game/game.py play               starts the game
   python game/game.py package            makes a folder with ValleyRun.exe that runs without the editor
 Unreal is looked up in the list of the Epic launcher; VR_UE=<folder> overrides that."""
-import glob, json, os, subprocess, sys, time
+import glob, json, os, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); PROJECT = os.path.join(HERE, 'ValleyRun.uproject'); LOG = os.path.join(ROOT, 'build', 'logs')
 def engine():
     if os.environ.get('VR_UE'): return os.environ['VR_UE']
@@ -47,7 +47,7 @@ def py(script, *a):
 def test(script, *a):
     """plays a test script (game/test/*.txt) in the game without the editor's windows, 60 pictures a second of game time; results in game/Saved/Test"""
     res = next((q for q in a if q[0].isdigit() and 'x' in q), '1920x1080').split('x'); more = [q for q in a if q.startswith('-')]
-    world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
+    world = ['/Game/Maps/'+q[4:] for q in a if q.startswith('map=')]; return run([EDITOR, PROJECT, *world, '-game', '-VRTest='+os.path.abspath(script), '-RenderOffscreen', f'-ResX={res[0]}', f'-ResY={res[1]}', '-ForceRes', '-windowed', '-unattended', '-nosplash', '-nosound', '-stdout', '-benchmark', '-fps=60', '-deterministic', *([f'-VRFfmpeg={shutil.which("ffmpeg")}'] if shutil.which('ffmpeg') else []), *more], 'game_test_'+os.path.basename(script)[:-4]+'.log', None, lambda q: 'VR:' in q or 'Error:' in q or 'Fatal' in q or 'Assertion' in q)
 def package(*a):
     """a folder that runs on its own: renders/Valley Run game. The first time takes long, because every material is compiled for it"""
     out = os.path.join(ROOT, 'renders', 'Valley Run game'); arg = [f'-project={PROJECT}', '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed', '-archive', f'-archivedirectory={out}', '-skipbuildeditor', '-nop4', '-utf8output', '-unattended', '-nodebuginfo']

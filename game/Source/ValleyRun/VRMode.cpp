@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "VRJet.h"
+#include "VRRecorder.h"
 #include "VRSound.h"
 #include "VRTanker.h"
 
@@ -38,6 +39,10 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 		APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!Free) Free = GetWorld()->SpawnActor<ACameraActor>(); const bool M = W != TEXT("track"); FreeAs = W == TEXT("tanker") ? EFree::Tanker : M ? EFree::Mount : EFree::Track; FreeA = FVector(V(0), V(1), V(2)); FreeB = M ? FVector(V(3), V(4), V(5)) : FVector::ZeroVector; Aim = FVector::ZeroVector; const int F = M ? 6 : 3; Free->GetCameraComponent()->SetFieldOfView(L.V.Num() > F ? float(V(F)) : 50.f); Free->GetCameraComponent()->SetConstraintAspectRatio(false); C->SetViewTarget(Free); if (!J->Outer) J->Outside(true); FreeCamera(J, 0);
 	}
 	else if (W == TEXT("record")) { Record = L.V.Num() && L.V[0] != TEXT("-") ? L.V[0] : FString(); Frame = 0; } else if (W == TEXT("hud")) NoWords = V(0) <= 0;
+	else if (W == TEXT("film"))
+	{
+		if (Recorder) Recorder->End(); Filming = false; if (!L.V.Num() || L.V[0] == TEXT("-")) return; if (!Recorder) Recorder = FSceneViewExtensions::NewExtension<FVRRecorder>(); const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY(); Filming = Recorder->Begin(Out/L.V[0]+TEXT(".mp4"), Sz, !(L.V.Num() > 1 && L.V[1] == TEXT("sdr")), 60);
+	}
 	else if (W == TEXT("menu")) { Menu.Begun = V(0) > 0; J->Outside(true); OpenMenu(J, true); }
 	else if (W == TEXT("takeoff")) J->Task = AVRJet::ETask::TakeOff; else if (W == TEXT("land")) J->Task = AVRJet::ETask::Land;
 	else if (W == TEXT("eye"))
@@ -46,7 +51,7 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	}
 	else if (W == TEXT("hide") && L.V.Num()) { if (FJetPart* P = J->Parts.Find(FString::Join(L.V, TEXT(" ")))) P->Get()->SetVisibility(false); }
 	else if (W == TEXT("sheet") && L.V.Num()) { UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Hud, Out, L.V[0]+TEXT("_hud.png")); UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Panel, Out, L.V[0]+TEXT("_panel.png")); }
-	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
+	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { if (Recorder) Recorder->End(); FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
 }
 // ---- menu: where to start; also the pause
 void AVRMode::OpenMenu(AVRJet* J, bool b)
@@ -79,7 +84,7 @@ void AVRMode::Tick(float Dt)
 	J->Scripted = true; if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
 	while (Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J);
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
-	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); }
+	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); } if (Filming && J->Sound) J->Sound->Write(Time);
 	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos(), Tk = J->Tanker ? J->Tanker->Pos : FVector::ZeroVector;
 	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000, Tk.X, Tk.Y, Tk.Z, J->Tanker ? J->Tanker->Heading : 0., J->Tanker ? J->Tanker->Bank : 0.);
 	Time += Dt; FreeCamera(J, Dt);

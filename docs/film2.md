@@ -5,8 +5,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 ## Where we are
 | Task | State |
 |---|---|
-| A Recording | **next** |
-| B Script | |
+| A Recording | done |
+| B Script | **next** |
 | C Shark fin | |
 | D Hook-up | |
 | *Show the owner pictures and clips of A to D, wait for approval* | |
@@ -17,7 +17,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** task A.
+**Next step:** task B.
 **Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -42,8 +42,11 @@ Still valid from before: no sounds of the pilot such as breathing or straining, 
 
 ## Tasks
 
-### A Recording
-**Now:** every picture becomes a PNG file, 0.95 s each in 4K, although the game draws one in 7 ms. 8 bit only.
+### A Recording (done)
+**How it works now:** test script command `film <name> hdr` or `film <name> sdr`, `film -` ends it (`VRRecorder`); the video lands in `game/Saved/Test/<script>/<name>.mp4`. `python game/test/read_film.py <script>` checks it. The words of the game's own display are not in it, the HUD of the jet is. Measured in 4K: 94 pictures a second while recording, 300 of 300 pictures, SDR within 1 of 255 of the game, HDR10 with white paper at 203 nit and highlights up to 1,000.
+**Found out:** a view extension swaps the target of the picture for one of our own, so HDR needs neither an HDR screen nor a setting. ffmpeg has to convert the colours itself; the video chip alone is up to 10 % off. The marks for HDR must go through the `setparams` filter.
+
+**Before:** every picture became a PNG file, 0.95 s each in 4K, although the game draws one in 7 ms. 8 bit only.
 **Goal:** straight into the video encoder of the graphics card, 4K, 60 pictures a second of film, 10 bit, HDR10 (BT.2020, PQ) and also SDR.
 **How:** a new C++ class `VRRecorder`:
 1. take the finished picture on the graphics card just before it would be shown (`OnBackBufferReadyToPresent`, works without a window too), copy it to memory with a few `FRHIGPUTextureReadback` in turn, so that the game never waits;
@@ -95,3 +98,4 @@ README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 ## Log
 - 31 Dec 2026, 09:10: plan written.
+- 09:35: A done. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

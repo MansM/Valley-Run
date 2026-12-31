@@ -81,18 +81,18 @@ python game/game.py list         # state of every part
 python game/game.py play         # starts the game
 python game/game.py test game/test/valley.txt 2560x1440     # plays a test script without a window; pictures and numbers in game/Saved/Test/<name>
 python game/game.py package      # renders/Valley Run game: a folder with ValleyRun.exe that runs without the editor
-<venv python> game/test/film.py takeoff                      # records the take-off from several cameras, with sound (6 minutes)
+<venv python> game/test/film.py takeoff                      # records the take-off from several cameras, with sound (2 minutes, needs ffmpeg)
 ```
 | where | what |
 |---|---|
 | `game/game.py` | the parts, their order and results (table `STEPS`), starting, testing, packaging |
-| `game/Source/ValleyRun/` | C++: `JetLib` (door to `vehicles/f16c/sim/jet.c`, compiled from there), `VRJet` (controls, ground contact, crash, moving parts, cameras, test pilots), `Live` (HUD and displays, a port of `live.py`), `VRTanker` (the KC-135R: course, fans, beacons, collision), `VRLand` (plants the trees), `VRSound`, `VRMode` (menu, test scripts; the commands are listed in `VRMode.h`) |
+| `game/Source/ValleyRun/` | C++: `JetLib` (door to `vehicles/f16c/sim/jet.c`, compiled from there), `VRJet` (controls, ground contact, crash, moving parts, cameras, test pilots), `Live` (HUD and displays, a port of `live.py`), `VRTanker` (the KC-135R: course, fans, beacons, collision), `VRLand` (plants the trees), `VRSound`, `VRRecorder` (films straight into the video chip, HDR10 or SDR, 10 bits), `VRMode` (menu, test scripts; the commands are listed in `VRMode.h`) |
 | `game/models/` | run in Blender: `bake.py` bakes the F-16's materials into textures (groups `airframe` with the gear, `panel`, `sides`, `cockpit`, `seat`, `pilot`; results in `game/export/f16c`), `bridge.py`, `plants.py` |
 | `vehicles/f16c/gear/` | `gear.py` is the landing gear, `jet_parts.py` cuts out the gear doors; `bake.py airframe` runs both |
 | `game/world/` | `land.py` the land as a function of place (the film's ground, 10 km more river, a plain), `make_world.py` heights, trees, water, map, `airfield.py`, `tunnels.py` (at both ends of the bridge) |
 | `game/sound/make_sound.py` | all sounds |
 | `game/tools/ue_*.py` | run inside Unreal: `ue_import.py` the F-16 (and helpers for the others), `ue_tanker.py` the tanker, `ue_world.py` ground and level, `ue_plants.py`, `ue_sound.py`. The vehicles end up in `/Game/Vehicles/f16c` and `/Game/Vehicles/kc135r` |
-| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `test_textures.py` (are the baked textures sharp and not stretched), `inspect_*.txt` (56 pictures from all sides to look for mistakes), `tanker.txt` (the tanker from all sides), `tanker_round.txt` (one whole round of it), `film.py` (recordings with sound), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
+| `game/test/` | `test_gear.py` (aircraft on the ground, 2 s), `test_fold.py` (does the landing gear fold without touching anything, 2 s; run it after every change in `gear.py`), `test_textures.py` (are the baked textures sharp and not stretched), `inspect_*.txt` (56 pictures from all sides to look for mistakes), `tanker.txt` (the tanker from all sides), `tanker_round.txt` (one whole round of it), `film.py` (recordings with sound), `recorder.txt` with `read_film.py` (checks the recorder), `test_world.py` (does everything stand where it belongs, 5 s), test scripts `*.txt`, `read_runway.py`, `speed.py` |
 
 - **Nothing is made by hand in the Unreal editor.** `game/Content` is not in git and is overwritten by the next build. Change the scripts instead.
 - **`vehicles/f16c/sim/jet.c` serves both.** Everything for the game hangs on `JetGear`; the film passes 0. After a change there, check that the film's flight stays the same, and run `game/test/test_gear.py`. Compare in a copy of `film/` with `vehicles/` beside it: `film/sim/pilot.py` writes straight over the `flight.npz` that a running render reads. `build.py list` then calls the flight "changed"; a rebuild gives the same numbers.
