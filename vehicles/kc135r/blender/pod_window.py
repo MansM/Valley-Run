@@ -30,6 +30,16 @@ for k in range(5):          # holes in the web on the right, as in the film
 for x, y, w, h in ((.455, .235, .070, .045), (.455, .165, .055, .060)):
     box((x, y, .225), (w, h, .002), 'plate', -.12); [box((x+(.002 if j % 2 else 0), y+h/2-.010-.008*j, .2275), (w*(.78-.12*(j % 3)), .0022, .0004), 'dark', -.12) for j in range(int(h/.009)-1)]
 tube([(-.47, .22, .20), (-.50, .19, .26), (-.51, .05, .29), (-.50, -.09, .26), (-.47, -.12, .20)], .011, 'handle'); tube([(-.36, -.42, .19), (-.10, -.44, .205), (.18, -.43, .20), (.42, -.40, .215)], .008, 'rubber')
+# the long mirror above the window (both DVIDS photos of boomer.py show it): it hangs almost flat and faces down, so from behind one sees the sky and the land behind the tanker in it. Black frame, two arms, a beam above
+def turned(at, size, m, tilt):
+    c, s = math.cos(tilt), math.sin(tilt); V = [np.array((x, y*c-z*s, y*s+z*c))+at for x in (-size[0]/2, size[0]/2) for y in (-size[1]/2, size[1]/2) for z in (-size[2]/2, size[2]/2)]; return mesh('Mirror', V, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m)
+T, at = math.radians(-13), np.array((-.172, .172, .150)); turned(at, (.250, .004, .190), 'mirror', T); turned(at+(0, .010, 0), (.270, .016, .210), 'black', T)
+for x, z, w, d in ((0, -.098, .270, .012), (0, .098, .270, .012), (-.130, 0, .012, .208), (.130, 0, .012, .208)): turned(at+(x, -.001-z*math.sin(T)*0, z), (w, .013, d), 'black', T)
+for x in (-.262, -.082): tube([(x, .180, .10), (x, .228, .12), (x+.01, .40, .22)], .008, 'black'); box((x, .192, .10), (.030, .018, .05), 'black')
+for y, z, h in ((.385, .16, .040), (.455, .22, .055)): mesh('Beam', *(lambda V: (V, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]))([np.array((a, y+b, z+c)) for a in (-.75, .75) for b in (-h/2, h/2) for c in (-.02, .02)]), 'black')
+# struts and boxes at the side, only seen as dark shapes
+for x0, y0, x1, y1 in ((-.47, .34, -.56, -.20), (.47, .30, .60, -.10)): tube([(x0, y0, .24), ((x0+x1)/2, (y0+y1)/2, .27), (x1, y1, .30)], .013, 'black')
+box((-.53, .235, .27), (.11, .085, .05), 'black', .1); [ball((-.555+.025*i, .235, .322), .0055, 'plate') for i in range(3)]
 for o in bpy.data.objects: o.select_set(True)
 bpy.context.view_layer.objects.active = bpy.data.objects['Frame']; bpy.ops.object.join(); o = bpy.context.object; o.name = 'PodWindow'; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.cube_project(cube_size=.25); bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=False, export_materials='EXPORT', export_image_format='NONE', export_animations=False); print('WINDOW done', sum(len(p.vertices)-2 for p in o.data.polygons), 'triangles')

@@ -106,7 +106,7 @@ python game/game.py package      # renders/Valley Run game: a folder with Valley
 
 ## Rules
 - Units are metres. Jet axes: +X right wing, +Y nose, +Z up (the tanker: +X nose, +Y left wing, +Z up). Pilot's eye (0, 2.50, .865). Helmet parts are modelled around the helmet centre (0, 2.47, .885).
-- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame`, `Wing bend`, `Throttle forward`, `Throttle back`, `Throttle tipped`, `Stick back` and `Stick right`, the objects `Throttle grip`, `Left hand` and `Right hand`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
+- `film3.py`, `rig.py` and `near.py` find things by name. Keep collection names (`F16_Airframe`, `F16_Canopy`, `F16_Missiles`, `F16_Burner`, `F16_Cockpit`, `F16_Seat`, `F16_Pilot`, `Tree_*`, `Rock_*`), object names like `Pilot_Head`, `Refuelling door` (it turns down 24 degrees in the game when the jet goes to the tanker) and `Refuelling slipway`, material names like `F-16 HUD symbols` and `F-16 Live`, the shape keys `Nozzle closed`, `Short flame`, `Wing bend`, `Throttle forward`, `Throttle back`, `Throttle tipped`, `Stick back` and `Stick right`, the objects `Throttle grip`, `Left hand` and `Right hand`, and the nodes `Afterburner` in the flame materials. Search for a name before you rename it.
 - No absolute paths. Use `HERE` (folder of the script) or `ROOT_` (the `film` folder, also in the scripts of the F-16, which take fonts and the C compiler helper `cc.py` from there).
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
@@ -134,7 +134,7 @@ The picture numbers of everything after it shift. Touch these places: `SHOTS` in
 - **A label sheet missing on a first build**: `cockpit.py` makes empty ones first and reloads them after drawing.
 
 ## Open points (version 16)
-The flight engine is finished and in the film, see `docs/plan.md`; version 16 was rendered in 4K on 30 December 2026. Since version 16 the film shows the push into the afterburner (shot 04a) and the engine lighting up (04b) before the view over the shoulder (04), see plan section 6.5.
+The flight engine is finished and in the film, see `docs/plan.md`; version 16 was rendered in 4K on 30 December 2026. Version 17 is not rendered yet: the jet got a real receptacle for the boom on its spine (closed in this film), with guide lines and the serial number 99016 (`receptacle()` and `spine_marks()` in `airframe.py`). Since version 16 the film shows the push into the afterburner (shot 04a) and the engine lighting up (04b) before the view over the shoulder (04), see plan section 6.5.
 
 1. **Helmet (JHMCS)**: usable, not approved. Seen from the side the visor ends slightly too high above the mask; the steel mask buckle is too simple; the black visor rim should be wavier; the front of the top unit is too plain; behind the visor the face is too orange. Ask the owner which part bothers them most before starting. Code: `build_visor`, `house`, `_low`, `_wid` in `vehicles/f16c/pilot/head.py`, glass: `goldvisor` in `mats.py`.
 2. **Truck on the bridge, 37 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
@@ -152,7 +152,7 @@ The flight engine is finished and in the film, see `docs/plan.md`; version 16 wa
 6. No weapons, damage, wind or weather.
 7. Not tried: a complete build of the game from an empty folder, other graphics cards.
 8. **Tanker:** the AI pilot can refuel (`join -` in a test script), a player cannot yet: nothing in the menu or controls starts it, and the boom only comes down for the AI pilot. The tanker has no sound, no cockpit interior and no wheel bays.
-9. The game's front panel and pilot were baked before `bake.py` was improved on 30 December 2026 ("found" in `game.py list`). They look right; baking them again takes 45 minutes and changes their texture layout, so do model and textures together.
+9. The game's pilot was baked before `bake.py` was improved on 30 December 2026 ("found" in `game.py list`). It looks right; baking it again changes its texture layout, so do model and textures together. Front panel, sides, cockpit and seat were baked again on 31 December 2026, with soft shadows in the corners (`*_ao.png`, `SHADE` in `bake.py`).
 
 ## How the owner likes to work
 - Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.
