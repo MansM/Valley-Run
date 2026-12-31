@@ -20,6 +20,9 @@
 #include "Serialization/JsonSerializer.h"
 #include "VRLand.h"
 #include "VRSound.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "VRMode.h"
 #include "VRSky.h"
 #include "VRTanker.h"
@@ -85,6 +88,16 @@ void AVRJet::ReadParts()
 		}
 	}
 	UE_LOG(LogTemp, Display, TEXT("VR: %d parts of the jet, %d missing"), N, Lost);
+	// the three refuelling lights sit on the glass of the box right of the HUD (vehicles/f16c/cockpit/cockpit.py, indexers)
+	if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Lamp.M_Lamp"))) if (UStaticMesh* Sq = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+	{
+		const double A = FMath::DegreesToRadians(12.5); const FVector Ex(FMath::Cos(A), -FMath::Sin(A), 0), Ey = FVector(0, .10, 1).GetSafeNormal(), En = FVector::CrossProduct(Ex, Ey); auto Dir = [](const FVector& V) { return VR::Model(V.X, V.Y, V.Z).GetSafeNormal(); };
+		for (int I = 0; I < 3; I++)
+		{
+			const FVector At = FVector(.171, 3.108, .7265)+Ey*(.0158-.0158*I)+En*.0014; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(Sq); C->SetupAttachment(Model); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetRelativeLocation(VR::Model(At.X, At.Y, At.Z)); C->SetRelativeRotation(FRotationMatrix::MakeFromXZ(Dir(Ex), Dir(En)).ToQuat()); C->SetRelativeScale3D(FVector(.0155, .0135, 1)); C->RegisterComponent();
+			UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this); D->SetTextureParameterValue(TEXT("Picture"), Live->Panel); const float K = float(Live->Panel->SizeX); D->SetVectorParameterValue(TEXT("Box"), FLinearColor(float(ULive::LX+I*(ULive::LW+20))/K, float(ULive::LY)/K, float(ULive::LW)/K, float(ULive::LH)/K)); C->SetMaterial(0, D);
+		}
+	}
 }
 void AVRJet::ReadWorld()
 {
@@ -339,7 +352,7 @@ void AVRJet::Gauges(double Dt)
 	const FJetOut& O = Jet.O; FLiveState S; const FVector A = Jet.ToWorld(VR::X), B = Jet.ToWorld(VR::Y), C = Jet.ToWorld(VR::Z), P = Jet.Pos()+B*-Jet.Cg(), V = Jet.Velocity(); const double Sp = Jet.Speed(), Ma = O.Mach*(Sp < 30 ? Sp/30 : 1), Pw = FMath::Clamp(Jet.S.Power/50, 0., 1.);
 	S.M = FMatrix44d(FPlane4d(A.X, A.Y, A.Z, 0), FPlane4d(B.X, B.Y, B.Z, 0), FPlane4d(C.X, C.Y, C.Z, 0), FPlane4d(0, 0, 0, 1)); S.V = Sp > 5 ? V/Sp : B; S.Kt = Sp*KT; S.Mach = Ma; S.Msl = 2000+P.Z*FT; S.Agl = AglM*FT; S.G = O.G; S.GMax = GMax; S.Alpha = Sp > 25 ? O.Alpha : 0; S.Vz = O.Vz; S.T = Clock; S.Clock = Clock; S.X = P.X; S.Y = P.Y; S.Cas = Cas(Ma, Jet.P.Msl0+P.Z);
 	const FVector To = Point-P; S.Dist = VR::Hypot(To.X, To.Y); S.Brg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(To.X, To.Y))+360, 360.); S.Target = Jet.ToJet(To-Jet.ToWorld(EYE)); S.PointAt = FVector2D(Point.X, Point.Y); S.Point = 6; S.Hdg = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(B.X, B.Y))+360, 360.); S.Bank = FMath::RadiansToDegrees(FMath::Atan2(-A.Z, C.Z)); S.Pitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(B.Z, -1., 1.)));
-	S.Fuel = FuelLb; S.Flow = 1500+9500*FMath::Pow(Pw, 1.6)+45000*O.Burner; S.Gear = Jet.G.Lever > .5; Live->Draw(this, S, float(Dt));
+	S.Fuel = FuelLb; S.Flow = 1500+9500*FMath::Pow(Pw, 1.6)+45000*O.Burner; S.Gear = Jet.G.Lever > .5; { const bool Near = Visit >= EVisit::Pre && Visit <= EVisit::Hold; LetGo = Hooked() ? 4 : FMath::Max(0., LetGo-Dt); S.Fuelling = Hooked() ? 2 : LetGo > 0 && !Hooked() ? 3 : Near ? 1 : 0; } Live->Draw(this, S, float(Dt));
 	const double Rpm = 72+24.5*FMath::Pow(Pw, .8)+.6*O.Burner, Ftit = 5.6+3.9*FMath::Pow(Pw, 1.3)+.25*O.Burner, Nz = 100*O.Nozzle, Oil = 52-.07*(O.G-4); auto R = [&](const TCHAR* N, double D) { Turn(N, VR::Turn(-D, VR::Z)); };
 	R(TEXT("Live ias"), Map(S.Cas, {{80, 40}, {100, 56}, {150, 88}, {200, 130}, {300, 178}, {400, 222}, {500, 262}, {600, 298}, {700, 328}, {800, 354}})); R(TEXT("Live alt"), FMath::Fmod(FMath::Max(0., S.Msl), 1000.)*.36); R(TEXT("Live oil"), Lin(Oil, 0, 100, 210, 510)); R(TEXT("Live noz"), Lin(Nz, 0, 100, 200, 460)); R(TEXT("Live rpm"), Lin(Rpm, 0, 110, 180, 500)); R(TEXT("Live ftit"), Lin(Ftit, 2, 12, 190, 510)); R(TEXT("Live fuel a"), Lin(FuelLb*.485/100, 0, 42, 205, 515)); R(TEXT("Live fuel b"), Lin(FuelLb*.515/100, 0, 42, 205, 515));
 	const FQuat Ball = VR::Turn(S.Bank, VR::Z)*VR::Turn(FMath::Clamp(S.Pitch, -20., 20.), VR::X); Turn(TEXT("Live main ball"), Ball); Turn(TEXT("Live standby ball"), Ball); Turn(TEXT("Live compass card"), VR::Turn(S.Hdg, VR::Z));

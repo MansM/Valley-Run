@@ -1,0 +1,35 @@
+# the hook-up as a film in one go, cut live: python game/game.py test game/test/hookup.txt 3840x2160 -> game/Saved/Test/hookup/hookup.mp4 (docs/film2.md, task D)
+0 hud 0
+0 behind 41 15.6
+0 fuel 3100
+0 join -
+43 tanker 27 -50 -9  0 -29 -7.5 40
+43 glide 24 -45 -6.5  0 -28 -6.5 38 7
+44 film hookup hdr
+50 boomer 74
+50 focus 16 1.4
+57 focus 0 0
+57 eye -
+57 view 1
+57 look 0 24
+57 fov 74
+61.8 look 0 24
+62.4 tanker 9.5 -33 -5.2  0 -25.2 -5.9 42
+62.4 glide 8.2 -31.5 -5.0  0 -25.6 -6.2 34 4.8
+66.6 eye -
+66.6 view 1
+66.6 look 9.6 -10
+66.6 fov 21
+70 fov 74
+70 tanker -7 -37 -9.5  0 -25 -5.5 52
+70 glide -5.5 -38 -9  0 -25 -5.5 50 4
+73.6 mount .16 2.62 .84  .353 2.985 .375 27
+78.6 tanker 36 -60 -17  0 -23 -3.5 40
+78.6 glide 30 -64 -13  0 -23 -3.5 38 6
+84 boomer 74
+84 focus 16 1.4
+86 enough -
+90 focus 0 0
+90 tanker 14 -10 -1  0 -50 -13 56
+97.5 film -
+98 quit

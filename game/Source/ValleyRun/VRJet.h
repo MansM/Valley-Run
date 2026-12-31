@@ -37,7 +37,7 @@ public:
 	FVector Point = FVector::ZeroVector; FString PointName; double EngineSpool() const { return Jet.S.Power; }
 	enum class ETask { None, Route, TakeOff, Land, Join }; ETask Task = ETask::None; void Runway(FPlayInput& I);
 	// the visit to the tanker, as in game/test/test_join.py: join, wait before contact, move in, hold, back, roll away
-	enum class EVisit { None, Join, Pre, In, Hold, Back, Away }; EVisit Visit = EVisit::None; void Join(FPlayInput& I, double Dt); FVector Receptacle() const { return Jet.Pos()+Jet.ToWorld(FVector(0, -.99-Jet.Cg(), .73)); } double VisitTime = 0, VisitSum = 0, VisitLever = .42, StartBack = 260, StartBelow = 35; FVector2D VisitBias = FVector2D::ZeroVector; bool Enough = false; bool Hooked() const;
+	enum class EVisit { None, Join, Pre, In, Hold, Back, Away }; EVisit Visit = EVisit::None; void Join(FPlayInput& I, double Dt); FVector Receptacle() const { return Jet.Pos()+Jet.ToWorld(FVector(0, -.99-Jet.Cg(), .73)); } double VisitTime = 0, VisitSum = 0, VisitLever = .42, StartBack = 260, StartBelow = 35; FVector2D VisitBias = FVector2D::ZeroVector; bool Enough = false; double LetGo = 0; bool Hooked() const;
 	 FVector RwC = FVector::ZeroVector; double RwH = 0, RwL = 2800, LandI = 0, TouchPitch = 0; bool Down = false;          // the runway: middle, degrees left of north, length
 	double Fov = 78, Auto = 0, AutoSpeed = 0; void Pilot(FPlayInput& I);                 // Auto: metres above the river; follows the route by itself (tests, demonstration)
 	UPROPERTY() TObjectPtr<USceneComponent> Root; UPROPERTY() TObjectPtr<USceneComponent> Model; UPROPERTY() TObjectPtr<UCameraComponent> Eye; UPROPERTY() TObjectPtr<UCameraComponent> Chase;

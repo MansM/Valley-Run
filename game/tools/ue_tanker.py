@@ -13,6 +13,14 @@ def lamp(name):
     """every light has its own material, so that the game can switch it: Glow. The 14 signal lights for the pilot behind the tanker (M_PDL_...) start dark"""
     c = (1, .05, .02) if name.endswith(('RED', 'Red', 'Beacon')) else (.05, 1, .16) if name.endswith(('GRN', 'CENTRE', 'Green')) else (1, .86, .6); m = Mat(f'{D}/{name}', two_sided=True); m.usage('SKELETAL_MESH')
     return m.out(colour=m('Constant3Vector', constant=U.LinearColor(*[.25*v for v in c], 1)), rough=.3, glow=m('Multiply', {'A': m('Constant3Vector', constant=U.LinearColor(*c, 1)), 'B': m('ScalarParameter', parameter_name='Glow', default_value=0. if 'PDL' in name else 12.)}))
+def window():
+    """frame of the boom operator's window: dark olive paint with wear, rubber, bare metal"""
+    from ue_world import NOISE; mats = {}
+    for n, (c, r, mt, w) in dict(metal=((.017, .018, .014), .78, .1, .5), lining=((.040, .042, .027), .72, .1, .45), rubber=((.006, .006, .006), .8, 0, .1), dark=((.002, .002, .002), .9, 0, 0), plate=((.30, .30, .27), .6, .1, .35), handle=((.10, .02, .012), .5, 0, .3)).items():
+        m = Mat(f'{D}/window/M_{n}', two_sided=True); P = m.code('return LWCToFloat(p);', 3, p=m('LocalPosition')); k = m.code(NOISE+'return saturate((.6*F::fb(P*.22)+.4*F::fb(P*1.3+7))*1.6-.35);', 1, P=P); mats[n] = m.out(colour=m.code('return C*(1+W*(K*1.7-.6))+W*.05*pow(K, 6);', 3, C=m('Constant3Vector', constant=U.LinearColor(*c, 1)), K=k, W=m('Constant', r=w)), rough=m.code('return saturate(R+(K-.5)*.25);', 1, R=m('Constant', r=r), K=k), metal=mt)
+    tmp = D+'/window/_in'; EA.delete_directory(tmp); o = U.InterchangePipelineStackOverride(); o.add_pipeline(I.pipeline(False)); task([os.path.join(SRC, 'pod_window.glb')], tmp, o); f = [a for a in EA.list_assets(tmp, True) if isinstance(EA.load_asset(a), U.StaticMesh)][0]; a = EA.load_asset(f)
+    for i, x in enumerate(a.get_editor_property('static_materials')): a.set_material(i, mats.get(str(x.get_editor_property('material_slot_name')).split('.')[0], mats['metal']))
+    to = D+'/window/PodWindow'; EA.does_asset_exist(to) and EA.delete_asset(to); EA.save_loaded_asset(a); EA.rename_asset(f, to); EA.delete_directory(tmp); b = a.get_bounds().box_extent; log('window of the boom operator', round(b.x), round(b.y), round(b.z), 'cm')
 def main():
     M = {'M_'+k: painted(k) for k in ('Fuselage', 'Wing', 'Nacelle', 'Boom', 'Detail')}; g = Mat(D+'/M_Glass', two_sided=True); g.usage('SKELETAL_MESH'); M['M_Glass'] = g.out(colour=g('Constant3Vector', constant=U.LinearColor(.012, .016, .018, 1)), rough=.06); log('tanker: textures and materials')
     o = U.FbxImportUI(); o.import_mesh = o.import_as_skeletal = True; o.import_animations = o.import_materials = o.import_textures = o.create_physics_asset = False; o.mesh_type_to_import = U.FBXImportType.FBXIT_SKELETAL_MESH; d = o.skeletal_mesh_import_data
@@ -23,4 +31,4 @@ def main():
     for q in a.get_editor_property('materials'): n = str(q.get_editor_property('material_slot_name')); M[n] = M.get(n) or lamp(n); q.set_editor_property('material_interface', M[n]); L.append(q)
     a.set_editor_property('materials', L); EA.save_loaded_asset(a); EA.rename_asset(a.get_path_name(), D+'/KC135R'); EA.save_directory(D, only_if_is_dirty=True, recursive=True); b = a.get_bounds().box_extent
     os.makedirs(os.path.join(I.DATA, 'kc135r'), exist_ok=True); shutil.copy(os.path.join(SRC, 'kc135_tanker_data.json'), os.path.join(I.DATA, 'kc135r', 'tanker.json')); log('tanker:', len(L), 'materials,', s.get_lod_count(a), 'levels of detail, half size in cm', round(b.x), round(b.y), round(b.z), 'done')
-if __name__ == '__main__': main()
+if __name__ == '__main__': 'window' in sys.argv or main(); window()

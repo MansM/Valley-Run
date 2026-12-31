@@ -1,5 +1,8 @@
 #include "VRTanker.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "JetLib.h"
@@ -40,6 +43,11 @@ void AVRTanker::Tick(float Dt)
 	}
 	Heading = FMath::Fmod(Heading, 360.); Place(); for (int I = 1; I < 5; I++) { const FName B(*FString::Printf(TEXT("fan_%d"), I)); FRotator R = Body->GetBoneRotationByName(B, EBoneSpaces::ComponentSpace); R.Roll = FMath::Fmod(Clock*640+I*77, 360.); Body->SetBoneRotationByName(B, R, EBoneSpaces::ComponentSpace); }
 	const float Flash = FMath::Fmod(Clock, 1.15) < .09 ? 60.f : .4f; for (UMaterialInstanceDynamic* M : Beacons) M->SetScalarParameterValue(TEXT("Glow"), Flash);
+}
+void AVRTanker::Window(const FVector* A, const FVector* B)
+{
+	if (!Frame) { UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/kc135r/window/PodWindow.PodWindow")); if (!M) return; Frame = NewObject<UStaticMeshComponent>(this); Frame->SetStaticMesh(M); Frame->SetupAttachment(Body); Frame->SetCollisionEnabled(ECollisionEnabled::NoCollision); Frame->RegisterComponent(); Dim = NewObject<UPointLightComponent>(this); Dim->SetupAttachment(Frame); Dim->SetRelativeLocation(FVector(25, 75, 35)); Dim->SetIntensityUnits(ELightUnits::Candelas); Dim->SetIntensity(1.6f); Dim->SetAttenuationRadius(260); Dim->SetSourceRadius(18); Dim->SetLightColor(FLinearColor(1, .93f, .82f)); Dim->SetCastShadows(false); Dim->RegisterComponent(); }
+	Frame->SetVisibility(A != nullptr); Dim->SetVisibility(A != nullptr); if (!A) return; const FVector P(A->Y, A->X, A->Z), D = (FVector(B->Y, B->X, B->Z)-P).GetSafeNormal(); const FMatrix C = FRotationMatrix::MakeFromXZ(D, FVector::UpVector); Frame->SetRelativeLocationAndRotation((P+D*.50-C.GetUnitAxis(EAxis::Y)*.10+C.GetUnitAxis(EAxis::Z)*.07)*100, FRotationMatrix::MakeFromXZ(C.GetUnitAxis(EAxis::Y), C.GetUnitAxis(EAxis::Z)).ToQuat());
 }
 // ---- the boom
 static const FVector PIVOT(-15.1971, 0, -.7032); static constexpr double TUBE = 8.914, FT = .3048;          // where it hangs and how long it is with the tube in, metres (kc135_tanker_data.json)
