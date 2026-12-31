@@ -6,8 +6,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | Task | State |
 |---|---|
 | A Recording | done |
-| B Script | **next** |
-| C Shark fin | |
+| B Script | done, the owner has not seen it yet |
+| C Shark fin | **next** |
 | D Hook-up | |
 | *Show the owner pictures and clips of A to D, wait for approval* | |
 | E Boom operator, breakaway | |
@@ -17,7 +17,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** task B.
+**Next step:** task C.
 **Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -88,6 +88,50 @@ HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, m
 ### J Docs
 README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
+## Script (task B)
+
+About 3 minutes 30. The light goes with the story: afternoon at take-off and at the tanker, low sun in the valley, dusk at the end. Call signs are made up: the F-16 is **Raven 11**, the tanker **Anvil 31**. Radio only in shots from the F-16's cockpit (C) or through the boom operator's window (B).
+
+| No | s | From | What happens | AI pilot | Radio |
+|---|---|---|---|---|---|
+| 1 | 4 | beside the runway, low | the jet waits, the burner lights | brakes, full power | |
+| 2 | 5 | C | over the step into the afterburner, the runway starts to run, speed in the HUD | take-off | |
+| 3 | 5 | stands beside the runway, follows | it comes, the nose lifts, it roars past | | |
+| 4 | 5 | fixed to the jet, main wheel | the wheel leaves the ground, folds, doors close | | |
+| 5 | 5 | behind | climbs and turns towards the clouds | climb | |
+| 6 | 5 | behind, close | white all round, then it breaks out above the clouds into the sun | climb | |
+| 7 | 7 | low over the cloud tops, long lens | an empty sea of cloud; a fin slides into the picture | tanker in the layer | |
+| 8 | 5 | in front of the F-16 | it comes closer over the clouds | join | |
+| 9 | 7 | C | the fin ahead, seen through the HUD | join | R: "Anvil three one, Raven one one, visual. Nose cold, switches safe." A: "Raven one one, Anvil, good afternoon. Cleared pre-contact." |
+| 10 | 7 | beside the tanker | the fin draws a furrow; back, wings and engines rise out of the cloud | tanker climbs out | |
+| 11 | 6 | wide, from the side | the boom comes down, the F-16 slides in behind | to pre-contact | |
+| 12 | 8 | B | the F-16 grows in the window | hold, then forwards | R: "Raven one one, pre-contact, ready." A: "Cleared contact." |
+| 13 | 8 | C, looking up | belly of the tanker, signal lights, the boom passes the canopy; RDY is blue | forwards 1 ft a second | A: "Forward ten. Five. Three. Two. One." |
+| 14 | 5 | on the spine of the F-16 | the nozzle slides into the receptacle | hold | |
+| 15 | 5 | C, lights beside the HUD | a thump; RDY goes out, AR turns green | hold | A: "Contact." R: "Contact." |
+| 16 | 8 | C, fuel gauge | the counter climbs: 3,100, 3,200 ... | hold | A: "You're taking fuel. How much today?" R: "Top-off, please." |
+| 17 | 8 | B, close | pilot under the canopy, boom breathing in and out through its colours | hold | A: "Nice and steady." |
+| 18 | 8 | wide, from below and the side | both aircraft in the sun over the clouds | hold | |
+| 19 | 5 | C, fuel gauge | 6,800, 6,900 | hold | R: "Raven one one is full." A: "Copy, three point eight." |
+| 20 | 6 | B | disconnect, a puff of fuel mist, the F-16 drops back | back | R: "Disconnect." A: "Disconnect. You're clear to the right. Fly safe." |
+| 21 | 7 | outside, right of the tanker | it rolls away, belly to the camera, down to the clouds | roll away | R (still from inside, over the cut): "Thanks for the gas." |
+| 22 | 5 | behind | down through a gap, the valley lies in low sun | dive | |
+| 23 | 7 | behind, low | along the river | valley | |
+| 24 | 7 | C | hard turn, straight into the sun | valley | |
+| 25 | 5 | from a rock | it comes head-on and passes | valley | |
+| 26 | 6 | fixed to the wing | rocks and trees rush by, vapour | valley | |
+| 27 | 7 | from the bridge | between the pylons, under the deck | valley | |
+| 28 | 6 | behind | pulls up into the sun | climb | |
+| 29 | 7 | airfield, long lens | dusk, runway lights, a landing light far away | final approach | |
+| 30 | 7 | C | runway lights in the HUD | final approach | |
+| 31 | 6 | beside the runway | the main wheels touch | landing | |
+| 32 | 6 | low, against the orange sky | nose held up, rolling past | landing | |
+| 33 | 8 | behind | it slows down, the lights go on ahead, black | brakes | |
+
+**Sources, only looked at and listened to:** "F-16 Pilot Communications During Aerial Refueling" (US Air National Guard film of 18 June 2018, F-16s of the 120th Fighter Squadron behind a KC-135; the real radio, and the view through the boom operator's window) and "F-16 Falcon Inflight Refueling, Cockpit Video" (F-16C of the 177th Fighter Wing over Afghanistan), both on YouTube; both show single-engined F-16s. What they show: the talk is short and friendly, the boom operator asks how much, gives "cleared contact", both say "contact" and "disconnect", and at the end the boom operator says how much was given. The window is framed by dark, riveted metal; the fairing of the boom hangs in at the top. On the F-16 the door of the receptacle is open: a small dark slot on the spine, with white guide lines on spine and wings. The order of positions and the lights RDY, AR and DISC: wiki of the Falcon simulator group UOAF.
+**ESTIMATE:** fuel 2,000 to 2,500 lb a minute (no public number for the F-16 found; the film cuts anyway), closing speed 1 ft a second, speed 310 to 315 knots.
+**To add to the F-16 for this:** open door of the receptacle; the white guide lines are paint and would change the first film's jet, so only if the owner wants them.
+
 ## Risks
 | Risk | What then |
 |---|---|
@@ -98,4 +142,4 @@ README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 ## Log
 - 31 Dec 2026, 09:10: plan written.
-- 09:35: A done. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 09:14: A done. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
