@@ -167,7 +167,7 @@ Compared on one picture of the valley in 4K, enlarged:
 - **Path tracer** (all light by rays): not usable here. It leaves out the trees (Nanite foliage), haze, clouds and the glow of the sun, shows coarse rocks, and is full of noise. Try again with a later Unreal.
 
 ### Text for YouTube (31 December 2026, for rough cut 8)
-**Title:** F-16 Refuels Mid-Air, Then Dives Into the Valley | Unreal Engine 5 Short Film (4K HDR 60 fps)
+**Title:** Flight of the Viper | F-16 Refuels Mid-Air, Then Dives Into the Valley (4K HDR 60 fps) ("Flight of the Viper" is the name the owner gave the film on YouTube)
 
 **Description** (plain text, ready to paste; the times fit rough cut 8 and move when the cut changes):
 ```
