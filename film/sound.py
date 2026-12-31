@@ -1,6 +1,6 @@
 """Rough sound for the film, made from the flight itself: python sound.py geo.npz geo.json out.wav
 Fly-bys: every sample is heard at the time it needs to travel from the jet to the camera, so pitch, delay and loudness follow from the real geometry (speed of sound 338 m/s).
-Cockpit: engine through the airframe, cabin air, buffet with the g, and a stand-in voice for the pilot's straining and breathing, timed by rig.BREATHS (the same clock moves his chest and head)."""
+Cockpit: engine through the airframe, cabin air, the g-suit filling, buffet with the g. No voice and no breathing: the owner had the pilot's sounds taken out on 31 December 2026."""
 import sys, json, numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve, lfilter
 from scipy.io import wavfile
@@ -59,45 +59,6 @@ def cockpit(nm, dur, t0):
     kn = np.maximum(np.gradient(g, 1/SR), 0); suit = bp(rng.normal(0, 1, n), 900, 5200)*np.clip(lp(kn, 6)/14, 0, 1)*.13; x += suit[:, None]                                                      # the g-suit filling
     ev = np.zeros(n); r_ = np.random.default_rng(int(t0*10)+5); hits = r_.poisson(9*dur); i = r_.integers(0, n, hits); ev[i] = r_.uniform(.2, 1, hits)*np.clip(g[i]-4, 0, 4)/4; k = np.arange(int(.03*SR))/SR; x += (bp(fftconvolve(ev, np.exp(-k/.004)*np.sin(2*np.pi*310*k))[:n], 150, 2600)*.05)[:, None]     # loose things rattling under load
     jerk = np.abs(np.gradient(p, 1/SR)); x += (lp(roar[:n], 60)*np.clip(lp(jerk, 5)/2600, 0, 1)*.35)[:, None]; return x                   # thump of the roll starting and stopping
-# ------------------------------------------------------------------ the pilot: a stand-in until a real voice is recorded
-def formants(x, F):
-    y = 0
-    for f, bw, a in F: r = np.exp(-np.pi*bw/SR); th = 2*np.pi*f/SR; y = y+a*lfilter([1-r], [1, -2*r*np.cos(th), r*r], x)*(1-r)**-.0
-    return y
-AH = ((690, 90, 1.), (1180, 110, .62), (2550, 170, .28), (3500, 240, .14)); UH = ((520, 80, 1.), (1080, 110, .55), (2380, 160, .25), (3400, 240, .11)); NG = ((290, 70, 1.), (980, 160, .26), (2250, 220, .12), (3300, 300, .05))
-def glottis(f0, rough, press, seed):
-    """f0 per sample -> pressed, rough voice: hard closures, uneven periods, every other pulse weaker"""
-    r = np.random.default_rng(seed); n = len(f0); x = np.zeros(n); i = 0.; k = 0
-    while i < n-2:
-        T = SR/f0[int(i)]*(1+r.normal(0, .012+.035*rough)); L = int(T*(.62-.30*press)); a = (1-.55*rough*(k % 2))*(1+r.normal(0, .10+.15*rough)); j = int(i); m = min(L, n-j); u = np.arange(m)/max(L, 1); x[j:j+m] += a*(u**2*(3-4*u)*(u < 1))*2.2; i += T; k += 1
-    return np.diff(x, prepend=0)*9
-def env(n, a, r, hold=1.): t = np.arange(n)/SR; d = n/SR; return ease(t/a)*ease((d-t)/r)*hold
-def grunt(d, f0, F, seed, noise=.22, press=.9, rough=.7): n = int(d*SR); r = np.random.default_rng(seed); f = f0*(1.10-.24*np.linspace(0, 1, n))*(1+.02*slow(n, 9, seed)); g = glottis(f, rough, press, seed); return (formants(g, F)*1.0+formants(r.normal(0, 1, n)*.09*noise*(1+2*np.abs(g)/(np.abs(g).max()+1e-9)), F)*3)*env(n, .022, d*.45)
-def breathn(d, lo, hi, seed, a=.05, r=.10, up=0.): n = int(d*SR); x = np.random.default_rng(seed).normal(0, 1, n); y = bp(x, lo, hi, 1); z = bp(x, lo*1.5, min(hi*1.6, 9000), 1); w = np.linspace(0, 1, n)*up; return (y*(1-w)+z*w)*env(n, a, r)
-def put(y, x, t, g=1.):
-    i = int(t*SR); j = max(i, 0); k = min(i+len(x), len(y))
-    if k > j: y[j:k] += x[j-i:k-i]*g
-def mask(x):
-    y = bp(x, 170, 4300, 2); y = y+.9*bp(y, 430, 760, 1)+.55*bp(y, 1150, 1650, 1); d = int(.0048*SR); y[d:] += .30*y[:-d]; d = int(.0113*SR); y[d:] += .16*y[:-d]; return np.tanh(y*1.4)/1.4
-def pilot():
-    """the whole flight's breathing on one clock (flight seconds)"""
-    B = META['breaths']; T = B[-1][1]+1; y = np.zeros(int(T*SR)); v = np.zeros(len(y))
-    for i, (a, b, k) in enumerate(B):
-        L = b-a; s = 100+i*7; r = np.random.default_rng(s)
-        if k == 'hold':
-            put(y, grunt(min(.30, L*.3), r.uniform(128, 150), NG, s), a+.01, 1.25)                                  # the strain sets in: a choked grunt
-            n = int(max(L-.30, .05)*SR); f = np.full(n, 1.)*r.uniform(46, 58)*(1+.12*slow(n, 7, s+1)); fry = formants(glottis(f, .5, 1., s+2), UH)*(.35+.65*np.clip(slow(n, 5, s+3), 0, 1.5))*(1+.5*np.sin(2*np.pi*9.5*np.arange(n)/SR)); put(y, fry*env(n, .10, .08), a+.27, .30)       # breath locked, voice leaking under the load
-            put(y, breathn(max(L-.35, .05), 500, 1700, s+4, .1, .1)*(.6+.4*np.sin(2*np.pi*8.7*np.arange(int(max(L-.35, .05)*SR))/SR)), a+.30, .035)
-            if L > 1.5: put(y, grunt(.20, r.uniform(135, 165), NG, s+5), a+L*r.uniform(.50, .66), .75)              # digging in again
-        elif k == 'swap':                                                                                         # "hook": the K lets go, then a snatched breath
-            put(y, breathn(.030, 1300, 3000, s, .002, .02), a, 1.0); put(y, grunt(.17, r.uniform(158, 185), AH, s+1, .5, .7, .55), a+.012, 1.6); put(y, breathn(.20, 480, 1900, s+2, .02, .14), a+.05, .36); put(y, breathn(L-.26, 850, 2900, s+3, .05, .05, .8), a+.25, .55); put(v, breathn(L-.26, 2300, 6200, s+4, .05, .04), a+.25, .13)
-        elif k == 'gulp':
-            q = L*.42; put(y, breathn(.030, 1300, 3000, s, .002, .02), a, .9); put(y, grunt(q*.72, r.uniform(140, 160), AH, s+1, .9, .55, .6), a+.012, 1.35); put(y, breathn(q, 420, 1900, s+2, .02, q*.6), a+.03, .50); put(y, breathn(L-q-.04, 750, 3000, s+3, .09, .05, .9), a+q+.02, .72); put(v, breathn(L-q-.04, 2200, 6000, s+4, .08, .05), a+q+.02, .16)
-        else:
-            h = ease((a-33)/2) if a > 30 else 0.; q = L*.50; put(y, breathn(q, 380, 1700, s, .05, q*.6), a, .30+.22*h); h > 0 and put(y, grunt(q*.6, r.uniform(112, 130), UH, s+1, 1.3, .3, .5), a+.02, .42*h); put(y, breathn(L-q-.06, 800, 2800, s+2, .10, .08, .7), a+q+.03, .26+.20*h); put(v, breathn(L-q-.06, 2200, 6000, s+3, .08, .06), a+q+.03, .06)
-        k != 'hold' and put(v, breathn(.012, 1500, 5000, s+6, .001, .008), a+(L*.45), .22)                          # valve click
-    y = mask(y/np.abs(y).max()*1.6)+v; return y/np.abs(y).max()
-VOICE = pilot()
 # ------------------------------------------------------------------ water and bridge
 def river(dur, seed, g=1.): n = int(dur*SR); a = shaped(n, [(60, -30), (250, -10), (600, -2), (1300, 0), (3500, -7), (9000, -18), (18000, -34)], seed); b = shaped(n, [(60, -30), (250, -10), (600, -2), (1300, 0), (3500, -7), (9000, -18), (18000, -34)], seed+1); m = 1+.35*np.stack([slow(n, 7, seed+2), slow(n, 7, seed+3)], 1); return np.stack([a, b], 1)*m*.05*g
 def whump(d=.34, seed=1, f=62): n = int(d*SR); t = np.arange(n)/SR; x = np.sin(2*np.pi*(f*t-28*t*t))*np.exp(-t/.075)*ease(t/.008); return x*.9+bp(np.random.default_rng(seed).normal(0, 1, n), 180, 2200)*np.exp(-t/.055)*ease(t/.012)*.55
@@ -107,8 +68,8 @@ def light():
     n = int(1.3*SR); t = np.arange(n)/SR; r = np.random.default_rng(41).normal(0, 1, n); return np.sin(2*np.pi*(44*t-9*t*t))*np.exp(-t/.16)*ease(t/.012)*1.1+lp(r, 260)*np.exp(-t/.34)*ease(t/.03)*2.2+bp(r, 260, 2600)*np.exp(-t/.10)*ease(t/.015)*.55
 def first(x, t0=0.): i = np.where(x)[0]; return i[0]/SR if len(i) else None
 # ------------------------------------------------------------------ every shot, cut with the picture
-TAIL = .02; total = sum(d for _, d in SHOTS); mix = np.zeros((int((total+2)*SR), 2)); stems = {k: np.zeros_like(mix) for k in ('jet', 'cockpit', 'pilot', 'valley')}; t0 = 0.
-SOUT = {k: META['start'][k] for k in ('04a', '04', '05', '09', '13', '17')}               # where these shots are in the main flight, seconds
+TAIL = .02; total = sum(d for _, d in SHOTS); mix = np.zeros((int((total+2)*SR), 2)); stems = {k: np.zeros_like(mix) for k in ('jet', 'cockpit', 'valley')}; t0 = 0.
+INSIDE = ('04a', '04', '05', '09', '13', '17')                                              # shots in the cockpit
 def add(stem, x, at, d=None, fi=.008, fo=.02):
     n = len(x); x = x*np.minimum(ease(np.arange(n)/SR/fi), ease((n-np.arange(n))/SR/fo))[:, None]; i = int(at*SR); m = min(n, len(mix)-i); stems[stem][i:i+m] += x[:m]
 for nm, d in SHOTS:
@@ -119,8 +80,8 @@ for nm, d in SHOTS:
         if nm in ('02', '06', '08', '11', '15', '16'): add('valley', river(L, int(t0*10)+300, 2.4 if nm == '02' else 1.9), t0)
         if nm == '16': add('jet', np.stack([whump(.9, 4, 34)]*2, 1)*.8, t0+.44)
         if nm == '15': add('jet', np.stack([whump(.4, 5)]*2, 1)*.35, t0+.80)
-    elif nm in SOUT:
-        add('cockpit', cockpit(nm, L, t0), t0); i = int(SOUT[nm]*SR); v = VOICE[i:i+int(L*SR)]; add('pilot', stereo(v, np.r_[np.zeros(14), v[:-14]], .35)*{'04a': .60, '04': .72, '05': 1., '09': .92, '13': .72, '17': .80}[nm], t0)
+    elif nm in INSIDE:
+        add('cockpit', cockpit(nm, L, t0), t0)
         if nm == '04a':                                                                                            # the grip against the step, and down behind it
             h, tp = series(nm, 'h', L), series(nm, 'i', L); a, b = first(h >= .7695), first((h > .7851) & (tp < .5)); [add('cockpit', np.stack([click(31+k, f_)]*2, 1)*g_, t0+q) for k, (q, f_, g_) in enumerate(((a, 250, 1.5), (b, 190, 2.6))) if q is not None]
         if nm == '13': add('cockpit', np.stack([whump(.30, 6)]*2, 1)*.30, t0+1.86)
@@ -131,7 +92,7 @@ for nm, d in SHOTS:
         if nm == '18':                                                                                             # water tearing up behind the low pass
             n = int(L*SR); t = np.arange(n)/SR; w = np.interp(t, [0, .5, 1., 1.5, 2.1, 2.5], [0, .25, 1, 1, .35, .15]); x = stereo(shaped(n, [(80, -20), (400, -6), (1500, 0), (5000, -2), (12000, -10)], 900), shaped(n, [(80, -20), (400, -6), (1500, 0), (5000, -2), (12000, -10)], 901), .8)*(w*(1+.4*slow(n, 18, 902)))[:, None]*.085; add('valley', x, t0)
     t0 += d
-LEV = dict(jet=.62, cockpit=.27, pilot=.86, valley=.70); mix = sum(stems[k]*LEV[k] for k in stems); n = int(total*SR); end = np.ones(len(mix)); end[:int(.12*SR)] = ease(np.arange(int(.12*SR))/(.12*SR)); q = int(1.1*SR); end[n-q:n] = 1-ease(np.arange(q)/q); end[n:] = 0; mix = (mix*end[:, None])[:n]
+LEV = dict(jet=.62, cockpit=.27, valley=.70); mix = sum(stems[k]*LEV[k] for k in stems); n = int(total*SR); end = np.ones(len(mix)); end[:int(.12*SR)] = ease(np.arange(int(.12*SR))/(.12*SR)); q = int(1.1*SR); end[n-q:n] = 1-ease(np.arange(q)/q); end[n:] = 0; mix = (mix*end[:, None])[:n]
 def limit(x, ceil=.84, look=.004, rel=.12):
     """look-ahead limiter"""
     p = np.abs(x).max(1); from_ = np.maximum(p/ceil, 1.); k = int(look*SR); from scipy.ndimage import maximum_filter1d; g = maximum_filter1d(from_, 2*k+1); a = np.exp(-1/(rel*SR)); y = np.empty_like(g); c = 1.

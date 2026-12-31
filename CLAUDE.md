@@ -122,7 +122,7 @@ The flight engine is finished and in the film, see `docs/plan.md`; version 16 wa
 2. **Truck on the bridge, 37 s**: a red block with a white box. Needs windows, lights and detail; the road needs lines. Code: `build_bridge` in `film/scene.py`.
 3. **Brown hillsides in shots 04 and 10** lack detail. The smooth, light stripes that version 15 showed at 10 to 11 s are still in the valley (cause unknown), but shot 04 now starts later and no longer shows them.
 4. **HUD at 24 s** is blurred by the shaking head in a hard roll. Real, but could be calmer.
-5. **Sound** is a rough version. Wanted: real F-16 recordings, a real pilot voice with the G-strain breathing, possibly 5.1.
+5. **Sound** is a rough version. No sounds of the pilot: the owner had voice, straining and breathing taken out on 31 December 2026, so don't add them again. Without them the cockpit shots 04, 05 and 09 are 7 to 9 dB quieter than before. Wanted: real F-16 recordings, possibly 5.1.
 6. **Gloved left hand on the throttle**: rebuilt twice, still not correct according to the owner; parked on 30 December 2026. What exactly is wrong is not known yet, so ask the owner first, and compare with a photo of a real gloved hand on this throttle. Code: `chain`, `TH`, `hand` and `build` in `film/assets/pilot/hands.py`, grip shape in `throttle_shape.py`, material `glove` in `mats.py`.
 
 ## Open points of the game
