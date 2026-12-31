@@ -8,8 +8,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | A Recording | done |
 | B Script | done, the owner has not seen it yet |
 | C Shark fin | dropped: did not look real |
-| D Hook-up | **next** |
-| *Show the owner pictures and clips of A to D, wait for approval* | |
+| D Hook-up | done, clip sent to the owner |
+| *Show the owner pictures and clips of A to D, wait for approval* | **waiting for the answer** |
 | E Boom operator, breakaway | |
 | F Light: low sun, dusk | |
 | G The film as a programme in the game | |
@@ -17,7 +17,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** task D.
+**Next step:** the owner looks at `renders/check game/hook-up test, no sound.mp4` and the script below. After a yes: task E (what is left of it), then F.
 **Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -62,13 +62,25 @@ Watch real films of F-16s refuelling behind a KC-135 (from the F-16, from the bo
 ### C Shark fin (dropped)
 Tried on 31 December 2026 and dropped by the owner the same day: "ugly, unrealistic". The closed layer looked like snow and the furrow of the fin like a ploughed trench. The code is in commit 0073f56. **Do not try again without being asked.** Clouds in this film are the loose ones of the game, at some distance; nothing flies close along a cloud. What stayed: sun, white balance, haze and exposure as numbers (`VRSky`), moving cameras (`glide`).
 
-### D Hook-up
+### D Hook-up (done)
+**How it works now:** `AVRJet::Join` flies the visit (join, before contact, in, hold, back, away) with stick and throttle only; the same calculation is in `game/test/test_join.py`, where it was tuned in seconds. `AVRTanker::Operate` is the boom operator: lowers the boom, aims, misses a little, corrects, locks, lets go; also the 14 signal lights. Fuel rises by 2,400 lb a minute (ESTIMATE). Lights RDY, AR, DISC beside the HUD are a piece of the live sheet (`Live.cpp`, `M_Lamp`). Window of the boom operator: `vehicles/kc135r/blender/pod_window.py`.
+Script commands: `behind <back> <below>`, `fuel <lb>`, `join -`, `enough -`, `boomer <fov>`, `focus <m> <f-stop>`. Tests: `test_join.py`, `refuel.txt` with `read_refuel.py`, `hookup.txt` (the hook-up as a film, cut live).
+**Measured:** nozzle within 2 cm of the receptacle, the jet within 40 cm of its place in rough air.
+**Time line** with `behind 41 15.6`: 12 s waiting, moves in until 63 s, locked at 68 s.
+**Good cameras** are in `hookup.txt`; the best is from below against the sun: `tanker -7 -37 -9.5  0 -25 -5.5 52`.
+**Not good enough, so not used:** a close-up of the receptacle; it is only a flat dark patch on the spine.
+**Traps:** the tanker moves before the jet, so compare positions of the same picture (3.3 m); cameras are set after both have moved (`AfterMove`). The tanker's straight leg lasts 100 s, a scene must fit into it.
+
+**The task was:**
 **AI pilot:** new task `Join`: from 1 km behind to the position before contact (50 ft behind and below), then forwards at about 1 ft a second into contact, hold for as long as asked. It works in the tanker's axes: position and speed error -> wanted acceleration -> bank, load and throttle, as the pilot of the valley does.
 **Tanker:** boom comes down, follows the receptacle (`vehicles/kc135r/kc135/refuel.py` -> C++), telescopes, nozzle locks; 14 signal lights; disconnect when a limit is reached. Limits: 20 to 40 degrees down (F-16 at least 25), 10 degrees sideways, 6 to 18 ft out.
 **F-16:** receptacle on the spine at (0, -.99, .73); lights RDY, AR, DISC beside the HUD; fuel rises about 2,500 lb a minute (to be checked with a source), counter in steps of 100 lb.
 **Checks:** nozzle to receptacle less than 5 cm while hooked up; jet stays within half of the limits for 60 s; nothing touches except the nozzle; twice the same result; pictures from cockpit, boom and outside.
 
-### E Boom operator, breakaway
+### E Boom operator, breakaway (mostly done with D)
+Left: the edge of the window is still slightly angular; a puff of fuel mist when the nozzle lets go, only if it looks real.
+
+**The task was:**
 The view through the window of the boom pod (frame, a little of the controls; no person). Disconnect, drop back 50 ft, roll away to the right and down.
 
 ### F Light
@@ -81,6 +93,7 @@ Sun and sky as parameters of a scene: high day for the tanker, low sun in the va
 The better cockpit of the first film (`film/sound.py`) for the game; tanker, wind of the boom, contact, disconnect; every sound with a place. Live in stereo or 5.1. For the video the sound is mixed from the game's own list, as `game/test/film.py` does now, into stereo and 5.1. Radio: a free voice program (ask before downloading, check that its licence allows publishing), band 300 to 3,400 Hz, squelch, a little noise.
 
 ### I Recording the whole film
+**YouTube** (owner's wish, 31 December 2026; read in YouTube's help pages 1722171 and 7126552): MP4, `moov` at the front, **no edit lists**; AAC-LC, 48 kHz, "Stereo + 5.1", stereo 384 kbit/s and 5.1 512 kbit/s; one file with stereo as the first and 5.1 as the second track, as `film/surround.py` does (YouTube does not say which order it wants). HDR: HEVC 10 bit, BT.2020, PQ, tags for all three, mastering data ST 2086 and MaxCLL/MaxFALL; 4K60 HDR 66 to 85 Mbit/s, SDR 53 to 68. **To change:** the recorder gives about 20 Mbit/s in 4K, so raise its quality; write the mastering data; no edit lists (`-use_editlist 0`, and take away the 1,024 samples the AAC encoder puts in front, or sound comes 21 ms late). Check the finished file for all of this.
 HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, measure brightness and loudness, repair, record again. New file names in `renders/`.
 
 ### J Docs
@@ -142,4 +155,5 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 31 Dec 2026, 09:10: plan written.
 - 09:14: A done.
 - 09:17: B done.
-- 09:36: C tried. 09:45: dropped by the owner, it did not look real. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 09:36: C tried. 09:45: dropped by the owner, it did not look real.
+- 10:05: D done. On the way a mistake of my own was found by comparing the valley flight with the packaged game: a comment in the middle of a line had switched off the loss of weight. Always run `valley.txt` and compare after a change in `VRJet.cpp`; the difference must be 0. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

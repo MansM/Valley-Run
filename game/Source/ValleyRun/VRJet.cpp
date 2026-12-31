@@ -245,7 +245,7 @@ void AVRJet::Tick(float Dt)
 	if (!Crashed)
 	{
 		Feel(); const FVector Was = Jet.Pos(); const int N = FMath::Max(1, FMath::CeilToInt(D*480-1e-6)); for (int I = 0; I < N; I++) Jet.Step(D/N);
-		OnGround = Jet.G.Wow > 0; const double Flow = 1500+9500*FMath::Pow(FMath::Clamp(Jet.S.Power/50, 0., 1.), 1.6)+45000*Jet.O.Burner; FuelLb = FMath::Max(0., FuelLb-Flow/3600*D); if (Hooked()) FuelLb = FMath::Min(6900., FuelLb+2400./60*D);          // ESTIMATE: 2,400 lb a minute Jet.P.Mass = 12100-(6900-FuelLb)*.4536; GMax = FMath::Max(GMax, Jet.O.G);
+		OnGround = Jet.G.Wow > 0; const double Flow = 1500+9500*FMath::Pow(FMath::Clamp(Jet.S.Power/50, 0., 1.), 1.6)+45000*Jet.O.Burner; FuelLb = FMath::Max(0., FuelLb-Flow/3600*D); if (Hooked()) FuelLb = FMath::Min(6900., FuelLb+2400./60*D); /* ESTIMATE: 2,400 lb a minute */ Jet.P.Mass = 12100-(6900-FuelLb)*.4536; GMax = FMath::Max(GMax, Jet.O.G);
 		if (OnGround && Jet.Speed() < 1 && FuelLb < 6890) { FuelLb = FMath::Min(6900., FuelLb+400*D); if (MessageTime <= 0) Say(TEXT("Refuelling"), 1); }
 		if (!FMath::IsFinite(Jet.S.Pos[0]+Jet.S.Vel[0]+Jet.S.Om[1])) Crash(TEXT("Lost")); else Touch(Was);
 		if (!OnGround && !Warned && Jet.G.Lever < .5 && AglM < 60 && Jet.Speed()*KT < 185 && Jet.O.Vz < -1) { Say(TEXT("Landing gear!"), 2); Warned = true; } if (AglM > 200 || Jet.G.Lever > .5) Warned = false;
