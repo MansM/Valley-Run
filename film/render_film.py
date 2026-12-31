@@ -76,7 +76,7 @@ def video(N):
     try: bpy.ops.render.render(animation=True)
     finally: os.dup2(so, 1)
     if not os.path.exists(tmp) or os.path.getsize(tmp) < 1e5: say('The video could not be made. The pictures are safe in', OUT); return 1
-    os.replace(tmp, MOVIE); say(f'READY: {MOVIE}  ({os.path.getsize(MOVIE)/1e6:.0f} MB)'); return 0
+    os.replace(tmp, MOVIE); sys.path.insert(0, HERE); import surround; say('Sound: stereo and 5.1' if surround.join(MOVIE) else 'Sound: stereo only. With ffmpeg installed the film gets 5.1 as well.'); say(f'READY: {MOVIE}  ({os.path.getsize(MOVIE)/1e6:.0f} MB)'); return 0
 if True:
     awake(True)
     try: rc = {'test': test, 'film': film, 'video': lambda: video(sum(map(len, frames().values())))}[mode]()

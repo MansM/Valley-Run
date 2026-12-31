@@ -25,7 +25,7 @@ STEPS = {
  'pilot':    ('pilot with simulated suit, helmet, mask, gloves', [], ['cc.py', 'scene.py', 'assets/pilot/*.py', 'assets/pilot/cloth.c', 'fonts/*.ttf'], [('assets/pilot', [s+'.py']) for s in ('tex', 'body', 'suit', 'hands', 'head', 'build1')]+[('assets/pilot', ['pilot.py', '--save'])], ['assets/pilot/Fighter pilot.blend']),
  'bridge':   ('the cable-stayed bridge as its own file', [], CORE+['film3.py', 'bridge.py'], [('.', ['bridge.py', 'bridge'])], ['assets/bridge/Valley bridge.blend']),
  'displays': ('HUD and instruments for every cockpit frame', ['terrain', 'flight', 'cockpit'], FLIGHT+['instruments.py', 'displays.py', 'assets/cockpit/live.py', 'assets/cockpit/ck_lib.py'], [('.', ['displays.py'])], ['live4k/hud_0315.png', 'live4k/live_0850.jpg']),
- 'sound':    ('the rough sound track', ['terrain', 'flight'], FLIGHT+['rig.py', 'instruments.py', 'sound.py', 'sound_geo.py'], [('.', ['sound_geo.py', '../build/geo.npz', '../build/geo.json']), ('.', ['sound.py', '../build/geo.npz', '../build/geo.json', '../renders/Valley run rough sound.wav', '.5'])], ['../renders/Valley run rough sound.wav']),
+ 'sound':    ('the rough sound track, stereo and 5.1', ['terrain', 'flight'], FLIGHT+['rig.py', 'instruments.py', 'sound.py', 'sound_geo.py'], [('.', ['sound_geo.py', '../build/geo.npz', '../build/geo.json']), ('.', ['sound.py', '../build/geo.npz', '../build/geo.json', '../renders/Valley run rough sound.wav', '.5'])], ['../renders/Valley run rough sound.wav', '../renders/Valley run rough sound 5.1.wav']),
 }
 def sha(name):
     h = hashlib.sha256()
