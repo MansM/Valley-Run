@@ -36,10 +36,10 @@ Sound: the table under task H.
 Finishing
 - [x] What YouTube wants (task I): bitrate, brightness data, no edit lists.
 - [ ] The final recording in 4K, HDR10 and SDR, every shot looked at.
-- [ ] Title and description, with a line that the voices are made by a computer.
+- [ ] Title and description: draft below under "Text for YouTube", for the owner to judge.
 
 Game
-- [ ] The film as a programme in the menu (G), live 5.1 (H11), refuelling for the player, a new packaged version, the smooth green hills.
+- [ ] The film as a programme in the menu (G; bigger than it looks: between the shots the scenes skip up to 44 s of flight, `pause` to `resume`, which a live game cannot. Either the jet's state is saved at every cut and put back, or every picture's positions are recorded and played back), live 5.1 (H11), refuelling for the player, a new packaged version, the smooth green hills.
 
 ## What the owner asked for (31 December 2026)
 1. The F-16 takes off.
@@ -152,6 +152,21 @@ HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, m
 
 ### J Docs
 README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
+
+
+### Text for YouTube (draft, 31 December 2026)
+**Title:** F-16 Refuels Mid-Air, Then Dives Into the Valley | Unreal Engine 5 Short Film (4K HDR 60 fps)
+
+**Description:**
+> An F-16C takes off at sunset, meets a KC-135R tanker above the clouds, takes on fuel through the boom, dives through a river valley and lands at dusk.
+>
+> Aircraft, cockpit, landscape, water and all sounds are made by code, without photo textures; only the trees come with Unreal Engine. The aircraft is flown by a computer pilot in a flight model based on NASA wind tunnel data, and the pictures come straight out of Unreal Engine 5.9.
+>
+> The radio voices are made by a computer. No real pilots, units or events are shown.
+>
+> 4K, 60 fps, HDR10, with stereo and 5.1 sound. Headphones or good speakers recommended.
+
+Before uploading: mark the video as made with synthetic media if YouTube asks for it.
 
 ## Script (task B)
 
