@@ -1,6 +1,7 @@
 """Radio calls between pilot and boom operator, spoken by Ming 3.0 TTS (licence MIT) in a ComfyUI that runs on this computer, checked with Whisper, then made to sound like a radio. No copies of real voices.
   <venv python> game/sound/radio.py test [port]      candidates for both parts -> build/voice/, and a film with their names: renders/check game/radio voices, test.mp4
   <venv python> game/sound/radio.py lines [port]     all calls of the film with the two chosen voices -> game/export/sound/radio/*.wav, and their places on the desk (desk.json)
+  <venv python> game/sound/radio.py check [port]     are they still understood in the finished mix?
 Start ComfyUI first: --listen 127.0.0.1 --port 8199 --output-directory <repo>/build/voice/raw"""
 import difflib, json, os, re, subprocess, sys, time, urllib.request, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); V = os.path.join(ROOT, 'build', 'voice'); SR = 48000; PORT = sys.argv[2] if len(sys.argv) > 2 else '8199'
@@ -51,7 +52,7 @@ def radio(x, seed=1):
     """an aircraft radio: 300 to 3,400 Hz, everything about equally loud, slightly overdriven, hiss, a click and a short burst of noise when the key is let go"""
     r = np.random.default_rng(seed); band = lambda y, lo, hi: np.fft.irfft(np.fft.rfft(y)*(lambda q: 1/(1+(lo/np.maximum(q, 1))**8)/(1+(q/hi)**10))(np.fft.rfftfreq(len(y), 1/SR)), len(y)); a, b = int(.10*SR), int(.16*SR); x = np.r_[np.zeros(a), x, np.zeros(b)]; y = band(x, 320, 3300); e = np.sqrt(np.convolve(y**2, np.ones(1200)/1200, 'same')); y = y/(e+.12*e.max())**.62; y /= np.percentile(np.abs(y), 99.5)
     y = band(np.tanh(1.7*y), 300, 3500); n = band(r.normal(0, 1, len(y)), 350, 3000); n /= n.std(); g = np.full(len(y), .018); g[-int(.13*SR):] = .11; g[:int(.012*SR)] = .10; y = .62*y/np.abs(y).max()+n*g; f = int(.004*SR); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return y.astype(np.float32)
-words = lambda s: re.sub(r'[^a-z0-9 ]', '', s.lower().replace('-', ' ').replace("'", '').replace('11', 'one one').replace('1 1', 'one one').replace('3 1', 'three one').replace('10', 'ten').replace('3 2 1', 'three two one').replace('5', 'five')).split()
+words = lambda s: re.sub(r'[^a-z0-9 ]', '', s.lower().replace('-', ' ').replace("'", '').replace('11', 'one one').replace('1 1', 'one one').replace('3 1', 'three one').replace('10', 'ten').replace('3, 2, 1', 'three two one').replace('5', 'five')).split()
 def test():
     from scipy.io import wavfile
     M = ready(); c = M[1].get('options') if len(M) > 1 and isinstance(M[1], dict) and M[1].get('options') else M[0]; print('models:', c); model = next(q for q in c if '0.5b' in q and 'int8' not in q) if 'small' in sys.argv else next((q for q in c if '9b' in q and 'int8' not in q), c[0]); G, W = graph(VOICES, model); O, sec = run(G); print(f'{model}: {len(W)} lines in {sec:.0f} s', flush=True); O.update(run(listen(O))[0])
@@ -92,4 +93,12 @@ def lines():
         for t in range(TAKES): x, y = X[i, t]; heard = ' '.join(map(str, H[f'p{i}_{t}'].get('text', ['']))).strip(); like = difflib.SequenceMatcher(None, words(text), words(heard)).ratio(); q = pitch(x); fall = 0 if q is None else 12*np.log2(np.median(q[-5:, 1])/np.median(q[:, 1])); R.append((like*10-max(0, fall+.5 if not text.endswith('?') else 0)*.5-abs(len(x)/SR-np.median([len(X[i, z][0]) for z in range(TAKES)])/SR), t, like, fall, heard))
         _, t, like, fall, heard = max(R); f = os.path.join(out, f'{i+1:02} {name}.wav'); wavfile.write(f, SR, (X[i, t][1]*32767).astype(np.int16)); print(f'{"ok  " if like > .85 else "LOOK"} {part:5} {name:11} take {t}, {len(X[i, t][1])/SR:4.1f} s, end {fall:+5.1f} half tones, through the radio: {heard}'); cues.append(dict(group='radio', scene=scene, at=at, file=os.path.relpath(f, ROOT).replace('\\', '/'), gain=0, text=text))
     d = os.path.join(ROOT, 'game', 'sound', 'desk.json'); D = json.load(open(d, encoding='utf-8')); s = open(d, encoding='utf-8').read(); D['cues'] = [q for q in D['cues'] if q['group'] != 'radio']+cues; a = s.index(' "cues": ['); open(d, 'w', encoding='utf-8', newline='').write(s[:a]+' "cues": [\n'+',\n'.join('  '+json.dumps(q, ensure_ascii=False) for q in D['cues'])+'\n ]\n}\n')
-if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); lines() if 'lines' in sys.argv else test()
+def check():
+    """does Whisper still understand the calls in the finished mix (Saved/Test/mix stereo.wav, made by mixer.py film), with everything else under them?"""
+    from scipy.io import wavfile
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mixer as X; ready(); S = [f'{n}_sdr' for n in ('takeoff', 'hookup', 'river', 'landing')]; at = np.r_[0, np.cumsum([len(X.Scene(n).film)/X.FPS for n in S])]; y = wavfile.read(os.path.join(X.TEST, 'mix stereo.wav'))[1]; O = {}
+    for i, q in enumerate(X.DESK['cues']): w = X.WAVE.raw(os.path.join(ROOT, q['file'])); a = int((at[S.index(q['scene']+'_sdr')]+q['at']-.4)*SR); wavfile.write(os.path.join(V, 'raw', f'mixed_{i}.wav'), SR, y[max(0, a):a+len(w)+int(.8*SR)]); O[f's{i}_0'] = dict(audio=[dict(filename=f'mixed_{i}.wav')])
+    H, _ = run(listen(O)); bad = 0
+    for i, q in enumerate(X.DESK['cues']): h = ' '.join(map(str, H[f'p{i}_0'].get('text', ['']))).strip(); ok = difflib.SequenceMatcher(None, words(q['text']), words(h)).ratio() > .8; bad += not ok; print(f'{"ok  " if ok else "LOOK"} {q["text"]:50} heard: {h}')
+    print('all understood' if not bad else f'{bad} not understood')
+if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); check() if 'check' in sys.argv else lines() if 'lines' in sys.argv else test()

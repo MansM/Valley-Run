@@ -165,7 +165,7 @@ void AVRJet::Input(double Dt)
 	}
 	if (Loose == 0) Tipped = FMath::Max(0., Tipped-Dt/.15); WasRight = Right;
 	if (I.Gear) { if (OnGround) Say(TEXT("The jet stands on its wheels: gear stays down")); else { Jet.G.Lever = Jet.G.Lever > .5 ? 0 : 1; Say(Jet.G.Lever > .5 ? (Jet.Speed()*KT > 300 ? TEXT("Gear down - too fast, slow down below 300 knots") : TEXT("Gear down")) : TEXT("Gear up"), 2); } }
-	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || I.Brake ? 1 : 0; const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
+	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || (I.Brake && Jet.Speed() > 25) ? 1 : 0; /* rolling out, the air brakes help; standing or taxiing, only the wheels brake */ const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
 	Jet.C.Pitch = I.Pitch; Jet.C.Roll = I.Roll; Jet.C.Yaw = I.Yaw*(OnGround ? 1 : .7); Jet.C.Throttle = FuelLb > 0 ? Lever : 0;
 	if (FMath::Abs(I.LookX)+FMath::Abs(I.LookY) > 0) { LookAz = FMath::Clamp(LookAz+I.LookX*150*Dt, -165., 165.); LookEl = FMath::Clamp(LookEl+I.LookY*110*Dt, -60., 85.); } if (I.Ahead) LookAz = LookEl = 0;
 }
