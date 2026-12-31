@@ -70,6 +70,9 @@ Inside the parts:
 2. A part in `STEPS` of `build.py`, and its numbers in `tools/check.py` and `tools/reference.json`.
 3. For the game: an import script `game/tools/ue_<name>.py` that writes to `/Game/Vehicles/<name>` and `Content/Data/<name>/`, a part in `STEPS` of `game/game.py` (also needed by `level`), and an actor like `VRTanker`. Look at it in the game from all sides: Unreal shows surfaces that are inside out, Blender hides them.
 
+## The second film (being made)
+Plan, state and next step: `docs/film2.md`. Read "Where we are" there first.
+
 ## The game (Unreal Engine 5.9, folder `game/`)
 The same jet, cockpit and valley, flown with an Xbox controller or the keyboard, and a KC-135R tanker on a fixed oval above the valley (start "Behind the KC-135R tanker" in the menu). Plan, controls and test results: `docs/plan.md`, section 11. It reads the finished parts of the film and never changes them, so run `python build.py` first.
 ```
