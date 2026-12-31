@@ -186,6 +186,8 @@ All flights, call signs and people in this film are fictional. It is not connect
 
 #F16 #UnrealEngine5 #AerialRefueling
 ```
+**Thumbnail:** `python game/game.py test game/test/thumbnail.txt 3840x2160` takes two pictures while the boom is connected (from behind with the tanker, F-16 from the front), `tools/thumbnail.py [word]` makes four files of them in `renders/check game/thumbnail, ....jpg` (1920 x 1080, with the word "CONTACT" and without). Checked at the size of a list on a phone; the corner with the length of the video is left free. The owner chooses.
+
 At the question about altered or synthetic content in YouTube Studio: yes (a realistic scene that never happened, voices made by a computer).
 
 ## Script (task B)
