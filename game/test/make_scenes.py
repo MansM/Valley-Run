@@ -4,7 +4,7 @@ import os, sys
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(G, 'world')); import land as W
 def at(a, b, z): x, y = W.place(a, b); return f'{float(x):.2f} {float(y):.2f} {W.RW_Z+z:.2f}'
 T0 = 4.0          # the pilot begins
-TAKEOFF = [(0, 'hud 0'), (0, 'shutter .6'), (0, 'start 0'), (0, 'sun 214 7.5'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'haze .010'), (0, 'expose .95'),
+TAKEOFF = [(0, 'hud 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0, 'start 0'), (0, 'sun 214 7.5'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'haze .010'), (0, 'expose .95'),
  # 1 straight from the front, very long lens
  (.3, f'stand {at(880, 2.2, 1.0)}  {at(1340, 0, 2.1)} 2.9'), (.3, f'glide {at(880, -1.6, 1.0)}  {at(1340, 0, 2.1)} 2.5 5'), (1, 'film takeoff hdr'), (3.8, 'pause -'),
  # 2 the pilot; the sun stands in the visor
@@ -16,7 +16,7 @@ TAKEOFF = [(0, 'hud 0'), (0, 'shutter .6'), (0, 'start 0'), (0, 'sun 214 7.5'), 
  # 5 from the sunny side: it comes from the left and roars past
  (12.1, f'track {at(1085, -26, 1.2)} 34'),
  # 6 what the pilot sees; it also stands between two shots in which the jet drives to different sides
- (13.95, 'inside 62'),
+ (13.95, 'inside 56'),
  # 7 against the sun, slowly: off the ground
  (15.9, f'track {at(792, 25, .7)} 40'), (16.3, 'slow .5'), (17.8, 'slow 1'), (17.8, 'pause -'),
  # 8 the wheels fold
@@ -27,21 +27,21 @@ TAKEOFF = [(0, 'hud 0'), (0, 'shutter .6'), (0, 'start 0'), (0, 'sun 214 7.5'), 
  (26.5, 'sun 255 7'), (26.5, 'haze .012'), (31.8, 'behind 330 52'), (31.8, 'join -'), (31.8, 'outside 27'), (31.8, 'cam 10 -7 2700'), (33.8, 'resume -'),
  # 11 through the HUD
  (36.8, 'inside 30'), (36.8, 'look 0 4'), (40.2, 'film -'), (40.4, 'quit')]
-LOOK = [(0, 'hud 0'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'shutter .6')]
+LOOK = [(0, 'hud 0'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'shutter .6'), (0, 'cabin 0')]
 # the valley, fast: 24 m over the water at 250 m/s (faster or lower than that the AI pilot cannot follow the bends: test it first), wide lenses, cameras low over the water, short shots, the longest exposure
 RIVER = LOOK+[(0, 'start 1'), (0, 'auto 24 250'), (0, 'sun 348 13'), (0, 'haze .012'), (0, 'expose 1.2'), (0, 'shutter 1'),
  (2.8, 'outside 78'), (2.8, 'cam 0 4 1250'), (3.2, 'film river hdr'), (5.3, 'pause -'),
  (5.6, 'track -254 -3434 33.9  58'), (5.9, 'resume -'), (7.5, 'pause -'),                             # just over the water: it comes, roars past, is gone
- (8.4, 'inside 80'), (8.6, 'resume -'), (10.6, 'pause -'),
+ (8.4, 'inside 60'), (8.6, 'resume -'), (10.6, 'pause -'),
  (11.2, 'mount 0 -7.4 -2.5  0 9 -1.5  88'), (11.4, 'resume -'), (13.4, 'pause -'),        # under the belly, forwards
  (16.9, 'track -456 -1168 22.9  58'), (17.1, 'resume -'), (18.6, 'pause -'),
  (19.8, 'outside 76'), (19.8, 'cam 12 2 1300'), (20.0, 'resume -'), (22.2, 'pause -'),
  (25.0, 'track 439 489 14.1  62'), (25.3, 'resume -'), (26.8, 'pause -'),
  (27.0, 'outside 66'), (27.0, 'cam 74 1 1450'), (27.2, 'resume -'), (28.9, 'pause -'),    # beside it
  (29.2, 'mount -5.6 -3.4 .9  -1.5 6 .1  80'), (29.4, 'resume -'), (31.2, 'pause -'),      # on the wing
- (33.0, 'inside 78'), (33.2, 'resume -'),
+ (33.0, 'inside 58'), (33.2, 'resume -'),
  (35.0, 'track -170 2769 3.1  26'), (35.0, 'glide -170 2769 3.1  0 0 0  62 1.1'), (35.35, 'slow .5'), (36.0, 'slow 1'),          # behind the bridge: between the pylons, straight at the camera
- (35.55, 'climb 20'), (36.2, 'sun 2 9'), (36.6, 'inside 62'), (38.4, 'outside 52'), (38.4, 'cam 10 -2 1800'), (42, 'film -'), (42.2, 'quit')]          # up, straight into the sun
+ (35.55, 'climb 20'), (36.2, 'sun 2 9'), (36.6, 'inside 56'), (38.4, 'outside 52'), (38.4, 'cam 10 -2 1800'), (42, 'film -'), (42.2, 'quit')]          # up, straight into the sun
 # dusk: the sun stands just behind the mountains in the west; seen from the east side the jet always goes to the right. It touches down 72 s after the start, near -1,130
 LANDING = LOOK+[(0, 'start 3'), (0, 'land -'), (0, 'sun 262 3'), (0, 'haze .006'), (0, 'expose 1.3'),
  (43, f'track {at(-1350, 1.5, 1.2)} 4'), (44, 'film landing hdr'), (48.5, 'pause -'),      # a light far away in the dark valley

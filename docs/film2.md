@@ -18,7 +18,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** what the owner says about `renders/check game/whole film, rough cut 2, engine sound only.mp4`, above all the engine (step H1). Then H2 and so on, one step at a time; G and I after that.
+**Next step:** what the owner says about `renders/check game/whole film, rough cut 3, engine sound only.mp4`, above all the engine (step H1) and the cockpit. Then H2 and so on, one step at a time; G and I after that.
 **Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -189,4 +189,5 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - The AI pilot closed the throttle in the air if `land -` came in the same moment as the start; fixed in `Runway`.
 - 11:35, rough cut 2 after the owner's remarks: the shot between the clouds is out; no more wobbling (the AI pilot corrected too late at high speed: now `RollTo` and `Climb` in `VRJet`, numbers searched in `game/test/test_calm.py`; the same fault was in the roll away from the tanker, and the nose dropped too fast after landing). `test_calm.py <scene>` finds wobbling in a filmed scene: run it on every scene before sending.
 - Speed in the valley: 24 m over the water instead of 60, wide lenses, cameras low, short shots, and the longest exposure (`shutter 1`; before, the smear was cut off at 3 % of the width). At 265 m/s and more the AI pilot hits the ground in the bends.
+- 11:45, rough cut 3: the cockpit looked like a computer game (owner). Compared with the Blender film: two helper lamps without shadows lit it flat, the lens was too wide (80 degrees), the black paint shone in the sun. In films now `cabin 0` (only real light; .3 for the fuel gauge), 56 to 60 degrees, paint with a specular of .2, HUD symbols 6 instead of 9. **Still open:** the baked textures hold no shadows in creases and corners (the red channel of `*_orm.png` is empty), so buttons sit flat on the panel, as soon as light falls on it; bake it in `game/models/bake.py` (panel, sides, cockpit). The hood above the panel is still a little too light in direct sun.
 - Neighbouring shots showed the jet driving to different sides; the view from the cockpit now stands between them. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

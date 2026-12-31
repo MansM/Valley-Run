@@ -1,6 +1,7 @@
 # written by game/test/make_scenes.py
 0 hud 0
 0 shutter .6
+0 cabin 0
 0 start 0
 0 sun 214 7.5
 0 grade 1
@@ -20,7 +21,7 @@
 10.2 mount 2.5 -5.4 -1.42  .45 2.4 -1.25  46
 10.2 glide 2.2 -5.0 -1.36  .45 2.4 -1.2  42 2.2
 12.1 track 755.94 10146.90 -29.23 34
-13.95 inside 62
+13.95 inside 56
 15.9 track 772.04 9849.93 -29.73 40
 16.3 slow .5
 17.8 slow 1

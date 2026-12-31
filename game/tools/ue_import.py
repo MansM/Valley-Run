@@ -62,6 +62,7 @@ def baked(group):
     if 'n' in T: O['normal'] = (m('TextureSample', texture=T['n'], sampler_type=S.SAMPLERTYPE_NORMAL), 'RGB')
     if 'orm' in T: q = m('TextureSample', texture=T['orm'], sampler_type=S.SAMPLERTYPE_MASKS); O['rough'] = (q, 'G'); O['metal'] = (q, 'B')
     if os.path.exists(e): t = texture(e, d, 'glow'); q = m('TextureSample', texture=t, sampler_type=S.SAMPLERTYPE_COLOR); O['glow'] = m('Multiply', {'A': (q, 'RGB'), 'B': m('ScalarParameter', parameter_name='Glow', default_value=3.)})
+    if group in ('panel', 'sides', 'cockpit'): O['spec'] = .2          # matte black paint: with the usual .5 the hood above the panel shone beige in the sun
     return m.out(**O), T
 def specials():
     """glass, HUD symbols, live displays, flames"""
@@ -71,7 +72,7 @@ def specials():
     cam, pos = m('CameraPositionWS'), m('WorldPosition'); P = {k: m('VectorParameter', parameter_name=k, default_value=U.LinearColor(*v, 0)) for k, v in (('Right', (0, 1, 0)), ('Nose', (1, 0, 0)), ('Up', (0, 0, 1)))}
     uv = m.code('float3 v = normalize(P-C); float f = max(dot(v, N), .01); return float2(dot(v, R)/f/.38+.5, .5-(dot(v, U)/f+.055)/.38);', 2, P=pos, C=cam, R=P['Right'], N=P['Nose'], U=P['Up'])
     t = m('TextureSampleParameter2D', {'UVs': uv}, parameter_name='Picture', texture=U.load_asset('/Engine/EngineResources/Black'), sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR)
-    g = m.code('float2 q = step(0, UV)*step(UV, 1); return float3(.03, 1., .14)*S*q.x*q.y*Bright;', 3, UV=uv, S=(t, 'R'), Bright=m('ScalarParameter', parameter_name='Bright', default_value=9.)); R['HudSymbols'] = m.out(glow=g)
+    g = m.code('float2 q = step(0, UV)*step(UV, 1); return float3(.03, 1., .14)*S*q.x*q.y*Bright;', 3, UV=uv, S=(t, 'R'), Bright=m('ScalarParameter', parameter_name='Bright', default_value=6.)); R['HudSymbols'] = m.out(glow=g)
     # a lamp whose picture is a piece of the sheet of live displays: Box = left, top, width, height as parts of the sheet (refuelling lights)
     m = Mat(d+'/M_Lamp', shading_model=SH.MSM_UNLIT); v = m('VectorParameter', parameter_name='Box', default_value=U.LinearColor(0, 0, 1, 1)); t = m('TextureSampleParameter2D', {'UVs': m.code('return float2(B.x+UV.x*B.z, B.y+UV.y*H);', 2, UV=m('TextureCoordinate'), B=(v, 'RGB'), H=(v, 'A'))}, parameter_name='Picture', texture=U.load_asset('/Engine/EngineResources/Black'), sampler_type=U.MaterialSamplerType.SAMPLERTYPE_COLOR); R['Lamp'] = m.out(glow=m('Multiply', {'A': (t, 'RGB'), 'B': m('ScalarParameter', parameter_name='Bright', default_value=2.2)}))
     # glare of a lamp that shines towards the camera: a sharp point with a faint rim, as in a lens; light only

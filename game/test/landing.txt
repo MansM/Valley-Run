@@ -3,6 +3,7 @@
 0 grade 1
 0 shafts 1
 0 shutter .6
+0 cabin 0
 0 start 3
 0 land -
 0 sun 262 3

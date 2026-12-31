@@ -9,6 +9,7 @@
 0 haze .012
 0 expose .95
 0 shutter .6
+0 cabin 0
 # 1 wide, against the sun: the jet waits below the tanker
 14.4 orbit 112 -5 185 106 -4 170  0 -17 -6  19 4.6
 15 film hookup hdr
@@ -58,6 +59,7 @@
 # 9 from below against the light
 71.9 tanker -7 -37 -9.5  0 -25 -5.5  44
 71.9 glide -5 -39 -8.4  0 -25 -5.5  38 4
+75.9 cabin .3
 75.9 mount .16 2.62 .84  .353 2.985 .375  27
 77.7 shoulder 60
 77.7 focus 14 1.2
