@@ -186,7 +186,7 @@ void AVRJet::Runway(FPlayInput& I)
 	const double A = D|F, B = D|R, High = D.Z-1.85, Nose = -FMath::RadiansToDegrees(FMath::Atan2(N|R, N|F)), Track = V > 5 ? -FMath::RadiansToDegrees(FMath::Atan2(Jet.Velocity()|R, Jet.Velocity()|F)) : Nose; auto Level = [&](double Bk) { return Lim(.025*(Bk-O.Bank)-.012*O.P); }; auto Steer = [&](double K) { return Lim(.12*(Nose-Lim(K*B, -6, 6))+.05*O.R); };          // Nose, Track: degrees left of the runway
 	I.Brake = false; I.Yaw = 0;
 	if (Task == ETask::TakeOff) { ScriptThrottle = 1; if (OnGround) I.Yaw = Steer(.25); I.Pitch = Kt < 140 ? 0 : Lim((11-O.Pitch)*.25-.10*O.Q); I.Roll = Level(0); if (High > 15 && Jet.G.Lever > .5) Jet.G.Lever = 0; return; }
-	if (OnGround && !Down) { Down = true; TouchPitch = O.Pitch; }
+	if (OnGround && !Down && High < 5) { Down = true; /* right after a start in the air OnGround can still be the old one */ TouchPitch = O.Pitch; }
 	if (Down) { ScriptThrottle = 0; const bool Slow = Kt < 120; I.Brake = Slow && V > .5; I.Pitch = Slow ? 0 : Lim((FMath::Min(12., TouchPitch+FMath::Max(0., 145-Kt)*.12)-O.Pitch)*.2-.1*O.Q); I.Roll = Level(0); I.Yaw = Steer(.25); return; }
 	const bool Flare = High < 20; const double Go = -RwL/2+300-A, Path = Flare ? -FMath::RadiansToDegrees(FMath::Atan((.7+High*.17)/V)) : -3+Lim(.06*(Go*FMath::Tan(FMath::DegreesToRadians(3.))-High), -1.5, 1.5), Bk = Flare ? 0 : Lim(-.10*B+.6*Track*1., -15, 15); LandI = Lim(LandI+(O.Alpha-11)*.0012, -.25, .35);
 	I.Pitch = Lim((Path-O.Climb)*.16-.02*O.Q); I.Roll = Level(Bk); ScriptThrottle = Flare ? FMath::Max(0., .20*(High/20)) : Lim(.22+LandI+.06*(O.Alpha-11), 0, .77);
@@ -292,11 +292,11 @@ void AVRJet::Animate(double Dt)
 	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
 	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
 		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
-	// glare: a lamp that points at the camera dazzles, and from far away more than its own size; its width is a part of the picture, as in a lens
+	// glare: a lamp that points at the camera dazzles: a sharp point, whose width is a part of the picture, as in a lens. beside the beam only a small point is left (looked at: F-16C in the evening, YouTube m06uWM_tABM)
 	if (const APlayerController* Pc = GetWorld()->GetFirstPlayerController()) if (Pc->PlayerCameraManager) for (int I = 0; I < Glare.Num(); I++)
 	{
-		const FVector L = Lamps[I]->GetComponentLocation(), To = Pc->PlayerCameraManager->GetCameraLocation()-L; const double Far = To.Size(), Face = FMath::Max(0., To.GetSafeNormal() | Lamps[I]->GetForwardVector()), Wide = FMath::Max(30., 2*Far*FMath::Tan(FMath::DegreesToRadians(Pc->PlayerCameraManager->GetFOVAngle()/2))*.085);
-		Glare[I]->SetVisibility(Shine && Face > .3); Glare[I]->SetWorldLocationAndRotation(L+To.GetSafeNormal()*6, FRotationMatrix::MakeFromZX(To, FVector::UpVector).ToQuat()); Glare[I]->SetWorldScale3D(FVector(Wide/100)); GlareMats[I]->SetScalarParameterValue(TEXT("Glow"), float(9*FMath::Pow(Face, 7)));
+		const FVector L = Lamps[I]->GetComponentLocation(), To = Pc->PlayerCameraManager->GetCameraLocation()-L; const double Far = To.Size(), Face = FMath::Max(0., To.GetSafeNormal() | Lamps[I]->GetForwardVector()), Wide = FMath::Max(60., 2*Far*FMath::Tan(FMath::DegreesToRadians(Pc->PlayerCameraManager->GetFOVAngle()/2))*.07);
+		Glare[I]->SetVisibility(Shine && Face > .1); Glare[I]->SetWorldLocationAndRotation(L+To.GetSafeNormal()*FMath::Min(500., .25*Far), /* in front of the nose, or the jet would cut a hole into it */ FRotationMatrix::MakeFromZX(To, FVector::UpVector).ToQuat()); Glare[I]->SetWorldScale3D(FVector(Wide/100)); GlareMats[I]->SetScalarParameterValue(TEXT("Glow"), float(5*FMath::Pow(Face, 24)+.5*Face));
 	}
 }
 
@@ -344,10 +344,11 @@ void AVRJet::Look(double Dt)
 	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted) { LookAz = CamAz; LookEl = CamEl; }
 	ViewTime += Dt; Shake = FMath::Max(0., Shake-Dt*1.5); const double Bf = OnGround ? 0 : FMath::Clamp((O.Alpha-8.5)/6.5, 0., 1.), Road = OnGround ? FMath::Min(1., Jet.Speed()/70)*(Jet.G.Grip < .9 ? 3 : 1) : 0, Am = .0016*Bf+.0010*Road+.012*FMath::Min(1., Shake)+.0004*O.Burner; auto Ns = [&](double F, double S) { return FMath::PerlinNoise1D(float(ViewTime*F+S))*2; };
 	// the head sinks with the load, leans against the roll and tips a little towards the horizon (film/rig.py, fly_shots.py)
-	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .018*Lean, Dt, 8), .004*(HeadG-1)/6, -.0032*(HeadG-1)); Head = H;
+	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .006*Lean, Dt, 8), .004*(HeadG-1)/6, -.0018*(HeadG-1)); Head = H;
 	if (!Outer)
 	{
-		const FVector E = EYE-FVector(0, Jet.Cg(), 0)+H+FVector(Ns(13, 0), Ns(11, 40), Ns(15, 80))*Am*100*.01*4; FRotator Rt(LookEl-.35*(HeadG-1), LookAz, 0); const double Off = FMath::DegreesToRadians(LookAz), Back = Smooth(95, 150, FMath::Abs(LookAz)); Eye->SetRelativeLocation(FVector(E.Y+.02*FMath::Abs(FMath::Sin(Off))+.13*Back, E.X+.10*FMath::Sin(Off)+.17*Back*FMath::Sign(LookAz), E.Z+.02*Back)*100);          // who looks back leans past the headrest
+		const FVector E = EYE-FVector(0, Jet.Cg(), 0)+H; FRotator Rt(LookEl-.35*(HeadG-1)+70*Am*Ns(15, 80), LookAz+50*Am*Ns(11, 40), 40*Am*Ns(9, 0));          // shaking turns the view and does not move the eye: the HUD symbols lie at infinity, so a moved eye would make the glass wobble round them
+		 const double Off = FMath::DegreesToRadians(LookAz), Back = Smooth(95, 150, FMath::Abs(LookAz)); Eye->SetRelativeLocation(FVector(E.Y+.02*FMath::Abs(FMath::Sin(Off))+.13*Back, E.X+.10*FMath::Sin(Off)+.17*Back*FMath::Sign(LookAz), E.Z+.02*Back)*100);          // who looks back leans past the headrest
 		 Eye->SetRelativeRotation(Rt); Eye->SetFieldOfView(float(Fov)); return;
 	}
 	// outside: behind the way he flies, a little lazy, the horizon stays nearly level
