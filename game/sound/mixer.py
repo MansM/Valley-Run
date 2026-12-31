@@ -184,11 +184,24 @@ def cues(names, starts, n, desk=DESK):
         if m > 0 and q['group'] == 'music': y[a:a+m, :2] += w[:m]*.8; y[a:a+m, 4:] += w[:m]*.3
         elif m > 0: y[a:a+m, 2] += w[:m].mean(1)
     return T
+def light(films):
+    """MaxCLL and MaxFALL in nits (CTA-861.3) of HDR films, from their key pictures: brightest of red, green and blue in every dot. The brightest 0.01 % are left out, the codec overshoots there"""
+    v = np.arange(65536)/65535; p = v**(1/78.84375); N = 10000*(np.maximum(p-.8359375, 0)/(18.8515625-18.6875*p))**(1/.1593017578125); C, F = [], []
+    for f in films:
+        w, h = map(int, re.findall(r'\d+', subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f], text=True))[:2])
+        P = subprocess.Popen(['ffmpeg', '-v', 'error', '-skip_frame', 'nokey', '-i', f, '-vf', 'scale=in_color_matrix=bt2020:in_range=tv:out_range=pc,format=rgb48le', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
+        while len(b := P.stdout.read(w*h*6)) == w*h*6: H = np.bincount(np.frombuffer(b, np.uint16).reshape(-1, 3).max(1), minlength=65536); C.append(N[np.searchsorted(np.cumsum(H), .9999*w*h)]); F.append((H*N).sum()/(w*h))
+        P.wait()
+    return min(1000, int(np.ceil(max(C)))), int(np.ceil(max(F)))
 def film(res, names, small=False):
     P = [mix(n) for n in names]; g = sorted({k for T, _ in P for k in T}, key=GROUPS.index); T = {k: np.concatenate([Q[k] if k in Q else np.zeros_like(next(iter(Q.values()))) for Q, _ in P]) for k in g}; n = len(next(iter(T.values()))); T.update({k: T.get(k, 0)+v for k, v in cues(names, np.r_[0, np.cumsum([len(next(iter(Q.values())))/SR for Q, _ in P])], n).items()}); y = master(T); f = int(1.5*SR); y[-f:] *= np.linspace(1, 0, f)[:, None]; A = last(y, TEST); [print(f'{k}: {v[0]:.1f} LUFS, range {v[1]:.1f} LU, highest peak {v[2]:.1f} dB') for k, (_, v) in A.items()]
     L = os.path.join(TEST, 'joined.txt'); V = [next(os.path.join(TEST, n, q) for q in os.listdir(os.path.join(TEST, n)) if q.endswith('.mp4')) for n in names]; open(L, 'w', encoding='utf-8').write(''.join("file '%s'\n" % v.replace('\\', '/') for v in V)); d = len(y)/SR
     pic = ['-vf', f'scale=1600:-2,format=yuv420p,fade=t=in:d=0.6,fade=t=out:st={d-1.5:.2f}:d=1.5', '-c:v', 'libx264', '-preset', 'medium', '-b:v', '1330k', '-maxrate', '3300k', '-bufsize', '6000k'] if small else ['-c:v', 'copy', '-tag:v', 'hvc1']; bit = ('128k', '256k') if small else ('384k', '512k')
-    subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', L, '-i', A['stereo'][0], '-i', A['5.1'][0], '-map', '0:v', '-map', '1:a', '-map', '2:a', *pic, '-c:a', 'aac', '-ar', '48000', '-b:a:0', bit[0], '-b:a:1', bit[1], '-metadata:s:a:0', 'title=Stereo', '-metadata:s:a:1', 'title=5.1', '-disposition:a:0', 'default', '-disposition:a:1', '0', '-movflags', '+faststart', res]); print(res, f'{d:.1f} s, {os.path.getsize(res)/1048576:.1f} MiB')
+    # what YouTube wants (docs/film2.md): no edit lists, so the 1,024 samples that the AAC encoder puts in front are cut off here; HDR with the numbers of the display it is made for (P3 colours, 1,000 nits, as VRRecorder makes it) and the measured brightness
+    hdr = not small and 'smpte2084' in subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=color_transfer', '-of', 'csv=p=0', V[0]], text=True); lit = []
+    if hdr: c = light(V); lit = ['-mastering_display:v', 'G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)', '-content_light:v', '%d,%d' % c]; print('MaxCLL %d, MaxFALL %d nits' % c)
+    box = [] if small else ['-af', 'atrim=start_sample=1024,asetpts=N/SR/TB', '-use_editlist', '0']
+    subprocess.check_call(['ffmpeg', '-v', 'error', '-y', *lit, '-f', 'concat', '-safe', '0', '-i', L, '-i', A['stereo'][0], '-i', A['5.1'][0], '-map', '0:v', '-map', '1:a', '-map', '2:a', *pic, *box, '-c:a', 'aac', '-ar', '48000', '-b:a:0', bit[0], '-b:a:1', bit[1], '-metadata:s:a:0', 'title=Stereo', '-metadata:s:a:1', 'title=5.1', '-disposition:a:0', 'default', '-disposition:a:1', '0', '-movflags', '+faststart' if small else '+faststart+negative_cts_offsets', res]); print(res, f'{d:.1f} s, {os.path.getsize(res)/1048576:.1f} MiB')
 if __name__ == '__main__':
     A = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(A) < 2 or A[0] not in ('mix', 'film'): sys.exit(__doc__)

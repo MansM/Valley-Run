@@ -34,7 +34,8 @@ Picture
 Sound: the table under task H.
 
 Finishing
-- [ ] What YouTube wants (task I), then the final recording in 4K, HDR10 and SDR, every shot looked at.
+- [x] What YouTube wants (task I): bitrate, brightness data, no edit lists.
+- [ ] The final recording in 4K, HDR10 and SDR, every shot looked at.
 - [ ] Title and description, with a line that the voices are made by a computer.
 
 Game
@@ -146,7 +147,7 @@ Sun and sky as parameters of a scene: high day for the tanker, low sun in the va
 - No sounds of the pilot.
 
 ### I Recording the whole film
-**YouTube** (owner's wish, 31 December 2026; read in YouTube's help pages 1722171 and 7126552): MP4, `moov` at the front, **no edit lists**; AAC-LC, 48 kHz, "Stereo + 5.1", stereo 384 kbit/s and 5.1 512 kbit/s; one file with stereo as the first and 5.1 as the second track, as `film/surround.py` does (YouTube does not say which order it wants). HDR: HEVC 10 bit, BT.2020, PQ, tags for all three, mastering data ST 2086 and MaxCLL/MaxFALL; 4K60 HDR 66 to 85 Mbit/s, SDR 53 to 68. **To change:** the recorder gives about 20 Mbit/s in 4K, so raise its quality; write the mastering data; no edit lists (`-use_editlist 0`, and take away the 1,024 samples the AAC encoder puts in front, or sound comes 21 ms late). Check the finished file for all of this.
+**YouTube** (owner's wish, 31 December 2026; read in YouTube's help pages 1722171 and 7126552): MP4, `moov` at the front, **no edit lists**; AAC-LC, 48 kHz, "Stereo + 5.1", stereo 384 kbit/s and 5.1 512 kbit/s; one file with stereo as the first and 5.1 as the second track, as `film/surround.py` does (YouTube does not say which order it wants). HDR: HEVC 10 bit, BT.2020, PQ, tags for all three, mastering data ST 2086 and MaxCLL/MaxFALL; 4K60 HDR 66 to 85 Mbit/s, SDR 53 to 68. **Done on 31 December 2026:** the recorder aims at 80 Mbit/s for 4K HDR and 64 for SDR, smaller pictures in proportion (`Rate` in `VRRecorder.cpp`); `mixer.py film` measures MaxCLL and MaxFALL from the key pictures (`light`), writes them with the mastering data (P3 colours, 1,000 nits), leaves out edit lists and cuts off the 1,024 samples the AAC encoder puts in front (a click at 48,000 samples comes out at 48,000; before at 49,024). `--small` previews stay as they were. First measurement, refuelling in HDR: MaxCLL 972, MaxFALL 123 nits, typical picture 25 nits.
 HDR10 in 4K with 60 pictures a second, and an SDR version. Look at every shot, measure brightness and loudness, repair, record again. New file names in `renders/`.
 
 ### J Docs
