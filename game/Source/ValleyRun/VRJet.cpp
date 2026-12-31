@@ -1,5 +1,6 @@
 #include "VRJet.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -283,9 +284,20 @@ void AVRJet::Animate(double Dt)
 	for (const TCHAR* Nm : {TEXT("Body"), TEXT("Left hand"), TEXT("Right hand")}) { Key(Nm, TEXT("Throttle forward"), FM::Max(0., Sl)/.08); Key(Nm, TEXT("Throttle back"), FM::Max(0., -Sl)/.08); Key(Nm, TEXT("Throttle tipped"), Tipped); Key(Nm, TEXT("Stick back"), .45*Jet.C.Pitch); Key(Nm, TEXT("Stick right"), .45*Jet.C.Roll); }
 	Gear();
 	// landing and taxi light in the edge of the nose door: they burn while the leg is locked down
+	if (!Glare.Num()) if (UMaterialInterface* Gm = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Glare.M_Glare"))) for (int I = 0; I < Lamps.Num(); I++)
+	{
+		UStaticMeshComponent* Disc = NewObject<UStaticMeshComponent>(this); Disc->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Disc->SetupAttachment(Model); Disc->SetUsingAbsoluteRotation(true); Disc->SetUsingAbsoluteScale(true); Disc->SetUsingAbsoluteLocation(true); Disc->SetCollisionEnabled(ECollisionEnabled::NoCollision); Disc->SetCastShadow(false); Disc->RegisterComponent();
+		GlareMats.Add(UMaterialInstanceDynamic::Create(Gm, this)); Disc->SetMaterial(0, GlareMats.Last()); Glare.Add(Disc);
+	}
 	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
 	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
 		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
+	// glare: a lamp that points at the camera dazzles, and from far away more than its own size; its width is a part of the picture, as in a lens
+	if (const APlayerController* Pc = GetWorld()->GetFirstPlayerController()) if (Pc->PlayerCameraManager) for (int I = 0; I < Glare.Num(); I++)
+	{
+		const FVector L = Lamps[I]->GetComponentLocation(), To = Pc->PlayerCameraManager->GetCameraLocation()-L; const double Far = To.Size(), Face = FMath::Max(0., To.GetSafeNormal() | Lamps[I]->GetForwardVector()), Wide = FMath::Max(30., 2*Far*FMath::Tan(FMath::DegreesToRadians(Pc->PlayerCameraManager->GetFOVAngle()/2))*.085);
+		Glare[I]->SetVisibility(Shine && Face > .3); Glare[I]->SetWorldLocationAndRotation(L+To.GetSafeNormal()*6, FRotationMatrix::MakeFromZX(To, FVector::UpVector).ToQuat()); Glare[I]->SetWorldScale3D(FVector(Wide/100)); GlareMats[I]->SetScalarParameterValue(TEXT("Glow"), float(9*FMath::Pow(Face, 7)));
+	}
 }
 
 // ---- landing gear. Every leg: the door opens first, then the leg swings out; the wheel stands up right at the beginning of its way down (numbers: places() in vehicles/f16c/gear/gear.py; game/test/test_fold.py checks that nothing touches). A main leg is a triangle (A, B, C) that turns about A-B; under load the axle C moves up round B and the shock strut follows

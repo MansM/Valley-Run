@@ -8,8 +8,9 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | A Recording | done |
 | B Script | done, the owner has not seen it yet |
 | C Shark fin | dropped: did not look real |
-| D Hook-up | done; second version, more like a cinema film, sent to the owner |
-| *Show the owner pictures and clips of A to D, wait for approval* | **waiting for the answer** |
+| D Hook-up | done; second version, more like a cinema film |
+| *Show the owner pictures and clips of A to D, wait for approval* | approved on 31 December 2026: make the rest in the same style, "don't forget the take-off" |
+| D2 Take-off, climb, first sight of the tanker | done, 35 s, sent to the owner |
 | E Boom operator, breakaway | |
 | F Light: low sun, dusk | |
 | G The film as a programme in the game | |
@@ -17,8 +18,8 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** the owner looks at `renders/check game/refuelling, second version, no sound.mp4` (4K HDR beside it). After a yes: the rest of the film in the same style (see "The look"), task F first.
-**Branch:** `second-film`, from `main`. Commit locally after every task; push only when the owner asks.
+**Next step:** task F, the valley in low sun and the landing at dusk, in the same style (see "The look"), each as its own test script like `takeoff.txt` and `hookup.txt`. Then G joins them.
+**Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
 1. The F-16 takes off.
@@ -40,7 +41,9 @@ Still valid from before: no sounds of the pilot such as breathing or straining, 
 - Long lenses, the camera always moves, shots of 2 to 6 seconds, slow motion only for the contact and the letting go (`slow .4`).
 - The view of the boom operator is over the shoulder, with the focus moving from the headset to the jet (`shoulder`, `pull`).
 - **No fuel spray:** a real F-16 letting go was looked at picture by picture (film 12XR2oJ9wD0, 2:40) and is clean; no other real example was found, and the owner said to skip it then.
-- The order of the shots with all numbers is `game/test/hookup.txt`. Do not cross the line: neighbouring shots should show the jet flying the same way.
+- The order of the shots with all numbers: take-off `game/test/make_takeoff.py` (writes `takeoff.txt`, because places on the airfield have to be worked out), refuelling `game/test/hookup.txt`. New commands: `stand` (a camera that stands in the field), `watch`.
+- The sun sinks through the film: take-off `sun 214 7.5`, refuelling `255 7`, valley lower, landing below the horizon.
+- Lamps on the nose gear have a glare (`M_Glare`, `Glare` in `VRJet`) that grows with distance and lens, as on a real F-16 (film "Powerful F-16 Afterburner Takeoff", YouTube m06uWM_tABM, single-engined F-16C at March Air Reserve Base in the evening). Do not cross the line: neighbouring shots should show the jet flying the same way.
 
 ## How to work
 - **Before every new task, check the usage** (PowerShell: `claude -p "/usage"`). Above 80 % of the block: start no large task. Above 90 %: bring this file up to date, commit, stop.
@@ -165,4 +168,5 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 09:17: B done.
 - 09:36: C tried. 09:45: dropped by the owner, it did not look real.
 - 10:05: D done. On the way a mistake of my own was found by comparing the valley flight with the packaged game: a comment in the middle of a line had switched off the loss of weight. Always run `valley.txt` and compare after a change in `VRJet.cpp`; the difference must be 0.
-- 10:30: refuelling filmed again in the new look, 53 s, 16 shots. Trap: Unreal leaves out the tanker if only the boom is in the picture; `SetBoundsScale` in `VRTanker` prevents it. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
+- 10:30: refuelling filmed again in the new look, 53 s, 16 shots. Trap: Unreal leaves out the tanker if only the boom is in the picture; `SetBoundsScale` in `VRTanker` prevents it.
+- 11:00: take-off filmed in the new look, 12 shots. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.
