@@ -35,7 +35,8 @@ public:
 	double Lever = 0, Tipped = 0, FuelLb = 6900, GMax = 1, AglM = 0; bool InBurner = false, Outer = false, Crashed = false, OnGround = false, SBrakeOut = false, Warned = false; FString Message; double MessageTime = 0, CrashTime = 0; FPlayInput In;
 	bool Scripted = false; double ScriptThrottle = -1, CamAz = 0, CamEl = 0, CamDist = 0;                                 // set by the test script (VRTest)
 	FVector Point = FVector::ZeroVector; FString PointName; double EngineSpool() const { return Jet.S.Power; }
-	enum class ETask { None, Route, TakeOff, Land, Join, Climb }; ETask Task = ETask::None; double ClimbTo = 18; void Climb(FPlayInput& I, double Dt); double RollTo(double Want, double Fast, double Dt); bool HandOn = false; void Runway(FPlayInput& I);
+	enum class ETask { None, Route, TakeOff, Land, Join, Climb }; ETask Task = ETask::None; double ClimbTo = 18, RunUp = 0;          // RunUp: seconds with the engine against the brakes before the take-off
+	 void Climb(FPlayInput& I, double Dt); double RollTo(double Want, double Fast, double Dt); bool HandOn = false; void Runway(FPlayInput& I);
 	// the visit to the tanker, as in game/test/test_join.py: join, wait before contact, move in, hold, back, roll away
 	enum class EVisit { None, Join, Pre, In, Hold, Back, Away }; EVisit Visit = EVisit::None; void Join(FPlayInput& I, double Dt); FVector Receptacle() const { return Jet.Pos()+Jet.ToWorld(FVector(0, -.99-Jet.Cg(), .73)); } double VisitTime = 0, VisitSum = 0, VisitLever = .42, StartBack = 260, StartBelow = 35; FVector2D VisitBias = FVector2D::ZeroVector; bool Enough = false; double LetGo = 0; bool Hooked() const;
 	 FVector RwC = FVector::ZeroVector; double RwH = 0, RwL = 2800, LandI = 0, TouchPitch = 0, NoseAt = 0, HandAt = 0, HandRate = 0; bool Down = false;          // the runway: middle, degrees left of north, length

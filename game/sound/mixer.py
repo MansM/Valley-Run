@@ -46,7 +46,7 @@ def pan(az):
     c = g[:, 2]*.7; g[:, 0] = np.sqrt(g[:, 0]**2+c**2/2); g[:, 1] = np.sqrt(g[:, 1]**2+c**2/2); g[:, 2] *= math.sqrt(1-.49); return g
 FOLD = np.array(((1, 0, .707, .30, .75, 0), (0, 1, .707, .30, 0, .75)))          # 5.1 -> stereo
 # beds: sounds that are all round because one sits inside them: left, right, centre, deep, left behind, right behind
-BED = dict(engine_in=(.42, .42, .15, .55, .62, .62), burner_in=(.30, .30, .10, .90, .72, .72), buffet=(.5, .5, .2, .9, .5, .5), wind_in=(.68, .68, .30, .05, .38, .38), rush=(.6, .6, .15, .15, .5, .5), pod=(.5, .5, .2, .4, .55, .55), field=(.5, .5, 0, 0, .5, .5), roll=(.45, .45, .2, .8, .35, .35), hydraulics=(.35, .35, .2, .1, .4, .4))
+BED = dict(engine_in=(.42, .42, .15, .55, .62, .62), burner_in=(.30, .30, .10, .90, .72, .72), whine_out=(.35, .35, .1, 0, .5, .5), buffet=(.5, .5, .2, .9, .5, .5), wind_in=(.68, .68, .30, .05, .38, .38), rush=(.6, .6, .15, .15, .5, .5), pod=(.5, .5, .2, .4, .55, .55), field=(.5, .5, 0, 0, .5, .5), roll=(.45, .45, .2, .8, .35, .35), hydraulics=(.35, .35, .2, .1, .4, .4))
 # ---- what the game wrote down
 class Scene:
     def __init__(s, name):
@@ -94,20 +94,21 @@ def bed(shot, name, gain, rate, soft=(1., 0., 0.)):
     if np.max(gain) < 1e-4: return None
     w = WAVE(name); u = np.cumsum(up(rate, n))+np.random.default_rng(abs(hash_(shot.sc.name+name)+shot.n)).integers(len(w[0])); g = up(gain, n)[:, None]; x = sum(read(w[i], u, True)*q for i, q in enumerate(soft) if q)*g; y = sum(read(w[i], u+len(w[0])//2, True)*q for i, q in enumerate(soft) if q)*g; b = np.array(BED[name], np.float32); return np.stack([x[:, 0]*b[0], x[:, 1]*b[1], x.mean(1)*b[2], x.mean(1)*b[3], y[:, 0]*b[4], y[:, 1]*b[5]], 1)
 def hash_(t): h = 7; [h := (h*131+ord(c)) % 1000003 for c in t]; return h
+fan = lambda pw: (.36+.64*np.maximum(pw, 0)**.6)/.6          # pitch of the whistle of the fan: .6 at idle (1,850 Hz) to 1.67 at full power (5,100 Hz), measured on real F-16s
 bump = lambda x, m, w: np.exp(-((x-m)/w)**2)
 def mix_shot(shot, on):
     """all groups of one shot -> group: 5.1"""
     sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed**1.; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
     kt = st('speed', shot.ts)*1.943844; al = np.where(st('wow', shot.ts) > .5, 0, st('alpha', shot.ts)); shake = np.clip((al-8.5)/6.5, 0, 1)*np.minimum(1, kt/233); drag = np.minimum(1, st('sbrake', shot.ts)/50+(st('gear_n', shot.ts)+st('gear_l', shot.ts))/4)
     if K == 'cockpit':
-        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*slow)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*slow))
+        pw, bn = np.clip(st('power', shot.ts)/50, 0, 1), st('burner', shot.ts); add('engine', bed(shot, 'engine_in', .30+.55*pw+.1*bn, (.72+.33*pw+.03*bn)*slow)); add('engine', bed(shot, 'burner_in', .85*np.sqrt(np.maximum(bn, 0)), (.96+.06*bn)*slow)); add('engine', bed(shot, 'whine_out', .10+.05*(1-pw), fan(pw)*slow, (0., 1., 0.)))
         if on['air']: add('air', bed(shot, 'wind_in', .95*(kt/520)**1.7+.35*drag*np.minimum(1, kt/280)+.25*shake, (.78+.34*np.minimum(1.3, kt/500))*slow)); add('air', bed(shot, 'buffet', .95*shake+.22*drag*np.minimum(1, kt/300), (.9+.2*shake)*slow))
         if on['mechanics']: ro = np.where(st('wow', shot.ts) > .5, np.minimum(1, kt/126), 0); add('mechanics', bed(shot, 'roll', .9*ro, (.6+.6*ro)*slow)); mv = one*np.max([(st(k, shot.ts) > .001) & (st(k, shot.ts) < .999) for k in ('gear_n', 'gear_l', 'gear_r')], 0); add('mechanics', bed(shot, 'hydraulics', .8*mv, slow))
     else:
         muffled = K == 'pod'; end = sc.jet+NOZZLE*sc.nose; mouth = sc.jet+MOUTH*sc.nose-.6*sc.top
         for P, name in ((end, 'engine_out'), (end, 'burner_out'), (mouth, 'whine_out')):
             te, r, X = shot.heard(P); to = (shot.cam-X)/r[:, None]; th = np.degrees(np.arccos(np.clip((to*shot.path(sc.nose, te)).sum(1), -1, 1))); pw, bn = np.clip(st('power', te)/50, 0, 1), np.maximum(st('burner', te), 0); az, _ = shot.angle(P); fall = (26/np.maximum(r, 12))**.92          # th: 0 = in front of the nose, 180 = straight behind; a jet is loudest at 130 to 150 degrees
-            roar = .34+.66*bump(th, 138, 48); g, p = {'engine_out': ((.22+.62*pw)*roar, .74+.30*pw), 'burner_out': (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.45+.55*pw)*(.05+.80*bump(th, 0, 52)), .62+.42*pw)}[name]; add('engine', source(shot, name, g*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR, .02, 5), az, r, lfe=0 if name == 'whine_out' else .55*(0 if muffled else 1), soft=(0, .25, .75) if muffled else None))
+            roar = .34+.66*bump(th, 138, 48); g, p = {'engine_out': ((.07+.77*pw**1.2)*roar, .74+.30*pw), 'burner_out': (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.55+.25*pw)*(.30*(1-pw)+.05+.75*(1-.55*pw)*bump(th, 0, 52)), fan(pw))}[name]; add('engine', source(shot, name, g*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR, .02, 5), az, r, lfe=0 if name == 'whine_out' else .55*(0 if muffled else 1), soft=(0, .25, .75) if muffled else None))
             if name == 'engine_out' and on['movement'] and not muffled: near = shot.path(sc.jet, shot.ts)-shot.cam; add('movement', source(shot, 'tear', 1.5*np.minimum(1, (16/np.maximum(np.linalg.norm(near, axis=1), 12))**2)*np.linalg.norm(np.gradient(near, axis=0)*CR, axis=1)/250/np.maximum(slow, .1), slow, az, r))
         still = np.median(np.linalg.norm(np.gradient(shot.cam, axis=0)*CR/np.maximum(slow, .1)[:, None], axis=1)); far = np.linalg.norm(shot.cam-shot.path(sc.tank, shot.ts), axis=1)
         if on['air'] and not muffled and still > 40: close = np.linalg.norm(shot.cam-shot.path(sc.jet, shot.ts), axis=1).min() < 11; add('air', bed(shot, 'rush', (.9 if close else .35)*np.minimum(1.2, still/230)**1.5*one, (.8+.4*still/250)*slow))

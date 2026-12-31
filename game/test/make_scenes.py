@@ -1,32 +1,34 @@
 """Writes scenes of the second film as scripts for the game: game/test/takeoff.txt, river.txt, landing.txt (the refuelling is hookup.txt). <venv python> game/test/make_scenes.py [sdr = into build/ and in normal colours], then for example python game/game.py test game/test/takeoff.txt 3840x1608 -> game/Saved/Test/takeoff/takeoff.mp4 (docs/film2.md, "The look")
-Places on the airfield are given as in game/world/airfield.py: metres north along the runway from its middle, metres to the right (east), metres above it. The jet waits at 1,340 and takes off to the south; the wheels leave the ground near 860, 12.5 s after the command."""
+Places on the airfield are given as in game/world/airfield.py: metres north along the runway from its middle, metres to the right (east), metres above it. The jet waits at 1,340 and takes off to the south; the wheels leave the ground near 890."""
 import os, sys
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(G, 'world')); import land as W
 def at(a, b, z): x, y = W.place(a, b); return f'{float(x):.2f} {float(y):.2f} {W.RW_Z+z:.2f}'
-T0 = 4.0          # the pilot begins
+T0, WAIT = 2.4, 4.8; GO = T0+WAIT; LATER = round(GO+10.5-16.5, 2)          # the pilot opens the throttle against the brakes, lets go at GO and is off the ground 10.5 s later; the shots from the fly-past on were made for a take-off at 16.5 s
 TAKEOFF = [(0, 'hud 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0, 'start 0'), (0, 'sun 214 7.5'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'haze .010'), (0, 'expose .95'),
- # 1 straight from the front, very long lens
- (.3, f'stand {at(880, 2.2, 1.0)}  {at(1340, 0, 2.1)} 2.9'), (.3, f'glide {at(880, -1.6, 1.0)}  {at(1340, 0, 2.1)} 2.5 5'), (1, 'film takeoff hdr'), (3.8, 'pause -'),
+ # 1 straight from the front, very long lens: the whistle of the engine climbs
+ (.3, f'stand {at(880, 2.2, 1.0)}  {at(1340, 0, 2.1)} 2.9'), (.3, f'glide {at(880, -1.6, 1.0)}  {at(1340, 0, 2.1)} 2.5 5'), (.8, 'film takeoff hdr'), (T0, f'takeoff {WAIT}'),
  # 2 the pilot; the sun stands in the visor
- (3.85, 'mount 1.9 8.6 1.35  0 2.45 .80  16'), (3.85, 'glide 1.3 8.7 1.32  0 2.45 .80  14 3'), (T0, 'takeoff -'), (4.3, 'resume -'),
- # 3 behind it, against the sun: the afterburner lights and it is gone
- (6.2, f'stand {at(1363, 6.2, .75)}  {at(1343, 0, 2.0)} 40'), (6.2, f'glide {at(1361.5, 5.2, .8)}  {at(1318, -4, 2.2)} 30 4.2'),
- # 4 low beside the main wheel
- (10.2, 'mount 2.5 -5.4 -1.42  .45 2.4 -1.25  46'), (10.2, 'glide 2.2 -5.0 -1.36  .45 2.4 -1.2  42 2.2'),
- # 5 from the sunny side: it comes from the left and roars past
- (12.1, f'track {at(1085, -26, 1.2)} 34'),
- # 6 what the pilot sees; it also stands between two shots in which the jet drives to different sides
+ (3.6, 'mount 1.9 8.6 1.35  0 2.45 .80  16'), (3.6, 'glide 1.3 8.7 1.32  0 2.45 .80  14 3'),
+ # 3 the nose wheel: the jet strains against its brakes, the nose goes down
+ (5.2, f'stand {at(1328.5, 4.6, .55)}  {at(1335.6, -.3, 1.0)} 34'), (5.2, f'glide {at(1329.1, 4.3, .5)}  {at(1335.6, -.3, .95)} 30 2'),
+ # 4 behind it, against the sun: brakes off, the afterburner lights and it is gone
+ (GO-.5, f'stand {at(1363, 6.2, .75)}  {at(1343, 0, 2.0)} 40'), (GO-.5, f'glide {at(1361.5, 5.2, .8)}  {at(1318, -4, 2.2)} 30 4.2'),
+ # 5 low beside the main wheel
+ (GO+3.2, 'mount 2.5 -5.4 -1.42  .45 2.4 -1.25  46'), (GO+3.2, 'glide 2.2 -5.0 -1.36  .45 2.4 -1.2  42 2.2')]+[(round(t+LATER, 2), c) for t, c in [
+ # 6 from the sunny side: it comes from the left and roars past
+ (12.1, f'track {at(1128, -26, 1.2)} 34'),
+ # 7 what the pilot sees; it also stands between two shots in which the jet drives to different sides
  (13.95, 'inside 56'),
- # 7 against the sun, slowly: off the ground
+ # 8 against the sun, slowly: off the ground
  (15.9, f'track {at(792, 25, .7)} 40'), (16.3, 'slow .5'), (17.8, 'slow 1'), (17.8, 'pause -'),
- # 8 the wheels fold
+ # 9 the wheels fold
  (18.6, 'mount 2.9 -7.3 -2.9  .2 -3.1 -1.1  50'), (18.6, 'glide 2.4 -7.6 -2.6  .2 -2.8 -1.0  46 5'), (19.0, 'resume -'),
- # 9 away, into the light
+ # 10 away, into the light
  (22.6, 'outside 50'), (22.6, 'cam 16 3 1900'), (26.4, 'pause -'),
- # 10 the tanker, far ahead (a shot between the clouds before this one was cut by the owner)
+ # 11 the tanker, far ahead (a shot between the clouds before this one was cut by the owner)
  (26.5, 'sun 255 7'), (26.5, 'haze .012'), (31.8, 'behind 330 52'), (31.8, 'join -'), (31.8, 'outside 27'), (31.8, 'cam 10 -7 2700'), (33.8, 'resume -'),
- # 11 through the HUD
- (36.8, 'inside 30'), (36.8, 'look 0 4'), (40.2, 'film -'), (40.4, 'quit')]
+ # 12 through the HUD
+ (36.8, 'inside 30'), (36.8, 'look 0 4'), (40.2, 'film -'), (40.4, 'quit')]]
 LOOK = [(0, 'hud 0'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'shutter .6'), (0, 'cabin 0')]
 # the valley, fast: 24 m over the water at 250 m/s (faster or lower than that the AI pilot cannot follow the bends: test it first), wide lenses, cameras low over the water, short shots, the longest exposure
 RIVER = LOOK+[(0, 'start 1'), (0, 'auto 24 250'), (0, 'sun 348 13'), (0, 'haze .012'), (0, 'expose 1.2'), (0, 'shutter 1'),
