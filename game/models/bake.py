@@ -1,6 +1,6 @@
 """Turns the F-16 of the film (vehicles/f16c) into something Unreal can use: one new UV map for the whole group, the Blender materials baked into textures, parts that move kept apart, everything else joined.
   blender --background --factory-startup --python game/models/bake.py -- <group> [size]       groups: see GROUPS
-Writes game/export/f16c/<group>/: <part>.glb, <group>_bc.png (colour), _orm.png (red = opacity, green = roughness, blue = metal), _n.png (bumps, green downwards as in Unreal), _e.png (own light) and parts.json (place, shape keys and materials of every part).
+Writes game/export/f16c/<group>/: <part>.glb, <group>_bc.png (colour), _orm.png (red = opacity, green = roughness, blue = metal), _n.png (bumps, green downwards as in Unreal), _e.png (own light), _ao.png (soft shadows in corners, only inside the cockpit) and parts.json (place, shape keys and materials of every part).
 Metres and jet axes as in the film (+X right wing, +Y nose, +Z up)."""
 import bpy, json, math, os, sys, time, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); FA = os.path.join(ROOT, 'vehicles', 'f16c'); OUT = os.path.join(ROOT, 'game', 'export', 'f16c')
@@ -17,6 +17,7 @@ GROUPS = {
  'pilot': ('pilot/Fighter pilot.blend', ['F16_Pilot'], 8192, ('Left hand', 'Right hand'), {'Left hand': 1.9, 'Right hand': 1.9, 'Flight suit': 1., 'Visor': .3, 'Eye': 2., 'Name tape': 1.5, 'Shoulder': 1.5}),
  'airframe': ('airframe/F-16C Block 52 airframe.blend', ['F16_Airframe', 'F16_Canopy', 'F16_Missiles'], 8192, None, {'Nozzle': .8, 'Augmentor': .6, 'Fan': .5, 'Intake': .8}),
 }
+SHADE = {'panel': .05, 'sides': .07, 'cockpit': .10, 'seat': .10}          # reach in metres
 def log(*a): print('BAKE', f'{time.time()-T0:6.1f}s', *a, flush=True)
 T0 = time.time()
 def gpu():
@@ -48,7 +49,7 @@ def reroute(mats, what, img):
         t = m.node_tree; o, p = principled(m)
         for n in [n for n in t.nodes if n.name.startswith('_bake')]: t.nodes.remove(n)
         im = t.nodes.new('ShaderNodeTexImage'); im.name = '_bake image'; im.image = img; t.nodes.active = im; im.select = True
-        if what == 'Normal':
+        if what in ('Normal', 'AO'):
             if p: t.links.new(p.outputs[0], o.inputs['Surface'])
             continue
         e = t.nodes.new('ShaderNodeEmission'); e.name = '_bake emission'
@@ -97,6 +98,9 @@ def bake(group, ob, size, sharp):
             continue
         i = picture(f'{group}_{nm}', sz, colour, (.5, .5, 1, 1) if what == 'Normal' else (0, 0, 0, 1)); reroute(mats, what, i); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in ob]; bpy.context.view_layer.objects.active = ob[0]
         bpy.ops.object.bake(type='NORMAL' if what == 'Normal' else 'EMIT', margin=6, use_clear=False, uv_layer='Bake', normal_space='TANGENT', normal_g='NEG_Y'); got[nm] = i; log('baked', what, sz)
+    if group in SHADE:          # how much of the sky every point sees within a few centimetres: buttons and frames get the soft shadow at their foot that Unreal is too coarse for
+        w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = SHADE[group]; sc.cycles.samples = 96; hid = [o for o in bpy.data.objects if o.type == 'MESH' and o.material_slots and all(s.material and s.material.name in GLASS for s in o.material_slots) and not o.hide_render]; [setattr(o, 'hide_render', True) for o in hid]; use = [o for o in ob if o not in hid]
+        i = picture(f'{group}_ao', size//2, False, (1, 1, 1, 1)); reroute(mats, 'AO', i); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in use]; bpy.context.view_layer.objects.active = use[0]; bpy.ops.object.bake(type='AO', margin=6, use_clear=False, uv_layer='Bake'); got['ao'] = i; [setattr(o, 'hide_render', False) for o in hid]; log('baked shadows in the corners', size//2)
     for k, i in got.items(): save(i, os.path.join(d, f'{group}_{k}.png'))
     log('textures saved')
 def final_materials(ob, group):

@@ -2,7 +2,7 @@
 Join.fly() is the same calculation as AVRJet::Join() in the game; try changes here first (2 seconds)."""
 import math, os, sys, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gear import Plane, CGY, rot, DT; from test_calm import Hand
-V, Z, G0 = 198., 3962.4, 9.80665; REC = np.array((0, -.99-CGY, .73)); lim = lambda x, a, b: max(a, min(b, x))
+V, Z, G0 = 198., 3962.4, 9.80665; REC = np.array((0, -1.2965-CGY, .592)); lim = lambda x, a, b: max(a, min(b, x))
 PRE, CON = np.array((-39.3, 0, -14.6)), np.array((-26.14, 0, -7.02))          # where the receptacle belongs, from the middle of the tanker: forwards, right, up; before contact and in contact (kc135_tanker_data.json)
 class Join:
     """keeps the receptacle at a place behind the tanker, with stick and throttle only"""

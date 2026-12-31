@@ -62,7 +62,10 @@ def baked(group):
     if 'n' in T: O['normal'] = (m('TextureSample', texture=T['n'], sampler_type=S.SAMPLERTYPE_NORMAL), 'RGB')
     if 'orm' in T: q = m('TextureSample', texture=T['orm'], sampler_type=S.SAMPLERTYPE_MASKS); O['rough'] = (q, 'G'); O['metal'] = (q, 'B')
     if os.path.exists(e): t = texture(e, d, 'glow'); q = m('TextureSample', texture=t, sampler_type=S.SAMPLERTYPE_COLOR); O['glow'] = m('Multiply', {'A': (q, 'RGB'), 'B': m('ScalarParameter', parameter_name='Glow', default_value=3.)})
-    if group in ('panel', 'sides', 'cockpit'): O['spec'] = .2          # matte black paint: with the usual .5 the hood above the panel shone beige in the sun
+    f = os.path.join(EJ, group, f'{group}_ao.png'); shade = None
+    if os.path.exists(f) and 'colour' in O:          # soft shadows in the corners: less colour, less shine and less light from the sky there
+        q = m('TextureSample', texture=texture(f, d, 'grey'), sampler_type=S.SAMPLERTYPE_LINEAR_GRAYSCALE); shade = (q, 'R'); O['ao'] = shade; O['colour'] = m.code('return C*lerp(.30, 1, smoothstep(0, 1, A));', 3, C=O['colour'], A=shade)
+    if group in ('panel', 'sides', 'cockpit'): O['spec'] = m.code('return .2*A;', 1, A=shade) if shade else .2          # matte black paint: with the usual .5 the hood above the panel shone beige in the sun
     return m.out(**O), T
 def specials():
     """glass, HUD symbols, live displays, flames"""

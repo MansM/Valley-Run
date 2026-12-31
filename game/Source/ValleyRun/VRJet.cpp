@@ -275,6 +275,8 @@ void AVRJet::Animate(double Dt)
 	const FJetOut& O = Jet.O; const FJetGear& G = Jet.G; const FVector X = VR::X, Y = VR::Y, Z = VR::Z; auto R = [&](double A, const FVector& Ax) { return VR::Turn(A, Ax); }; using FM = FMath;
 	const double Da = O.Flaperon, De = O.Tail, Dd = O.DTail, Lef = O.Lef, Dr = G.Droop;
 	Turn(TEXT("Flaperon R"), R(-Da+Dr, X)); Turn(TEXT("Flaperon L"), R(Da+Dr, X)); Turn(TEXT("Stabilator R"), R(De-Dd, X)); Turn(TEXT("Stabilator L"), R(De+Dd, X)); Turn(TEXT("Rudder"), R(O.Rudder, X)); Turn(TEXT("Leading-edge flap R"), R(-Lef, X)); Turn(TEXT("Leading-edge flap L"), R(-Lef, X));
+	// the door of the receptacle: open from the way to the tanker until it is left behind; open, it is the ramp to the hole
+	SlotDoor = FMath::FInterpConstantTo(SlotDoor, Visit != EVisit::None && Visit != EVisit::Away ? 24. : 0., Dt, 16.); Turn(TEXT("Refuelling door"), R(SlotDoor, X));
 	for (const TCHAR* S : {TEXT("R"), TEXT("L")}) { Turn(*FString::Printf(TEXT("Speed brake upper %s"), S), R(-G.SBrake, X)); Turn(*FString::Printf(TEXT("Speed brake lower %s"), S), R(G.SBrake, X)); }
 	// wings bend with the load like a spring that calms down (vehicles/f16c/wing_bend.py), and tremble at a high angle of attack
 	auto F = [](double Q) { return .0254*(.49381+2.2938*Q+.10467*Q*Q-.023238*Q*Q*Q); }; auto Lift = [&](double N) { const double Hi = (F(5.7)-F(5.2))/.5, Lo = (F(.5)-F(0))/.5; return N > 5.7 ? F(5.7)+Hi*(N-5.7) : N < 0 ? F(0)+Lo*N : F(N); };

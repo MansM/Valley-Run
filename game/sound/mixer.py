@@ -35,7 +35,7 @@ def read(w, u, loop):
     if loop: u = u % (len(w)-1); i = u.astype(np.int64); f = (u-i)[:, None].astype(np.float32); return w[i]*(1-f)+w[i+1]*f
     ok = (u >= 0) & (u < len(w)-2); i = np.where(ok, u, 0).astype(np.int64); f = (u-i)[:, None].astype(np.float32); return (w[i]*(1-f)+w[i+1]*f)*ok[:, None]
 # ---- places on the jet, metres ahead of its centre of gravity (which lies 2.05 m behind the zero point of the model: CGY in game/test/gear.py)
-CG = 2.05; NOZZLE, MOUTH, EYE, SLOT, WHEELS = -7.6+CG, 2.0+CG, 2.5+CG, -.99+CG, -1.5+CG
+CG = 2.05; NOZZLE, MOUTH, EYE, SLOT, WHEELS = -7.6+CG, 2.0+CG, 2.5+CG, -1.30+CG, -1.5+CG
 # ---- directions
 AZ = np.radians((-30, 30, 0, 0, -110, 110)); RING = [(4, 0), (0, 2), (2, 1), (1, 5), (5, 4)]          # neighbours round the room: left behind, left, centre, right, right behind
 def pan(az):
@@ -118,7 +118,7 @@ def mix_shot(shot, on):
         if on['places'] and still < 5: add('places', bed(shot, 'field', .10*one, one))
         if on['mechanics']: ro = np.where(st('wow', shot.ts) > .5, np.minimum(1, kt/126), 0); az, r = shot.angle(sc.jet); add('mechanics', source(shot, 'roll', .4*ro*(12/np.maximum(r, 8)), (.6+.6*ro)*slow, az, r))
     # single sounds: at the moment they arrive
-    where = {'!burner_light': ('engine', sc.jet+NOZZLE*sc.nose), '!contact': ('tanker', sc.jet+SLOT*sc.nose+.7*sc.top), '!letgo': ('tanker', sc.jet+SLOT*sc.nose+.7*sc.top)}
+    where = {'!burner_light': ('engine', sc.jet+NOZZLE*sc.nose), '!contact': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top), '!letgo': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top)}
     for t, name, g, p in sc.single:
         grp, P = where.get(name, ('mechanics', sc.jet+WHEELS*sc.nose-1.5*sc.top)); 
         if not on[grp] or not shot.sc.t[shot.q[0]]-.1 <= t <= shot.sc.t[shot.q[-1]]+.1: continue

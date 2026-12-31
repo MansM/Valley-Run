@@ -111,6 +111,7 @@ python game/game.py package      # renders/Valley Run game: a folder with Valley
 - Random numbers always come from a fixed seed, so a rebuild gives the same model.
 - Two folders have a `parts.py`/`look.py` of the same name. A script puts its own folder first in `sys.path`; keep it that way.
 - Scripts that run inside Blender (`film/*.py` used by `fly.py`) may only use numpy, bpy and what is in `shim/`. Pillow and scikit-image are for the build only.
+- In the C++ of the game a `//` comment in the middle of a line silences everything behind it (it happened twice, once without an error): use `/* */` there.
 - The code is dense on purpose (long lines, short names). Change it in small steps and check with a picture.
 - No real logos, unit badges or names on the jet and pilot. The tanker carries the national markings ("U.S. Air Force", star, flag); the owner decided on 31 December 2026 to leave them for now. Real photos are reference only, never textures.
 - **Keep the documentation up to date** (owner, 31 December 2026). A change is only finished when the text that describes it is right again, in the same commit: this file (commands, tables, open points), the README of the vehicle or part, and the plan of the work in progress (`docs/film2.md`: "Where we are", "To do", the table of the sound, the log). Take out what is no longer true, tick off what is done, and write down what the owner decided.
