@@ -18,7 +18,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | the settings for YouTube are built in; to be done when the cut is approved: `game/test/make_film.py "<name>" --parts 8` films, checks, mixes and writes the file |
 | J Docs | kept up to date with every commit |
 
-**Next step:** what the owner says about `renders/check game/whole film, rough cut 8, small.mp4` and `... full size.mp4` (1920 wide), `... 4K HDR10.mp4` and `... 4K normal colours.mp4` (no high tones in the cockpit, passes that swell, air brakes in the landing). Then the next group of the sound (H2 to H6), one at a time. Meanwhile the points under "To do", Picture.
+**Next step:** what the owner says about `renders/check game/whole film, rough cut 8, small.mp4` and `... full size.mp4` (1920 wide), `... 4K HDR10.mp4`, `... 4K normal colours.mp4`, and better pictures of the same cut: `... finest, 4K HDR10.mp4` and `... partial pictures, 4K HDR10.mp4` (no high tones in the cockpit, passes that swell, air brakes in the landing). Then the next group of the sound (H2 to H6), one at a time. Meanwhile the points under "To do", Picture.
 **Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
 ## To do
@@ -266,3 +266,4 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 14:20, rough cut 7: picture and sound of the owner's remarks about rough cut 4 to 6. Lesson about the exhaust: the light was not the fault but the colour; a look at two real photos settled in minutes what three rounds of turning up lamps had not.
 - 14:55, rough cut 8: the owner's remarks about rough cut 7 (sound at 1:24, high tones in the cockpit, air brakes in the landing).
 - 15:00, rough cut 8 in 4K (3840 x 1608): all four scenes take 4 to 5 minutes, two at a time (66 to 114 s each, 11 GB of graphics memory), 1.3 GB with sound at 79 Mbit/s; MaxCLL 1,000, MaxFALL 148 nits. Every check for YouTube passes. From now on the size stands in the file name.
+- 16:20, the same cut with 8 partial pictures in 4K HDR: 21 minutes of filming (take-off 326 s, refuelling 426, valley 249, landing 273), all checks passed. Seen enlarged: the shock diamonds in the flame (before, Unreal's blur took the flame along with the landscape behind it), no more frayed background along wing and tail; shots that stand still look the same.

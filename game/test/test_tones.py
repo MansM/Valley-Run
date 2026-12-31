@@ -22,4 +22,4 @@ if __name__ == '__main__':
             for a in range(0, max(1, len(y)-X.SR//2), X.SR//2):
                 for hz, d in tones(y[a:a+X.SR]): H[round(hz/50)*50] = max(H.get(round(hz/50)*50, 0), d)
             if H: bad += fly; print(f'{"FAIL " if fly else "     "}{name:12} shot {no:2}, {at:5.1f} s, {s.kind:8} {"in flight" if fly else "on the ground, may whistle"}:  '+', '.join(f'{k} Hz +{v:.0f} dB' for k, v in sorted(H.items(), key=lambda q: -q[1])[:5]))
-    print('No tones in flight.' if not bad else f'{bad} shots in flight with a tone.'); sys.exit(bad > 0)
+    print('No tones in flight.' if not bad else f'{bad} shots in flight with a tone.'); sys.exit(int(bad > 0))

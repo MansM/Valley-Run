@@ -14,4 +14,4 @@ if __name__ == '__main__':
     bad = 0          # 8 %: one partial picture of 8 is 12, fast motion alone gives up to 6
     for n in sys.argv[1:]:
         f = n if n.endswith('.mp4') else next(os.path.join(T, n, q) for q in os.listdir(os.path.join(T, n)) if q.endswith('.mp4')); C = cuts(pictures(f)); b = [(k, v) for k, v in C if .08 < v < .9]; bad += len(b); print(f'{n}: {len(C)} cuts'+(', all clean' if not b else '; TWO SHOTS IN ONE PICTURE: '+', '.join(f'picture {k} ({k/60:.2f} s), {v*100:.0f} % of the old shot' for k, v in b)))
-    sys.exit(bad > 0)
+    sys.exit(int(bad > 0))
