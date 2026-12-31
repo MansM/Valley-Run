@@ -126,7 +126,9 @@ def mix_shot(shot, on):
     where = {'!burner_light': ('engine', sc.jet+NOZZLE*sc.nose), '!contact': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top), '!letgo': ('tanker', sc.jet+SLOT*sc.nose+.6*sc.top)}
     for t, name, g, p in sc.single:
         grp, P = where.get(name, ('mechanics', sc.jet+WHEELS*sc.nose-1.5*sc.top)); 
-        if name == '!click' and K != 'cockpit': continue          # a switch under the pilot's hand
+        if name == '!click':          # a switch under the pilot's hand: the game says 0 or little if one looks from outside
+            if K != 'cockpit' or g < .2: continue
+            g = .9
         if not on[grp] or not shot.sc.t[shot.q[0]]-.1 <= t <= shot.sc.t[shot.q[-1]]+.1: continue
         if K == 'cockpit' or K == 'pod' and grp == 'tanker': te, az, r, k = shot.ts, 0*one, 0*one+3, {'!burner_light': .75, '!contact': .60, '!letgo': .55, '!click': .30}.get(name, .7)
         else: te, r, _ = shot.heard(P); az, _ = shot.angle(P); k = {'!contact': .35, '!letgo': .35, '!burner_light': 1.}.get(name, 1.); k = k*float(np.interp(t, te, (26/np.maximum(r, 12))**.92))*(.12 if K == 'pod' else 1)
