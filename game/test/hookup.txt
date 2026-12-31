@@ -8,6 +8,7 @@
 0 shafts 1
 0 haze .012
 0 expose .95
+0 shutter .6
 # 1 wide, against the sun: the jet waits below the tanker
 14.4 orbit 112 -5 185 106 -4 170  0 -17 -6  19 4.6
 15 film hookup hdr

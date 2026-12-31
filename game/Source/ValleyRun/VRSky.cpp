@@ -24,3 +24,4 @@ void AVRSky::Grade(double K)
 	S.ColorContrast = V(1, 1, 1, 1.16); S.ColorSaturation = V(1, 1, 1, 1.05); S.ColorGainShadows = V(.90, 1.01, 1.13, 1); S.ColorGainMidtones = V(1.03, 1, .96, 1); S.ColorGainHighlights = V(1.09, 1, .86, 1); S.VignetteIntensity = float(.4+.25*K); S.FilmGrainIntensity = float(.12*K);
 }
 void AVRSky::Shafts(double K) { if (!Light) return; UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(Light->GetLightComponent()); C->SetEnableLightShaftBloom(K > 0); C->SetBloomScale(float(.045*K)); C->SetBloomThreshold(1.5f); C->SetBloomTint(FColor(255, 214, 160)); }
+void AVRSky::Shutter(double Part) { if (!Lens) return; FPostProcessSettings& S = Lens->Settings; S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = S.bOverride_MotionBlurTargetFPS = true; S.MotionBlurAmount = float(FMath::Clamp(Part, 0., 1.)); S.MotionBlurMax = 12; S.MotionBlurTargetFPS = 0; }          // 12 % of the width at most; 0 = counted in pictures

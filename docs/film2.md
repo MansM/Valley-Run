@@ -18,7 +18,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | I Recording the whole film | |
 | J Docs | |
 
-**Next step:** what the owner says about rough cut 1; then H (sound and radio; ask before downloading a voice program), G, I.
+**Next step:** what the owner says about `renders/check game/whole film, rough cut 2, engine sound only.mp4`, above all the engine (step H1). Then H2 and so on, one step at a time; G and I after that.
 **Branch:** `second-film`, from `main`, on GitHub since 31 December 2026 (up to the refuelling). Commit locally after every task; push only when the owner asks.
 
 ## What the owner asked for (31 December 2026)
@@ -101,7 +101,22 @@ Sun and sky as parameters of a scene: high day for the tanker, low sun in the va
 `VRFilm`: a table of scenes (start state, task for the AI pilot, light, clouds, tanker, cameras with times). It plays live from the menu ("Watch the film") and is recorded from the same table. Cuts jump in time and place; inside a shot everything is flown.
 
 ### H Sound and radio
-The better cockpit of the first film (`film/sound.py`) for the game; tanker, wind of the boom, contact, disconnect; every sound with a place. Live in stereo or 5.1. For the video the sound is mixed from the game's own list, as `game/test/film.py` does now, into stereo and 5.1. Radio: a free voice program (ask before downloading, check that its licence allows publishing), band 300 to 3,400 Hz, squelch, a little noise.
+**One step at a time** (owner, 31 December 2026: "start by just the F-16's engine"). Every step ends with a preview that holds only the sounds approved so far plus the new one; the next step starts after the owner has listened. Claude cannot listen, only measure (loudness per second, spectrum, timing), so the owner's ear decides.
+| Step | What | Checked with | State |
+|---|---|---|---|
+| H1 Engine | idle, full power, afterburner, its lighting up, whine from the front, roar from behind; inside and outside | spectrum against published measurements: cockpit NATO RTO-EN-HFM-111, outside still to be found | first version in rough cut 2, waiting for the owner |
+| H2 Distance and movement | later and quieter from afar, Doppler effect, tearing sound of a fast pass, lower in slow motion | time of the peak against the closest point in `log.csv` | delay, Doppler and slow motion are in; the tearing sound is made but switched off |
+| H3 Air | wind over the canopy, rush at the cameras under the belly and on the wing, shaking in hard turns, whoosh of the bridge pylons | rises with speed and load as in `log.csv` | made, switched off; the pylons are missing |
+| H4 Mechanics | wheels rolling, gear and doors, touching down, brakes | on the picture where it happens | made, switched off; brakes are missing |
+| H5 Tanker | its four engines, wind round the boom, clunk of contact and of letting go, inside of the operator's compartment | clunk within one picture of the lock | made, switched off |
+| H6 Places | wind over the airfield, echo of the rock walls, river | stays under the engine | made, switched off; the river is missing |
+| H7 Radio | the lines of the script; 300 to 3,400 Hz, squelch, a little noise; only while the cockpit or the operator is in the picture | every line can be understood over the engine | **needs a decision:** voice program (ask before downloading; the licence must allow publishing) or the owner's own recordings |
+| H8 Music | none asked for; films of this kind have a score | | **needs a decision:** none, or music whose licence allows YouTube |
+| H9 Mix | loudness from shot to shot, 5.1 with a place for every sound, stereo made from it | about -14 LUFS, peaks under -1 dB, both versions the same length as the film | |
+| H10 File | AAC 48 kHz, stereo first, 5.1 second, no delay | see task I | |
+| H11 Live | the same sounds live in 5.1 in the game | | after the film |
+
+**How it works:** the game writes down every sound with its strength and pitch while it films (`sound.csv`). `game/sound/mix_film.py <scene>` mixes a scene from that, `log.csv` and the cameras of the script; without `all` only the engine (`ENGINE` in the script is the list of what is approved). `game/sound/join.py` joins scenes into a preview. No sounds of the pilot.
 
 ### I Recording the whole film
 **YouTube** (owner's wish, 31 December 2026; read in YouTube's help pages 1722171 and 7126552): MP4, `moov` at the front, **no edit lists**; AAC-LC, 48 kHz, "Stereo + 5.1", stereo 384 kbit/s and 5.1 512 kbit/s; one file with stereo as the first and 5.1 as the second track, as `film/surround.py` does (YouTube does not say which order it wants). HDR: HEVC 10 bit, BT.2020, PQ, tags for all three, mastering data ST 2086 and MaxCLL/MaxFALL; 4K60 HDR 66 to 85 Mbit/s, SDR 53 to 68. **To change:** the recorder gives about 20 Mbit/s in 4K, so raise its quality; write the mastering data; no edit lists (`-use_editlist 0`, and take away the 1,024 samples the AAC encoder puts in front, or sound comes 21 ms late). Check the finished file for all of this.
@@ -172,4 +187,6 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 11:00: take-off filmed in the new look, 12 shots.
 - 11:10, two corrections by the owner: (1) the glare of the nose lamp was a white ball that hid the nose gear; now a small sharp point. Always enlarge such a detail and put it beside the real film before sending. (2) The glass of the HUD wobbled while its symbols stood still, because the head was shaken by moving it (7 dots a picture). Now shaking turns the view, so both move together (1.2 and 1.4 dots); measured with the take-off seen by the pilot.
 - The AI pilot closed the throttle in the air if `land -` came in the same moment as the start; fixed in `Runway`.
+- 11:35, rough cut 2 after the owner's remarks: the shot between the clouds is out; no more wobbling (the AI pilot corrected too late at high speed: now `RollTo` and `Climb` in `VRJet`, numbers searched in `game/test/test_calm.py`; the same fault was in the roll away from the tanker, and the nose dropped too fast after landing). `test_calm.py <scene>` finds wobbling in a filmed scene: run it on every scene before sending.
+- Speed in the valley: 24 m over the water instead of 60, wide lenses, cameras low, short shots, and the longest exposure (`shutter 1`; before, the smear was cut off at 3 % of the width). At 265 m/s and more the AI pilot hits the ground in the bends.
 - Neighbouring shots showed the jet driving to different sides; the view from the cockpit now stands between them. `game/test/film.py takeoff` uses the recorder too: 105 s instead of 6 minutes.

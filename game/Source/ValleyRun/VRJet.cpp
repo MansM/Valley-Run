@@ -121,7 +121,7 @@ void AVRJet::BeginPlay()
 void AVRJet::Say(const FString& T, double Sec) { Message = T; MessageTime = Sec; UE_LOG(LogTemp, Display, TEXT("VR: %s"), *T); }
 void AVRJet::StartAt(int Start)
 {
-	StartNow = (Start+Starts.Num()) % Starts.Num(); FStart S = Starts[StartNow]; if (S.Tanker) { Tanker->Reset(); const FVector P = Tanker->Behind(StartBack, StartBelow); S.X = P.X; S.Y = P.Y; S.Z = P.Z; S.Heading = Tanker->Heading; S.Speed = AVRTanker::SPEED; } const double Toe = 0; Jet = FJet(); Crashed = false; FuelLb = 6900; GMax = 1; InBurner = false; Tipped = 0; SBrakeOut = false; Down = false; LandI = 0; Pull = 0; Visit = EVisit::None; Enough = false; ChaseNew = true; LookAz = LookEl = 0; (void)Toe;
+	StartNow = (Start+Starts.Num()) % Starts.Num(); FStart S = Starts[StartNow]; if (S.Tanker) { Tanker->Reset(); const FVector P = Tanker->Behind(StartBack, StartBelow); S.X = P.X; S.Y = P.Y; S.Z = P.Z; S.Heading = Tanker->Heading; S.Speed = AVRTanker::SPEED; } const double Toe = 0; Jet = FJet(); Crashed = false; FuelLb = 6900; GMax = 1; InBurner = false; Tipped = 0; SBrakeOut = false; Down = HandOn = false; LandI = 0; Pull = 0; Visit = EVisit::None; Enough = false; ChaseNew = true; LookAz = LookEl = 0; (void)Toe;
 	Jet.P.Mass = 12100;
 	if (S.Speed <= 0)
 	{
@@ -148,7 +148,7 @@ void AVRJet::Input(double Dt)
 		I.Restart = Hit(EKeys::Gamepad_Special_Left, EKeys::R); I.Ahead = Hit(EKeys::Gamepad_RightThumbstick, EKeys::C); I.Next = Hit(EKeys::Gamepad_DPad_Right, EKeys::N); float Mx, My; C->GetInputMouseDelta(Mx, My); LookAz = FMath::Clamp(LookAz+Mx*2.2, -165., 165.); LookEl = FMath::Clamp(LookEl+My*1.8, -60., 85.);
 		In = I;
 	}
-	if (Task == ETask::Route && !Crashed) Pilot(I); else if (Task == ETask::Join && !Crashed) Join(I, Dt); else if (Task != ETask::None && !Crashed) Runway(I);
+	if (Task == ETask::Route && !Crashed) Pilot(I); else if (Task == ETask::Join && !Crashed) Join(I, Dt); else if (Task == ETask::Climb && !Crashed) Climb(I, Dt); else if (Task != ETask::None && !Crashed) Runway(I);
 	if (I.View) Outside(!Outer);  if (I.Restart) { StartAt(StartNow); return; } if (Crashed) return;
 	// throttle: stays where it is left. At full power without afterburner (.77) is a step: let the trigger go and pull it again to tip the grip and slide across
 	const bool Right = I.Up > .15; auto Buzz = [&](float Str, float Sec) { if (C) C->PlayDynamicForceFeedback(Str, Sec, true, true, true, true); };
@@ -179,6 +179,17 @@ void AVRJet::Pilot(FPlayInput& I)
 	I.Roll = FMath::Clamp(Err/38-Jet.O.P*.0065, -1., 1.); const double Load = FMath::Abs(Err) > 50 ? FMath::Min(Nz, 1.5) : Nz; I.Pitch = FMath::Clamp(Load > 1 ? (Load-1)/8 : (Load-1)/4, -1., 1.); if (AutoSpeed > 0) ScriptThrottle = FMath::Clamp(.55+.03*(AutoSpeed-V.Size())+.035*FMath::Max(0., Jet.O.G-1), 0., 1.);
 }
 
+// a calm hand: rolls in one movement and stops. The wanted bank itself moves smoothly (never faster than Fast, deg/s) and the stick follows it. The same calculation as Hand in game/test/test_calm.py, where the numbers were searched
+double AVRJet::RollTo(double Want, double Fast, double Dt)
+{
+	const FJetOut& O = Jet.O; if (!HandOn) { HandOn = true; HandAt = O.Bank; HandRate = O.P; } const double E = Want-HandAt, Go = FMath::Sign(E)*FMath::Min3(Fast, FMath::Sqrt(160*FMath::Abs(E)), 2.4*FMath::Abs(E)); HandRate += FMath::Clamp(Go-HandRate, -220*Dt, 220*Dt); HandAt += HandRate*Dt; return FMath::Clamp(HandRate/360+(HandAt-O.Bank)*.012+(HandRate-O.P)*.0012, -1., 1.);
+}
+// wings level, up at ClimbTo degrees, full afterburner: out of the valley
+void AVRJet::Climb(FPlayInput& I, double Dt)
+{
+	const FJetOut& O = Jet.O; const double N = FMath::Cos(FMath::DegreesToRadians(O.Climb))/FMath::Max(.5, FMath::Cos(FMath::DegreesToRadians(O.Bank)))+FMath::Clamp((ClimbTo-O.Climb)*.22, -.6, 2.6); ScriptThrottle = 1; I.Roll = RollTo(0, 90, Dt); I.Pitch = FMath::Clamp(N > 1 ? (N-1)/8 : (N-1)/4, -1., 1.);
+}
+
 // takes off, or lands and stops: the test pilot of game/test/test_gear.py on the runway of the game
 void AVRJet::Runway(FPlayInput& I)
 {
@@ -187,7 +198,7 @@ void AVRJet::Runway(FPlayInput& I)
 	I.Brake = false; I.Yaw = 0;
 	if (Task == ETask::TakeOff) { ScriptThrottle = 1; if (OnGround) I.Yaw = Steer(.25); I.Pitch = Kt < 140 ? 0 : Lim((11-O.Pitch)*.25-.10*O.Q); I.Roll = Level(0); if (High > 15 && Jet.G.Lever > .5) Jet.G.Lever = 0; return; }
 	if (OnGround && !Down && High < 5) { Down = true; /* right after a start in the air OnGround can still be the old one */ TouchPitch = O.Pitch; }
-	if (Down) { ScriptThrottle = 0; const bool Slow = Kt < 120; I.Brake = Slow && V > .5; I.Pitch = Slow ? 0 : Lim((FMath::Min(12., TouchPitch+FMath::Max(0., 145-Kt)*.12)-O.Pitch)*.2-.1*O.Q); I.Roll = Level(0); I.Yaw = Steer(.25); return; }
+	if (Down) { ScriptThrottle = 0; const bool Slow = Kt < 120; const double Dt = GetWorld()->GetDeltaSeconds(); NoseAt = Slow ? FMath::Max(-2., NoseAt-3.5*Dt) : O.Pitch; I.Brake = Slow && NoseAt < 0 && V > .5; I.Pitch = Slow ? (NoseAt > -2 ? Lim((NoseAt-O.Pitch)*.2-.1*(O.Q+3.5)) : 0) : /* below 120 knots the nose comes down slowly, then it brakes */ Lim((FMath::Min(12., TouchPitch+FMath::Max(0., 145-Kt)*.12)-O.Pitch)*.2-.1*O.Q); I.Roll = Level(0); I.Yaw = Steer(.25); return; }
 	const bool Flare = High < 20; const double Go = -RwL/2+300-A, Path = Flare ? -FMath::RadiansToDegrees(FMath::Atan((.7+High*.17)/V)) : -3+Lim(.06*(Go*FMath::Tan(FMath::DegreesToRadians(3.))-High), -1.5, 1.5), Bk = Flare ? 0 : Lim(-.10*B+.6*Track*1., -15, 15); LandI = Lim(LandI+(O.Alpha-11)*.0012, -.25, .35);
 	I.Pitch = Lim((Path-O.Climb)*.16-.02*O.Q); I.Roll = Level(Bk); ScriptThrottle = Flare ? FMath::Max(0., .20*(High/20)) : Lim(.22+LandI+.06*(O.Alpha-11), 0, .77);
 }
@@ -201,7 +212,7 @@ void AVRJet::Join(FPlayInput& I, double Dt)
 	const FVector Con = Tanker->Spot(-26.14, 0, -7.02), Pre = Tanker->Spot(-39.34, 0, -14.64); const double Way = (Con-Pre).Size(), Pace = .33; if (Visit == EVisit::None) { Visit = EVisit::Join; VisitTime = VisitSum = 0; VisitLever = Lever; VisitBias = FVector2D::ZeroVector; } VisitTime += Dt; const double T = VisitTime;
 	FVector Goal = Pre; double Moves = 0, Fast = 1.5; switch (Visit) { case EVisit::Join: Goal = Pre+FVector(-6, 0, -2); Fast = 28; break; case EVisit::In: Goal = Pre+(Con-Pre)*FMath::Min(1., T*Pace/Way)+FVector(0, .55*Smooth(14, 22, T)*(1-Smooth(34, 44, T)), 0); Moves = T*Pace < Way ? Pace*.87 : 0; Fast = 1; break; case EVisit::Hold: Goal = Con; Fast = .33; break; case EVisit::Back: Goal = Pre+FVector(-12, 0, -6); Fast = 2.5; break; default: break; }
 	const FVector E = Goal-Rel; const double Dist = E.Size(); EVisit Next = Visit; if (Visit == EVisit::Join && Dist < 3) Next = EVisit::Pre; else if (Visit == EVisit::Pre && T > 12 && Dist < 1) Next = EVisit::In; else if (Visit == EVisit::In && (Con-Rel).Size() < .35 && Vel.Size() < .25) Next = EVisit::Hold; else if (Visit == EVisit::Hold && Enough) Next = EVisit::Back; else if (Visit == EVisit::Back && Rel.X < Pre.X-4) Next = EVisit::Away;
-	if (Visit == EVisit::Away) { I.Pitch = T > 1.1 ? .25 : 0; I.Roll = T < 5 ? Lim((75-O.Bank)/38-O.P*.0065, -1, 1) : 0; ScriptThrottle = .6; return; }
+	if (Visit == EVisit::Away) { I.Pitch = T > 1.1 ? .25 : 0; I.Roll = RollTo(75, 80, Dt); ScriptThrottle = .6; return; }
 	const double Near = Lim(1-Dist/40, 0, 1), Most = .4+4*(1-Near), Vf = Moves+FMath::Sign(E.X)*FMath::Min3(Fast, .22*FMath::Abs(E.X), FMath::Sqrt(.7*FMath::Abs(E.X))), Dv = Vf-Vel.X; const double Vs[2] = {Lim(.55*E.Y, -Most, Most), Lim(.55*E.Z, -Most, Most)};
 	VisitBias.X = Lim(VisitBias.X+Near*.1*E.Y*Dt, -.5, .5); VisitBias.Y = Lim(VisitBias.Y+Near*.1*E.Z*Dt, -.5, .5); const double G0 = 9.80665, As = Lim(1.3*(Vs[0]-Vel.Y)+VisitBias.X, -5, 5), Au = Lim(1.3*(Vs[1]-Vel.Z)+VisitBias.Y, -4, 6), Load = VR::Hypot(As, G0+Au)/G0, Want = FMath::RadiansToDegrees(FMath::Atan2(As, G0+Au));
 	if (FMath::Abs(Dv) < 3) VisitSum = Lim(VisitSum+.006*Dv*Dt, -.3, .3); I.Pitch = Lim(Load > 1 ? (Load-1)/8 : (Load-1)/4, -1, 1); I.Roll = Lim((Want-O.Bank)*.045-O.P*.009, -1, 1); I.Yaw = 0; ScriptThrottle = Lim(VisitLever+VisitSum+.12*Dv, 0, .77);

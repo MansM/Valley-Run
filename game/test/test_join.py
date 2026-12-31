@@ -1,7 +1,7 @@
 """The AI pilot behind the tanker, outside Unreal: joins from 1 km, waits before contact, moves in, holds, drops back and rolls away. python game/test/test_join.py
 Join.fly() is the same calculation as AVRJet::Join() in the game; try changes here first (2 seconds)."""
 import math, os, sys, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gear import Plane, CGY, rot, DT
+from gear import Plane, CGY, rot, DT; from test_calm import Hand
 V, Z, G0 = 198., 3962.4, 9.80665; REC = np.array((0, -.99-CGY, .73)); lim = lambda x, a, b: max(a, min(b, x))
 PRE, CON = np.array((-39.3, 0, -14.6)), np.array((-26.14, 0, -7.02))          # where the receptacle belongs, from the middle of the tanker: forwards, right, up; before contact and in contact (kc135_tanker_data.json)
 class Join:
@@ -18,12 +18,12 @@ def smoothstep(x, a, b): x = lim((x-a)/(b-a), 0, 1); return x*x*(3-2*x)
 def smooth(rng, n, sec): x = rng.normal(0, 1, n+4000); k = np.hanning(int(sec*60)); y = np.convolve(x, k/np.sqrt((k*k).sum()), 'same'); return y[2000:2000+n]
 def run(gust=.35, seed=4):
     """the whole visit; times in seconds: 0 join, 12 s before contact, then forwards a foot a second (half a metre to the side on the way, and back: nobody is quite in line at first), contact, hold 60 s, back, away"""
-    j = Plane().air(V, Z-60, 0.); j.S.pos[1] = -1000.; n = 280*60; r = np.random.default_rng(seed); gr, gu = gust*smooth(r, n, .8), gust*smooth(r, n, .6); J = Join(j.throttle); rows = []; phase, since, ty = 'join', 0., 0.
+    j = Plane().air(V, Z-60, 0.); j.S.pos[1] = -1000.; n = 280*60; r = np.random.default_rng(seed); gr, gu = gust*smooth(r, n, .8), gust*smooth(r, n, .6); J = Join(j.throttle); hand = Hand(0.); rows = []; phase, since, ty = 'join', 0., 0.
     for i in range(n):
         t = i/60; ty = V*t; R = rot(j.S.quat); c = np.array(j.S.pos)+R@REC; rel = np.array((c[1]-ty, c[0], c[2]-Z)); w = R@np.array((j.S.vel[1], j.S.vel[0], -j.S.vel[2])); vel = np.array((w[1]-V, w[0], w[2])); o = j.O
         goal, fast = {'join': (PRE+(-6, 0, -2), 28.), 'pre': (PRE, 1.5), 'in': (PRE+(CON-PRE)*min(1, since*.33/np.linalg.norm(CON-PRE))+(0, .55*smoothstep(since, 14, 22)*(1-smoothstep(since, 34, 44)), 0), 1.), 'hold': (CON, .33), 'back': (PRE+(-12, 0, -6), 2.5), 'away': (PRE, 1.)}[phase]; d = np.linalg.norm(goal-rel); since += 1/60
         nxt = {'join': 'pre' if d < 3 else None, 'pre': 'in' if since > 12 and d < 1. else None, 'in': 'hold' if np.linalg.norm(CON-rel) < .35 and np.linalg.norm(vel) < .25 else None, 'hold': 'back' if since > 60 else None, 'back': 'away' if rel[0] < PRE[0]-4 else None}.get(phase)
-        moves = .33 if phase == 'in' and since*.33 < np.linalg.norm(CON-PRE) else 0.; c = J.fly(goal, moves*.87, fast, rel, vel, o.bank, o.p, 1/60) if phase != 'away' else (.25 if since > 1.1 else 0., lim((75-o.bank)/38-o.p*.0065, -1, 1) if since < 5 else 0., .60)
+        moves = .33 if phase == 'in' and since*.33 < np.linalg.norm(CON-PRE) else 0.; c = J.fly(goal, moves*.87, fast, rel, vel, o.bank, o.p, 1/60) if phase != 'away' else (.25 if since > 1.1 else 0., hand.roll(75, o.bank, o.p, 1/60, 80), .60)
         rows.append((t, *rel, *vel, o.bank, o.pitch, o.g, c[0], c[1], c[2], o.speed, 'join pre in hold back away'.split().index(phase), d))
         if nxt: phase, since = nxt, 0.
         if phase == 'away' and since > 7: break

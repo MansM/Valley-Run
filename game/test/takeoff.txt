@@ -1,5 +1,6 @@
 # written by game/test/make_scenes.py
 0 hud 0
+0 shutter .6
 0 start 0
 0 sun 214 7.5
 0 grade 1
@@ -30,13 +31,8 @@
 22.6 outside 50
 22.6 cam 16 3 1900
 26.4 pause -
-26.5 place 0 -2000 3300 60 235 0
 26.5 sun 255 7
 26.5 haze .012
-26.5 outside 38
-26.5 cam 152 -7 2100
-28.5 resume -
-31.7 pause -
 31.8 behind 330 52
 31.8 join -
 31.8 outside 27

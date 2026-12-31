@@ -22,7 +22,7 @@ def landing(brake=1., grip=1., off=0.):
         if s.G.wow and M['down'] is None: M['down'] = (t, s.S.pos[1], v, o.pitch, max(s.G.sink))
         if M['down']:
             if v < .6: return None
-            slow = v*KT < 120; s.G.toe[:] = (brake, brake) if slow else (0, 0); return (clip((min(12., M['down'][3]+max(0., 145-v*KT)*.12)-o.pitch)*.2-.1*o.q) if not slow else 0., level(s), turn(.25), 0.)
+            slow = v*KT < 120; M['nose'] = max(-2., M.get('nose', o.pitch)-3.5/60) if slow else o.pitch; s.G.toe[:] = (brake, brake) if slow and M['nose'] < 0 else (0, 0); return (clip((min(12., M['down'][3]+max(0., 145-v*KT)*.12)-o.pitch)*.2-.1*o.q) if not slow else clip((M['nose']-o.pitch)*.2-.1*(o.q+3.5)) if M['nose'] > -2 else 0., level(s), turn(.25), 0.)
         flare = h < 15; path = -3. if not flare else -math.degrees(math.atan((.8+h*.22)/v)); want = clip(-.10*x-.6*(-o.heading)*1., -15, 15) if not flare else 0.          # bank towards the line, in the flare wings level
         M['I'] = clip(M['I']+(o.alpha-11.)*.0012, -.25, .35); th = clip(.22+M['I']+.06*(o.alpha-11), 0, .77) if not flare else max(0., .20*(h/15)); return (clip((path-o.climb)*.16-.02*o.q), level(s, want), 0., th)
     r = p.fly(110, f); return dict(down=M['down'], stop=r['y'][-1]-(M['down'][1] if M['down'] else 0), side=abs(r['x'][r['wow'] > 0]).max(initial=0), end=true(p), alpha=r['alpha'][(r['t'] > 8) & (r['z'] > 30)].mean(), v=r['speed'][(r['t'] > 8) & (r['z'] > 30)].mean()*KT, bounce=int((np.diff(r['wow']) < 0).sum()), g=r['g'].max(), top=r['pitch'][r['wow'] > 0].max(initial=0), stroke=max(r['stroke_l'].max(), r['stroke_r'].max()))

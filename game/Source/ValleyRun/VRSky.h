@@ -16,6 +16,7 @@ public:
 	void Expose(double Bias);                                      // brighter or darker than the automatic exposure wants, in stops
 	void Grade(double K);                                          // colours of the film: 0 = as in the game, 1 = warm lights, cool shadows, more contrast
 	void Shafts(double K);                                         // glow that the low sun throws past edges, 0 = none
+	void Shutter(double Part);                                     // how long each picture is exposed, as a part of the time between two pictures: .5 = as usual in films (180 degrees), 1 = as long as possible; more smear, more speed
 private:
 	UPROPERTY() TObjectPtr<class ADirectionalLight> Light; UPROPERTY() TObjectPtr<class APostProcessVolume> Lens; UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
 };
