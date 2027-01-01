@@ -10,6 +10,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -19,19 +20,24 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
 #include "UnrealClient.h"
 #include "VRJet.h"
+#include "VRLand.h"
 #include "VRRecorder.h"
 #include "VRSky.h"
 #include "VRSound.h"
 #include "VRTanker.h"
 
+/* all graphics settings of Unreal at once: 3 as in the game, 4 for films. Unreal writes them down when it ends and starts with them the next time: on 1 January 2027 every flight after a film ran with those of the film, a third slower. So tests begin and end with 3 */
+void AVRMode::Quality(int K) { if (APlayerController* Pc = GetWorld()->GetFirstPlayerController()) for (const TCHAR* Q : {TEXT("AntiAliasing"), TEXT("Shadow"), TEXT("GlobalIllumination"), TEXT("Reflection"), TEXT("PostProcess"), TEXT("Effects"), TEXT("Foliage"), TEXT("Shading"), TEXT("Landscape"), TEXT("ViewDistance"), TEXT("Texture")}) Pc->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality %d"), Q, K)); }
 AVRMode::AVRMode() { DefaultPawnClass = AVRJet::StaticClass(); HUDClass = AVRHud::StaticClass(); PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.bTickEvenWhenPaused = true; }
 void AVRMode::BeginPlay()
 {
 	Super::BeginPlay(); FString F; if (!FParse::Value(FCommandLine::Get(), TEXT("VRTest="), F)) return; FString T; if (!FFileHelper::LoadFileToString(T, *F)) { UE_LOG(LogTemp, Error, TEXT("VR: no test script %s"), *F); return; }
 	TArray<FString> L; T.ParseIntoArrayLines(L); for (const FString& S : L) { FString A = S; int C; if (A.FindChar('#', C)) A.LeftInline(C); TArray<FString> W; A.ParseIntoArrayWS(W); if (W.Num() < 2) continue; FLine Q; Q.T = FCString::Atod(*W[0]); Q.What = W[1]; for (int I = 2; I < W.Num(); I++) Q.V.Add(W[I]); Script.Add(Q); }
-	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("sink,t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms,tank_x,tank_y,tank_z,tank_heading,tank_bank,visit,boom,down,side,out,gap,fuel\n");
+	Script.StableSort([](const FLine& A, const FLine& B) { return A.T < B.T; }); Out = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Test")/FPaths::GetBaseFilename(F)); IFileManager::Get().MakeDirectory(*Out, true); Testing = true; Hold = 40; Log = TEXT("sink,t,x,y,z,speed,mach,pitch,bank,alpha,g,q,p,vz,heading,power,burner,nozzle,lever,gear_n,gear_l,gear_r,droop,sbrake,load_n,load_l,load_r,agl,wow,crashed,ms,tank_x,tank_y,tank_z,tank_heading,tank_bank,visit,boom,down,side,out,gap,fuel,ms_game,ms_draw,ms_rhi,ms_gpu\n");
 }
 void AVRMode::Do(const FLine& L, AVRJet* J)
 {
@@ -52,8 +58,13 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	else if (W == TEXT("heat")) J->HeatMost = V(0); else if (W == TEXT("nozzle")) J->NozzleLight = V(0); else if (W == TEXT("smoke")) J->Smoke = V(0); else if (W == TEXT("spray")) J->Spray = V(0); else if (W == TEXT("humid")) J->Humid = V(0); else if (W == TEXT("swift")) J->Swift = V(0); else if (W == TEXT("puff")) { if (V(0) > 1) J->Jet.G.Spin[1] = J->Jet.G.Spin[2] = 0; else J->SprayLeft = .55; }
 	else if (W == TEXT("cabin")) { TInlineComponentArray<UPointLightComponent*> A(J); for (UPointLightComponent* L : A) if (L->GetName().StartsWith(TEXT("Cockpit daylight"))) L->SetIntensity(float(.55*V(0))); }
 	else if ((W == TEXT("inside") || W == TEXT("outside"))) { FLine Q; Q.T = 0; Q.What = TEXT("eye"); Do(Q, J); J->Outside(W == TEXT("outside")); J->CamAz = J->CamEl = 0; if (V(0) > 0) { Q.What = TEXT("fov"); Q.V.Add(L.V[0]); Do(Q, J); } }
+	else if (W == TEXT("off") && L.V.Num())          /* switches something off, to measure what it costs: tanker | forest | sound | actor <part of its name> */
+	{
+		for (TActorIterator<AActor> A(GetWorld()); A; ++A) { const FString N = A->GetClass()->GetName(); const bool It = L.V[0] == TEXT("tanker") ? *A == J->Tanker : L.V[0] == TEXT("forest") ? *A == J->Land : L.V[0] == TEXT("actor") && L.V.Num() > 1 && (A->GetName()+N).Contains(L.V[1]); if (It) { A->SetActorHiddenInGame(true); A->SetActorTickEnabled(false); UE_LOG(LogTemp, Display, TEXT("VR: off, %s"), *A->GetName()); } }
+		if (L.V[0] == TEXT("sound") && J->Sound) J->Sound->SetComponentTickEnabled(false);
+	}
 	else if (W == TEXT("console")) { if (APlayerController* Pc = GetWorld()->GetFirstPlayerController()) Pc->ConsoleCommand(FString::Join(L.V, TEXT(" "))); }
-	else if (W == TEXT("finest")) { /* for films: every setting one step above the game's, and all dots calculated; by itself Unreal calculates a 4K picture at half the size and enlarges it */ if (APlayerController* Pc = GetWorld()->GetFirstPlayerController()) { Pc->ConsoleCommand(TEXT("r.ScreenPercentage 100")); for (const TCHAR* Q : {TEXT("AntiAliasing"), TEXT("Shadow"), TEXT("GlobalIllumination"), TEXT("Reflection"), TEXT("PostProcess"), TEXT("Effects"), TEXT("Foliage"), TEXT("Shading"), TEXT("Landscape"), TEXT("ViewDistance"), TEXT("Texture")}) Pc->ConsoleCommand(FString::Printf(TEXT("sg.%sQuality 4"), Q)); } } else if (W == TEXT("shake")) Shake = V(0); else if (W == TEXT("slow")) { SlowK = V(0); Pace(J); } else if (W == TEXT("parts")) { Wanted = 1 << FMath::Clamp(FMath::RoundToInt(FMath::Log2(FMath::Max(1., V(0)))), 0, 4); }
+	else if (W == TEXT("finest")) { /* for films: every setting one step above the game's, and all dots calculated; by itself Unreal calculates a 4K picture at half the size and enlarges it */ if (APlayerController* Pc = GetWorld()->GetFirstPlayerController()) { Pc->ConsoleCommand(TEXT("r.ScreenPercentage 100")); Quality(4); } } else if (W == TEXT("shake")) Shake = V(0); else if (W == TEXT("slow")) { SlowK = V(0); Pace(J); } else if (W == TEXT("parts")) { Wanted = 1 << FMath::Clamp(FMath::RoundToInt(FMath::Log2(FMath::Max(1., V(0)))), 0, 4); }
 	else if ((W == TEXT("pause") || W == TEXT("resume")) && Recorder && Recorder->Running()) { Recorder->Paused = W == TEXT("pause"); Filming = !Recorder->Paused; Pace(J); }
 	else if (W == TEXT("grade") && J->Sky) J->Sky->Grade(V(0)); else if (W == TEXT("shafts") && J->Sky) J->Sky->Shafts(V(0)); else if (W == TEXT("shutter") && J->Sky) { Open = FMath::Clamp(V(0), 0., 1.); Shut = true; Pace(J); }
 	else if (W == TEXT("focus") && Free) { FPostProcessSettings& S = Free->GetCameraComponent()->PostProcessSettings; const bool On = V(0) > 0; S.bOverride_DepthOfFieldFocalDistance = S.bOverride_DepthOfFieldFstop = On; S.DepthOfFieldFocalDistance = float(V(0)*100); S.DepthOfFieldFstop = float(V(1)); }
@@ -81,7 +92,7 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	}
 	else if (W == TEXT("hide") && L.V.Num()) { if (FJetPart* P = J->Parts.Find(FString::Join(L.V, TEXT(" ")))) P->Get()->SetVisibility(false); }
 	else if (W == TEXT("sheet") && L.V.Num()) { UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Hud, Out, L.V[0]+TEXT("_hud.png")); UKismetRenderingLibrary::ExportRenderTarget(this, J->Live->Panel, Out, L.V[0]+TEXT("_panel.png")); }
-	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { if (Recorder) Recorder->End(); FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); FFileHelper::SaveStringToFile(Scene, *(Out/TEXT("scene.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
+	else if (W == TEXT("shot") && L.V.Num()) FScreenshotRequest::RequestScreenshot(Out/L.V[0]+TEXT(".png"), false, false); else if (W == TEXT("quit")) { Quality(3); if (Recorder) Recorder->End(); FFileHelper::SaveStringToFile(Log, *(Out/TEXT("log.csv"))); FFileHelper::SaveStringToFile(Scene, *(Out/TEXT("scene.csv"))); if (J->Sound) FFileHelper::SaveStringToFile(J->Sound->Score, *(Out/TEXT("sound.csv"))); UKismetSystemLibrary::QuitGame(GetWorld(), nullptr, EQuitPreference::Quit, false); }
 }
 // ---- menu: where to start; also the pause
 void AVRMode::OpenMenu(AVRJet* J, bool b)
@@ -137,14 +148,14 @@ void AVRMode::Tick(float Dt)
 {
 	Super::Tick(Dt); APlayerController* C = GetWorld()->GetFirstPlayerController(); AVRJet* J = C ? Cast<AVRJet>(C->GetPawn()) : nullptr; if (!J) return;
 	FVRSticks& Hw = FVRSticks::Get(); if (!Testing || Hw.Fake) Hw.Poll(); if (!Testing) { MenuKeys(J, C); return; }
-	J->Scripted = true; if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
+	J->Scripted = true; if (Hold == 40) Quality(3); if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
 	if (Parts > 1) Part = (Part+1) % Parts; const bool All = Part == 0; Whole[GFrameCounter % 4] = All;          /* a whole picture of the film, not a part in between */
 	Since += Dt; Time = From+Span*(All ? 1. : double(Part)/Parts);          /* the clock of the script runs one picture behind the aircraft; partial pictures share the time between two whole ones, so everything happens in the same picture as without them */
 	while (All && Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J); if (Hw.Fake && Hw.Setting) Hw.Setup(Time, false, false, false); if (All) { From = Time; Span = Since; Since = 0; } if (Recorder) Recorder->Closed = Parts > 1 && Part >= Used(); Times[GFrameCounter % 4] = Time; Filmed[GFrameCounter % 4] = Filming; if (HeldFrame == GFrameCounter) NoteAircraft(J); /* the jet had its turn before, and the script may have put it elsewhere */
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
 	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); } if (Filming && All && J->Sound) J->Sound->Write(Time); else if (!Filming && Record.IsEmpty() && J->Sound) J->Sound->Forget(); if (!All) return;
 	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos(), Tk = J->Tanker ? J->Tanker->Pos : FVector::ZeroVector;
-	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%d,%d,%.2f,%.2f,%.3f,%.3f,%.0f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000, Tk.X, Tk.Y, Tk.Z, J->Tanker ? J->Tanker->Heading : 0., J->Tanker ? J->Tanker->Bank : 0., int(J->Visit), J->Tanker ? int(J->Tanker->Boom) : 0, J->Tanker ? J->Tanker->Down : 0., J->Tanker ? J->Tanker->Side : 0., J->Tanker ? J->Tanker->Out : 0., J->Tanker ? FVector::Dist(J->Tanker->Nozzle(), J->Receptacle()) : 0., J->FuelLb);
+	Log += FString::Printf(TEXT("%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.0f,%.0f,%.0f,%.3f,%.0f,%d,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%d,%d,%.2f,%.2f,%.3f,%.3f,%.0f,%.2f,%.2f,%.2f,%.2f\n"), FMath::Max(G.Sink[1], G.Sink[2]), Time, P.X, P.Y, P.Z, J->Jet.Speed(), O.Mach, O.Pitch, O.Bank, O.Alpha, O.G, O.Q, O.P, O.Vz, O.Heading, O.Power, O.Burner, O.Nozzle, J->Lever, G.Down[0], G.Down[1], G.Down[2], G.Droop, G.SBrake, G.Load[0], G.Load[1], G.Load[2], J->AglM, G.Wow, J->Crashed ? 1 : 0, Real*1000, Tk.X, Tk.Y, Tk.Z, J->Tanker ? J->Tanker->Heading : 0., J->Tanker ? J->Tanker->Bank : 0., int(J->Visit), J->Tanker ? int(J->Tanker->Boom) : 0, J->Tanker ? J->Tanker->Down : 0., J->Tanker ? J->Tanker->Side : 0., J->Tanker ? J->Tanker->Out : 0., J->Tanker ? FVector::Dist(J->Tanker->Nozzle(), J->Receptacle()) : 0., J->FuelLb, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));          /* the last four: what the picture cost the game, the drawing, the driver and the graphics card */
 }
 
 void AVRHud::DrawHUD()
