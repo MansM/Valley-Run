@@ -48,8 +48,8 @@ def run(G, sec=900):
         time.sleep(1)
     sys.exit('takes too long')
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).copy()
-def radio(x, seed=1, static=False):
-    """an aircraft radio: 300 to 3,400 Hz, everything about equally loud, slightly overdriven. static: as it was until 1 January 2027, with hiss, a click when the key is pressed and a burst of noise when it is let go; the owner does not want that"""
+def radio(x, seed=1, static=True):
+    """an aircraft radio: 300 to 3,400 Hz, everything about equally loud, slightly overdriven. static: with hiss, a click when the key is pressed and a burst of noise when it is let go. The owner wants it (test 18, 1 January 2027: "18b"), although static is unwanted everywhere else"""
     r = np.random.default_rng(seed); band = lambda y, lo, hi: np.fft.irfft(np.fft.rfft(y)*(lambda q: 1/(1+(lo/np.maximum(q, 1))**8)/(1+(q/hi)**10))(np.fft.rfftfreq(len(y), 1/SR)), len(y)); a, b = int(.10*SR), int(.16*SR); x = np.r_[np.zeros(a), x, np.zeros(b)]; y = band(x, 320, 3300); e = np.sqrt(np.convolve(y**2, np.ones(1200)/1200, 'same')); y = y/(e+.12*e.max())**.62; y /= np.percentile(np.abs(y), 99.5)
     if not static: y = band(np.tanh(1.05*y), 300, 3400); f = int(.03*SR); y = .62*y/np.abs(y).max(); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return y.astype(np.float32)
     y = band(np.tanh(1.7*y), 300, 3500); n = band(r.normal(0, 1, len(y)), 350, 3000); n /= n.std(); g = np.full(len(y), .018); g[-int(.13*SR):] = .11; g[:int(.012*SR)] = .10; y = .62*y/np.abs(y).max()+n*g; f = int(.004*SR); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return y.astype(np.float32)
@@ -106,7 +106,7 @@ def again():
             if abs(n-len(old)) > 5: continue
             y = radio(x, static=True); m = min(len(y), len(old)); like = float((y[:m]*old[:m]).sum()/np.sqrt((y[:m]**2).sum()*(old[:m]**2).sum()+1e-9)); best = max(best or (-1,), (like, g, len(x)), key=lambda q: q[0]); X = x if best[1] == g else X
         if not best or best[0] < .8: print('LOOK', name, 'take not found', best); continue
-        y = radio(X); wavfile.write(f, SR, (y*32767).astype(np.int16)); print(f'ok   {name:11} like the old one {best[0]:.2f}, {os.path.basename(best[1])}')
+        y = radio(X, static='clean' not in sys.argv); wavfile.write(f, SR, (y*32767).astype(np.int16)); print(f'ok   {name:11} like the old one {best[0]:.2f}, {os.path.basename(best[1])}')
 def check():
     """does Whisper still understand the calls in the finished mix (Saved/Test/mix stereo.wav, made by mixer.py film), with everything else under them?"""
     from scipy.io import wavfile

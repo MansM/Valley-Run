@@ -52,7 +52,7 @@ def one(a):
 if __name__=='__main__':
     from concurrent.futures import ProcessPoolExecutor
     RH=float(sys.argv[1]) if len(sys.argv)>1 else .6
-    cc.shared(HERE+'/air.c',HERE+'/cache/air')          # once, before several processes want it
+    cc.shared(HERE+'/cloud.c',HERE+'/cache/cloud'); cc.shared(HERE+'/air.c',HERE+'/cache/air')          # once, before several processes want it
     with ProcessPoolExecutor(4) as ex: R=list(ex.map(one,[(g,RH) for g in LOADS]))
     os.makedirs(OUT,exist_ok=True); np.savez_compressed(OUT+'/grid.npz',W=np.array([r[0] for r in R]),tip=np.array([r[1] for r in R]),g=LOADS,X=X,Y=Y,Z=Z,RH=RH)
     for g,r in zip(LOADS,R): n=[next((k for k,w in zip(*trail(r[1],float(s),V,T,P0,RH)) if w<.1),.6)*2 for s in (1,5,15,40,80,150)]; print('%.0f g: cloud of %.1f m3, most water %.1f g/m3, coldest %.0f C; tip vortex %.0f m2/s, trail thick (m) after 1, 5, 15, 40, 80, 150 m:'%(g,(r[0]>.2).sum()*h**3*2,r[0].max(),r[2],r[1]),' '.join('%.2f'%v for v in n))
