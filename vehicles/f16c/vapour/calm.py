@@ -13,12 +13,14 @@ def pictures(d,a,b):
 def cloud(scene,a,b):
     import types; [sys.modules.setdefault(m,types.ModuleType(m)) for m in ('bpy','openvdb','mathutils')]; sys.modules['mathutils'].Vector=sys.modules['mathutils'].Matrix=None          # only the calculation is needed, not Blender
     sys.argv=['film.py','--',scene,str(a),str(b)]; s=open(HERE+'/film.py',encoding='utf-8').read(); ns={'__file__':HERE+'/film.py'}; exec(compile(s[:s.index('bpy.ops.wm.open_mainfile')],'film.py','exec'),ns); see=lambda W,ax,h:1-np.exp(-1.5*W.sum(ax)*h)
-    j=int(np.searchsorted(ns['y'],-7.4))          # without the trails
+    global ns_h; ns_h=ns['Hx'],ns['Hy'],ns['Hz']; j=int(np.searchsorted(ns['y'],-7.4))          # without the trails
     def one(p): W=ns['cloud'](ns['film'][p]); return see(W[:,j:],1,ns['Hy']),see(W[:,j:],2,ns['Hz']),None
     with Pool(5) as p: Q=list(p.map(one,range(a,b+1)))
     return np.stack([q[0] for q in Q]),np.stack([q[1] for q in Q]),Q
 if __name__=='__main__':
-    say=lambda n,A:print('%-44s changes 4-25 times a second by %4.1f %%, faster by %4.1f %%, slower by %4.1f %%'%((n,)+flashing(A)))
-    if sys.argv[1]=='cloud': r,o,Q=cloud(sys.argv[2],int(sys.argv[3]),int(sys.argv[4])); say('from behind',r); say('from above',o)
+    from scipy.ndimage import gaussian_filter as soft
+    spots=lambda A,s:np.stack([soft(q,s) for q in A])          # seen in spots of about 40 cm: that is what flashes; finer things stream
+    say=lambda n,A,s=10:print('%-44s LARGE SPOTS 4-25 times a second %4.1f %% (owner: 3.3 to 4.9 too flashing, 0.5 too slow)'%(n,flashing(spots(A,s))[0]))or print('%-44s changes 4-25 times a second by %4.1f %%, faster by %4.1f %%, slower by %4.1f %%'%((n,)+flashing(A)))
+    if sys.argv[1]=='cloud': r,o,Q=cloud(sys.argv[2],int(sys.argv[3]),int(sys.argv[4])); say('from behind',r,(.4/ns_h[0],.4/ns_h[2])); say('from above',o,(.4/ns_h[0],.4/ns_h[1]))
     else:
         for d,a,b in zip(sys.argv[1::3],map(int,sys.argv[2::3]),map(int,sys.argv[3::3])): say(f'{d} {a}-{b}',pictures(d,a,b))

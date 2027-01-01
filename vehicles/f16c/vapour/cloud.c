@@ -4,7 +4,10 @@
 #ifndef EXPORT
 #define EXPORT
 #endif
-#define DRIFT .012f          /* 3 m/s at 247 m/s */
+#define DRIFT .012f          /* the trails: 3 m/s at 247 m/s */
+#define CALM .012f           /* large shapes: 3 m/s */
+#define QUICK .030f          /* lumps: 7 m/s */
+#define FAST .075f           /* streaks: 18 m/s */
 static inline float vn(const float *L, float x, float y, float z) {          /* soft random field on a lattice of 64 that repeats */
   float fx = floorf(x), fy = floorf(y), fz = floorf(z); int i = (int)fx & 63, j = (int)fy & 63, k = (int)fz & 63, i1 = (i+1)&63, j1 = (j+1)&63, k1 = (k+1)&63; x -= fx; y -= fy; z -= fz; x = x*x*(3-2*x); y = y*y*(3-2*y); z = z*z*(3-2*z);
 #define A(a,b,c) L[((a)*64+(b))*64+(c)]
@@ -18,11 +21,11 @@ EXPORT void cloud(const int *m, const float *o, const float *d, const float *G, 
   const int N = 64*64*64; memset(W, 0, sizeof(float)*(size_t)m[0]*m[1]*m[2]);
   for (int i = 0; i < m[0]; i++) for (int j = 0; j < m[1]; j++) { float x = o[0]+i*d[0], y = o[1]+j*d[1], up = rise[i*m[1]+j];
     for (int k = 0; k < m[2]; k++) { float z = o[2]+k*d[2], zz = z-up, sum = 0; 
-      if (zz > -.03f && grid(near, n, go, h, fabsf(x), y, zz) > .01f) { float g = (2.6f-y)/4.5f, big; g = (g < .10f ? .10f : g > 1.35f ? 1.35f : g)*rough; float c = y+DRIFT*far;          /* the shapes stand over the wing and change slowly. At 21 m/s, as before, every place went bright and dark 8 to 16 times a second, where the eye is most sensitive: the owner saw it flash (calm.py measures it). The air itself races through, 3 m and more from picture to picture: no eye can follow that, so only a trace of it is left (fine) */
-        big = .075f*vn(L+5*N, x/.9f, c/2.6f, zz/.7f)+.045f*vn(L+2*N, x/.38f, c/1.3f, zz/.32f); float bx = .060f*vn(L, x/.50f, c/1.7f, zz/.45f)+.035f*vn(L+4*N, x/.24f, c/.9f, zz/.2f), body = 1+.34f*vn(L+3*N, x/.42f, c/1.5f, zz/.34f)+.20f*vn(L+N, x/.2f, c/.8f, zz/.17f)+.17f*vn(L+2*N, x/.17f, c/1.9f, zz/.15f)+.06f*vn(L+5*N, x/.10f, c/1.2f, zz/.09f);          /* the last two: streaks along the air, but not as long as the cloud, or they add up to holes when seen from behind */ big *= 7*g; bx *= 7*g; if (body < 0) body = 0;
-        for (int s = 0; s < subs; s++) { float a = y+far+open*(s+.5f)/subs, dx = fine*(.070f*vn(L, x/.40f, a/1.5f, zz/.34f)+.036f*vn(L+N, x/.19f, a/.72f, zz/.16f)), dz = fine*(.060f*vn(L+2*N, x/.40f, a/1.5f, zz/.34f)+.032f*vn(L+4*N, x/.19f, a/.72f, zz/.16f));
-          float q = grid(G, n, go, h, fabsf(x+bx+dx*7.5f*g), y+bx*1.5f, zz+big+dz*7.5f*g), t = 1+fine*(.50f*vn(L+4*N, x/.22f, a/1.3f, zz/.17f)+.25f*vn(L+5*N, x/.10f, a/.6f, zz/.09f)); sum += t > 0 ? q*t : 0; }
-        float e = (zz+.03f)/.07f; sum *= (e < 1 ? e : 1)*body/subs; }
+      if (zz > -.03f && grid(near, n, go, h, fabsf(x), y, zz) > .01f) { float g = (2.6f-y)/4.5f, big; g = (g < .10f ? .10f : g > 1.35f ? 1.35f : g)*rough; float c = y+CALM*far, m = y+QUICK*far;          /* three layers, each with its own speed. Large shapes change slowly: where big spots go bright and dark 4 to 25 times a second, the eye sees flashing (the owner did, at 21 m/s). Lumps of a hand's width run back at 7 m/s, fine streaks at 18 m/s: from picture to picture a third of their length, so the eye can follow them and sees the air stream. The air itself is faster than that (200 m/s and more), no eye can follow it */
+        big = .075f*vn(L+5*N, x/.9f, c/2.6f, zz/.7f)+.045f*vn(L+2*N, x/.38f, c/1.3f, zz/.32f); float bx = .060f*vn(L, x/.50f, c/1.7f, zz/.45f)+.030f*vn(L+4*N, x/.24f, m/1.0f, zz/.2f), body = 1+.32f*vn(L+3*N, x/.42f, c/1.5f, zz/.34f)+.18f*vn(L+N, x/.2f, m/.95f, zz/.17f); big *= 7*g; bx *= 7*g;
+        for (int s = 0; s < subs; s++) { float a = y+FAST*(far+open*(s+.5f)/subs), dx = fine*(.24f*vn(L, x/.17f, a/.95f, zz/.15f)+.13f*vn(L+N, x/.085f, a/.70f, zz/.075f)), dz = fine*(.22f*vn(L+2*N, x/.17f, a/.95f, zz/.15f)+.12f*vn(L+4*N, x/.085f, a/.70f, zz/.075f));
+          float q = grid(G, n, go, h, fabsf(x+bx+dx*g), y+bx*1.5f, zz+big+dz*g), t = body+.30f*vn(L+4*N, x/.13f, a/.90f, zz/.12f)+.18f*vn(L+5*N, x/.075f, a/.65f, zz/.07f); sum += t > 0 ? q*t : 0; }
+        float e = (zz+.03f)/.07f; sum *= (e < 1 ? e : 1)/subs; }
       if (tr) for (int s = 0; s < 2; s++) { const float *T = tr+((size_t)s*m[1]+j)*64; if (T[2] < 0) continue; float q = 0, w = T[2]/14; if (w > 1) w = 1; if (fabsf(x-T[0]) > .8f || fabsf(z-T[1]) > .8f) continue;
         for (int u = 0; u < subs; u++) { float c = y+DRIFT*far, ex = x-T[0]+w*(.07f*vn(L+N, s*9.f, c/5, .5f)+.03f*vn(L, x/.2f, c/1.4f, z/.2f)), ez = z-T[1]+w*(.07f*vn(L+2*N, s*9.f, c/5, .5f)+.03f*vn(L+4*N, x/.2f, c/1.4f, z/.2f)), r = sqrtf(ex*ex+ez*ez)*100; if (r < 59) { int b = (int)r; float v = T[3+b]+(T[4+b]-T[3+b])*(r-b), t = .8f+.55f*vn(L+3*N, x/.15f, c/1.8f, z/.15f); q += t > 0 ? v*t : 0; } }
         q /= subs; if (q > sum) sum = q; }
