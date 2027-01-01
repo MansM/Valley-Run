@@ -288,3 +288,4 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 17:30, the owner's remarks about the sounds: knocks around the boom, tyres. Lesson: a tyre and a latch were built without a real recording beside them. The game itself still plays the old knocks for touching down and gear locks.
 - 1 January 2027, 10:15: rough cut 11 with smoke and fuel spray being filmed.
 - 10:50: cut 11 still had the flash and one thump; both causes found and repaired, take-off recorded again for cut 12. New task: accurate F-16 and flight model, `docs/plan.md`, section 13.
+- 11:00: rough cut 12 (take-off recorded again): no flash, no thump at 45 cuts, no tones in flight, no wobbling; the valley flight is the same as before today's changes to 0.0000 m. A second small version with the deeper afterburner for the owner to choose.
