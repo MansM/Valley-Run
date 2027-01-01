@@ -12,8 +12,8 @@ def tones(x, out=8., heard=-46.):          # noise alone stays below 6 dB
         if all(abs(f[i]-q[0]) > 90 for q in T): T.append((f[i], P[i]-base[i]))
     return T
 if __name__ == '__main__':
-    bad = 0
-    for name in sys.argv[1:] or ['takeoff_sdr', 'hookup_sdr', 'river_sdr', 'landing_sdr']:
+    bad = 0; X.choose(sys.argv)
+    for name in [q for q in sys.argv[1:] if not q.startswith('--')] or ['takeoff_sdr', 'hookup_sdr', 'river_sdr', 'landing_sdr']:
         sc = X.Scene(name); on = {g: q['on'] and g not in ('radio', 'music') for g, q in X.DESK['groups'].items()}
         for no, F in sc.shots():
             s = X.Shot(sc, no, F); y = sum(q for q in X.mix_shot(s, on).values() if q is not None); at = np.searchsorted(sc.film, F[0])/X.FPS

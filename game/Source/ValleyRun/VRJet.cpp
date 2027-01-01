@@ -1,4 +1,5 @@
 #include "VRJet.h"
+#include "VRSticks.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
@@ -14,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "ProceduralMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
@@ -142,7 +144,7 @@ static double Curve(double X, double Dead, double E) { const double A = FMath::A
 void AVRJet::Input(double Dt)
 {
 	APlayerController* C = Cast<APlayerController>(GetController()); FPlayInput I;
-	if (Scripted) { I = In; In.Gear = In.SBrake = In.View = In.Restart = In.Ahead = In.Next = false; }
+	FVRSticks& Hw = FVRSticks::Get(); if (Scripted && !Hw.Fake) { I = In; In.Gear = In.SBrake = In.View = In.Restart = In.Ahead = In.Next = false; }
 	else if (C)
 	{
 		auto Ax = [&](const FKey& K) { return double(C->GetInputAnalogKeyState(K)); }; auto On = [&](const FKey& K) { return C->IsInputKeyDown(K); }; auto Hit = [&](const FKey& A, const FKey& B) { return C->WasInputKeyJustPressed(A) || C->WasInputKeyJustPressed(B); };
@@ -151,13 +153,17 @@ void AVRJet::Input(double Dt)
 		I.Yaw = double(On(EKeys::Gamepad_RightShoulder) || On(EKeys::E))-double(On(EKeys::Gamepad_LeftShoulder) || On(EKeys::Q)); I.Up = FMath::Max(Ax(EKeys::Gamepad_RightTriggerAxis), double(On(EKeys::LeftShift))); I.Down = FMath::Max(Ax(EKeys::Gamepad_LeftTriggerAxis), double(On(EKeys::LeftControl)));
 		I.LookX = Curve(Ax(EKeys::Gamepad_RightX), .12, 1.4); I.LookY = Curve(Ax(EKeys::Gamepad_RightY), .12, 1.4); I.Brake = On(EKeys::Gamepad_FaceButton_Right) || On(EKeys::B); I.Gear = Hit(EKeys::Gamepad_FaceButton_Bottom, EKeys::G); I.SBrake = Hit(EKeys::Gamepad_FaceButton_Left, EKeys::X); I.View = Hit(EKeys::Gamepad_FaceButton_Top, EKeys::V);
 		I.Restart = Hit(EKeys::Gamepad_Special_Left, EKeys::R); I.Ahead = Hit(EKeys::Gamepad_RightThumbstick, EKeys::C); I.Next = Hit(EKeys::Gamepad_DPad_Right, EKeys::N); float Mx, My; C->GetInputMouseDelta(Mx, My); LookAz = FMath::Clamp(LookAz+Mx*2.2, -165., 165.); LookEl = FMath::Clamp(LookEl+My*1.8, -60., 85.);
+		// flight stick, throttle and pedals. They add to pad and keys; a throttle lever leads once it has been moved, until trigger or key are used again
+		I.Pitch = FMath::Clamp(I.Pitch+Hw.Axis(EStick::Pitch), -1., 1.); I.Roll = FMath::Clamp(I.Roll+Hw.Axis(EStick::Roll), -1., 1.); I.Yaw = FMath::Clamp(I.Yaw+Hw.Axis(EStick::Yaw), -1., 1.); I.ToeL = Hw.Axis(EStick::ToeL); I.ToeR = Hw.Axis(EStick::ToeR); const FVector2D Hat = Hw.Hat(); I.LookX = FMath::Clamp(I.LookX+Hat.X, -1., 1.); I.LookY = FMath::Clamp(I.LookY+Hat.Y, -1., 1.);
+		I.Gear |= Hw.Hit(EStick::Gear); I.View |= Hw.Hit(EStick::View); I.Ahead |= Hw.Hit(EStick::Ahead); I.Restart |= Hw.Hit(EStick::Restart); I.SBrakeTo = int(Hw.Hit(EStick::BrakeOut))-int(Hw.Hit(EStick::BrakeIn));
+		static double Was = -1; static bool Leads = false; const double Hand = Hw.Lever(); if (Hand < 0) { Was = -1; Leads = false; } else { if (Was < 0 || I.Up > .15 || I.Down > .15) { Was = Hand; Leads = false; } if (FMath::Abs(Hand-Was) > .02) Leads = true; } if (Leads) I.Hand = Hand;
 		In = I;
 	}
 	if (Task == ETask::Route && !Crashed) Pilot(I); else if (Task == ETask::Join && !Crashed) Join(I, Dt); else if (Task == ETask::Climb && !Crashed) Climb(I, Dt); else if (Task != ETask::None && !Crashed) Runway(I);
 	if (I.View) Outside(!Outer);  if (I.Restart) { StartAt(StartNow); return; } if (Crashed) return;
 	// throttle: stays where it is left. At full power without afterburner (.77) is a step: let the trigger go and pull it again to tip the grip and slide across
 	const bool Right = I.Up > .15; auto Buzz = [&](float Str, float Sec) { if (C) C->PlayDynamicForceFeedback(Str, Sec, true, true, true, true); };
-	if (Scripted && ScriptThrottle >= 0) { const double W = ScriptThrottle, V = FMath::Clamp(W-Lever, -.8*Dt, .8*Dt); if (Lever < .77 && Lever+V > .77 && W > .78) { Tipped = FMath::Min(1., Tipped+Dt/.12); Lever = Tipped >= 1 ? .786 : .77; } else Lever += V; InBurner = Lever > .78; }
+	const bool Real = I.Hand >= 0 && Task == ETask::None; if ((Scripted && ScriptThrottle >= 0) || Real) { const double W = Real ? I.Hand : ScriptThrottle, Q = Real ? 4 : .8, V = FMath::Clamp(W-Lever, -Q*Dt, Q*Dt); if (Lever < .77 && Lever+V > .77 && W > .78) { Tipped = FMath::Min(1., Tipped+Dt/(Real ? .05 : .12)); Lever = Tipped >= 1 ? .786 : .77; } else Lever += V; InBurner = Lever > .78; }
 	else
 	{
 		if (!InBurner)
@@ -170,7 +176,7 @@ void AVRJet::Input(double Dt)
 	}
 	if (Loose == 0) Tipped = FMath::Max(0., Tipped-Dt/.15); WasRight = Right;
 	if (I.Gear) { if (OnGround) Say(TEXT("The jet stands on its wheels: gear stays down")); else { Jet.G.Lever = Jet.G.Lever > .5 ? 0 : 1; Say(Jet.G.Lever > .5 ? (Jet.Speed()*KT > 300 ? TEXT("Gear down - too fast, slow down below 300 knots") : TEXT("Gear down")) : TEXT("Gear up"), 2); } }
-	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || (I.Brake && Jet.Speed() > 25) ? 1 : 0; /* rolling out, the air brakes help; standing or taxiing, only the wheels brake */ const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
+	if (I.SBrake) SBrakeOut = !SBrakeOut; if (I.SBrakeTo) SBrakeOut = I.SBrakeTo > 0; Jet.G.BrakeLever = SBrakeOut || (I.Brake && Jet.Speed() > 25) ? 1 : 0; /* rolling out, the air brakes help; standing or taxiing, only the wheels brake */ const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = FMath::Max(Toe, I.ToeL); Jet.G.Toe[1] = FMath::Max(Toe, I.ToeR);
 	Jet.C.Pitch = I.Pitch; Jet.C.Roll = I.Roll; Jet.C.Yaw = I.Yaw*(OnGround ? 1 : .7); Jet.C.Throttle = FuelLb > 0 ? Lever : 0;
 	if (FMath::Abs(I.LookX)+FMath::Abs(I.LookY) > 0) { LookAz = FMath::Clamp(LookAz+I.LookX*150*Dt, -165., 165.); LookEl = FMath::Clamp(LookEl+I.LookY*110*Dt, -60., 85.); } if (I.Ahead) LookAz = LookEl = 0;
 }
@@ -225,6 +231,110 @@ void AVRJet::Join(FPlayInput& I, double Dt)
 	if (Next != Visit) { UE_LOG(LogTemp, Display, TEXT("VR: visit %d after %.1f s"), int(Next), T); Visit = Next; VisitTime = 0; }
 }
 
+// ------------------------------------------------------------------ smoke of the tyres, fuel spray
+// Looked at before: two F-16s at touchdown, picture by picture (YouTube 6ERJs_6f9Ss, Nellis, and oCNuZDa6zJY): first a dark little swirl right at the tyre, after a tenth of a second a bluish cloud of 1.5 to 2 m through which one can see, after half a second it is gone; each wheel has its own, and it stays where the wheel touched.
+// Fuel: F-16 letting go of a KC-135 (YouTube 12XR2oJ9wD0, 3:20): white torn mist from the tip of the nozzle backwards over the right side of the back, bluish haze at the tail, gone after .7 s
+/* where the camera will be in this picture. It is moved after this, so its place is the one of the step before: at 200 m/s some metres beside. It goes on as it did, except at a cut */
+void AVRJet::See(double Dt)
+{
+	const APlayerController* Pc = GetWorld()->GetFirstPlayerController(); if (!Pc || !Pc->PlayerCameraManager) return;
+	const FVector Seen = Pc->PlayerCameraManager->GetCameraLocation(), Way = Seen-EyeWas; EyeNow = Seen+(Way.Size() < 100*(Jet.Speed()*Dt*1.3+.05) ? Way : FVector::ZeroVector); EyeWas = Seen;
+}
+/* Vapour in hard turns: the same calculated cloud as in the film (vehicles/f16c/vapour/calc.py), as a 3D texture that M_Vapour looks through step by step, and the trails of the wing tips as round threads. How much water condenses hangs on the load: the lift, and with it the drop in pressure over the wing, grows with it at every speed.
+   The shape stands over the wing and only changes slowly (3 m/s at 247 m/s), or it flashes: see calm.py there. High up the air is dry and there is none */
+static double Thread(const double (&T)[6][8], double G, double M)          // from the tables below: load, metres behind the tip
+{
+	static const double Gs[] = {3, 4, 5, 6, 7, 9}, Ms[] = {2, 5, 10, 20, 30, 45, 70, 100}; if (M >= 100) return 0; const double Less = FMath::Clamp((G-2.2)/.8, 0., 1.)*FMath::Min(1., M/2)*(1-FMath::SmoothStep(25., 55., M));          /* gone after 55 m: as in the film the owner approved; longer ones looked like painted lines */
+	 G = FMath::Clamp(G, 3., 9.); M = FMath::Max(M, 2.);
+	int I = 0, J = 0; while (I < 4 && G > Gs[I+1]) I++; while (J < 6 && M > Ms[J+1]) J++; const double A = (G-Gs[I])/(Gs[I+1]-Gs[I]), B = (M-Ms[J])/(Ms[J+1]-Ms[J]); return Less*FMath::Lerp(FMath::Lerp(T[I][J], T[I][J+1], B), FMath::Lerp(T[I+1][J], T[I+1][J+1], B), A);
+}
+void AVRJet::Vapour(double Dt)
+{
+	const double V = Jet.Speed(), H = Jet.Pos().Z+609.6, Damp = Crashed ? 0 : Humid*(1-FMath::SmoothStep(1500., 4500., H)), Now = V > 60 ? Jet.O.G : 0; Mist += (Now-Mist)*(1-FMath::Exp(-Dt/(Now > Mist ? .07 : .10))); Stream += Dt*V*.012;
+	const FVector Sun = Sky ? Sky->ToSun() : FVector::UpVector; if (Mist > 1.9 && Damp > .01) { const int K = SunTurn = (SunTurn+1) % 3; FHitResult Hit; const FVector D = VR::FilmDir(Sun), P = Jet.Pos()+FVector(0, 0, 1)+D*(K ? 40 : 1)-FVector(0, 0, FMath::Min(8.*K, .5*AglM)); SunIs[K] = Sun.Z > 0 && !Trace(P, P+D*12000, Hit) ? 1 : 0; } SunSee += ((SunIs[0]+SunIs[1]+SunIs[2])/3-SunSee)*(1-FMath::Exp(-Dt/.10));          /* three beams in turn, one a picture and only when there is vapour (each goes through 12 km of land); two of them 8 and 16 m lower: the trees on the ridges throw shadows too, but one cannot hit them */          // does a mountain stand before the sun?
+	// the cloud over strakes and wing: a box round the jet, seen from inside; the material does the rest
+	const bool On = Mist > 2.3 && Damp > .01, Warm = VeilAge < 4; VeilAge += Dt; if (!Veil && Humid > 0)          /* made at once and shown empty for some seconds: Unreal gets a material ready only when it is first drawn, and the cloud popped up a third of a second late in the first hard turn */
+	{
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Vapour.M_Vapour")); if (!M) { Humid = 0; return; } Veil = NewObject<UProceduralMeshComponent>(this); Veil->SetupAttachment(Model); Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision); Veil->SetCastShadow(false); Veil->RegisterComponent();
+		TArray<FVector> P; for (int I = 0; I < 8; I++) P.Add(VR::Model(I & 1 ? 5.1 : -5.1, I & 2 ? 4.1 : -6.2, I & 4 ? 2.35 : -.35)); static const int Q[6][4] = {{0, 2, 1, 3}, {4, 5, 6, 7}, {0, 1, 4, 5}, {2, 6, 3, 7}, {0, 4, 2, 6}, {1, 3, 5, 7}}; TArray<int32> T; for (auto& F : Q) T.Append({F[0], F[1], F[2], F[2], F[1], F[3]});
+		Veil->CreateMeshSection(0, P, T, {}, {}, TArray<FColor>(), {}, false); VeilMat = UMaterialInstanceDynamic::Create(M, this); Veil->SetMaterial(0, VeilMat);
+	}
+	if (Veil) Veil->SetVisibility(On || Warm); auto Axis = [&](const FVector& D) { const FVector L = Model->GetComponentTransform().InverseTransformVectorNoScale(D); return FLinearColor(float(L.X), float(-L.Y), float(L.Z)); };
+	if (On)
+	{
+		static const double Ld[] = {4, 5.5, 7, 9}; float W[4] = {0, 0, 0, 0}; const double Gn = FMath::Min(Mist, 9.); if (Gn < 4) W[0] = float((Gn-2.3)/1.7); else { int I = 0; while (I < 2 && Gn > Ld[I+1]) I++; const float F = float((Gn-Ld[I])/(Ld[I+1]-Ld[I])); W[I] = 1-F; W[I+1] = F; } const float D = float(Damp);
+		FLinearColor S = Axis(Sun); S.A = float(SunSee); VeilMat->SetVectorParameterValue(TEXT("Loads"), FLinearColor(W[0]*D, W[1]*D, W[2]*D, W[3]*D)); VeilMat->SetVectorParameterValue(TEXT("ToSun"), S); VeilMat->SetVectorParameterValue(TEXT("Up"), Axis(FVector::UpVector)); VeilMat->SetScalarParameterValue(TEXT("Load"), float(Mist)); VeilMat->SetScalarParameterValue(TEXT("Drift"), float(Stream)); VeilMat->SetScalarParameterValue(TEXT("Burn"), float(Jet.O.Burner)); VeilMat->SetScalarParameterValue(TEXT("Swift"), float(Swift));
+	}
+	/* the trails stay where the wing tips were and sink a little. How thick (light that gets through the middle = exp(-thick)) and how wide (metres) 2, 5, 10, 20, 30, 45, 70, 100 m behind the tip at 3, 4, 5, 6, 7, 9 g: printed by for_game.py */
+	static const double Thick[6][8] = {{0.00, 0.07, 0.15, 0.14, 0.09, 0.03, 0.00, 0.00}, {0.06, 0.22, 0.35, 0.34, 0.25, 0.14, 0.03, 0.00}, {0.16, 0.40, 0.58, 0.58, 0.46, 0.29, 0.12, 0.02}, {0.29, 0.59, 0.80, 0.83, 0.69, 0.48, 0.25, 0.09}, {0.43, 0.75, 0.97, 1.07, 0.93, 0.69, 0.40, 0.19}, {0.66, 0.96, 1.24, 1.46, 1.42, 1.15, 0.76, 0.45}};
+	static const double Wide[6][8] = {{.03, .03, .05, .05, .05, .04, .04, .04}, {.03, .05, .07, .08, .08, .07, .05, .05}, {.04, .07, .09, .10, .10, .10, .08, .05}, {.05, .08, .11, .12, .12, .12, .11, .09}, {.06, .10, .13, .15, .15, .14, .13, .12}, {.09, .14, .18, .20, .19, .19, .18, .17}};
+	constexpr int MOSTT = 160; bool Any = false; const FVector Cg(0, Jet.Cg(), 0);
+	for (int K = 0; K < 2; K++)
+	{
+		TArray<FTrail>& A = Trails[K]; const int S = K ? -1 : 1; const FVector Tip = Jet.Pos()+Jet.ToWorld(FVector(S*4.88, -4.30, .012+.316*(K ? BendL : BendR))-Cg); if (A.Num() && FVector::Dist(A.Last().P, Tip) > 40) A.Reset(); for (FTrail& Q : A) Q.P.Z -= .8*Dt;
+		const double Far = A.Num() ? A.Last().Far+FVector::Dist(A.Last().P, Tip) : 0, Amt = Mist*(Damp > .01 ? 1 : 0); if (A.Num() > 1 && A.Last().Far-A[A.Num()-2].Far < .9 && Far-A[A.Num()-2].Far < 1.3) A.Last() = {Tip, 0, Amt, A[A.Num()-2].Far+FVector::Dist(A[A.Num()-2].P, Tip)}; else A.Add({Tip, 0, Amt, Far});
+		while (A.Num() && (A.Last().Far-A[0].Far > 58 || A.Num() >= MOSTT)) A.RemoveAt(0); for (const FTrail& Q : A) Any |= Q.Amt > 2.9;
+	}
+	if (!Ribbon && Humid <= 0) return;
+	if (!Ribbon) { Ribbon = NewObject<UProceduralMeshComponent>(this); Ribbon->SetupAttachment(Model); Ribbon->SetUsingAbsoluteRotation(true); Ribbon->SetUsingAbsoluteScale(true); Ribbon->SetUsingAbsoluteLocation(true); Ribbon->SetCollisionEnabled(ECollisionEnabled::NoCollision); Ribbon->SetCastShadow(false); Ribbon->RegisterComponent(); }
+	Ribbon->SetVisibility(Any || Warm); if (!Any && !Warm) return; const FVector Zero = VR::World(Jet.Pos()); Ribbon->SetWorldLocationAndRotation(Zero, FQuat::Identity);
+	TArray<FVector> Vx, Nm; TArray<FVector2D> Uv; TArray<FColor> Cl; TArray<FProcMeshTangent> Tg; const bool New = Ribbon->GetNumSections() == 0; TArray<int32> Tri; Vx.Reserve(MOSTT*4);
+	for (int K = 0; K < 2; K++) for (int I = 0; I < MOSTT; I++)
+	{
+		const TArray<FTrail>& A = Trails[K]; const int J = FMath::Min(I, A.Num()-1); FVector P = FVector::ZeroVector, Side(0, 0, 1); double T = 0;
+		if (J >= 0 && A.Num() > 1)
+		{
+			const FTrail& Q = A[J]; const double M = A.Last().Far-Q.Far; const FVector D = VR::World(A[FMath::Min(J+1, A.Num()-1)].P-A[FMath::Max(J-1, 0)].P).GetSafeNormal(); P = VR::World(Q.P)-Zero; const FVector To = EyeNow-Zero-P; const double Off = To.Size()/100, Real = Thread(Wide, Q.Amt, M)+.02, Rad = FMath::Max(Real, Off*.0005);          /* never thinner than a dot of the screen, but then fainter */
+			Side = (D^To).GetSafeNormal()*Rad*220; T = Thread(Thick, Q.Amt, M)*Damp*Real/Rad/FMath::Max((D^To.GetSafeNormal()).Size(), .25);          /* seen along the thread there is more of it in the way */
+		}
+		const FColor C(255, 255, 255, uint8(FMath::Clamp(T/3, 0., 1.)*255)); for (int E = 0; E < 2; E++) { Vx.Add(P+Side*(E ? 1 : -1)); Nm.Add(FVector::UpVector); Uv.Add(FVector2D(0, E ? 1 : -1)); Cl.Add(C); Tg.Add(FProcMeshTangent(1, 0, 0)); }
+		if (New && I < MOSTT-1) { const int B = (K*MOSTT+I)*2; Tri.Append({B, B+1, B+2, B+2, B+1, B+3}); }
+	}
+	if (New) { Ribbon->CreateMeshSection(0, Vx, Tri, Nm, Uv, Cl, Tg, false); if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Trail.M_Trail"))) { ThreadMat = UMaterialInstanceDynamic::Create(M, this); Ribbon->SetMaterial(0, ThreadMat); } } else Ribbon->UpdateMeshSection(0, Vx, Nm, Uv, Cl, Tg);
+	if (ThreadMat) ThreadMat->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(float(Sun.X), float(Sun.Y), float(Sun.Z), float(SunSee)));
+}
+void AVRJet::Puff(double Dt)
+{
+	const FVector Vj = Jet.Velocity(); const FJetGear& G = Jet.G; auto R = [&](double A, double B) { return Dice.FRandRange(float(A), float(B)); };
+	// a tyre smokes as long as it turns slower than the jet rolls, so most at the first touch and hardly when it hops and comes down again
+	for (int I = 0; I < 3; I++)
+	{
+		const double Rad = I ? .353 : .229, V = Jet.Speed(), Slip = G.Load[I] > 2000 && V > 30 ? FMath::Clamp(1-FMath::Abs(G.Spin[I])*Rad/V, 0., 1.) : 0; if (Slip < .06 || Smoke <= 0) { Owed[I] = 0; continue; }
+		for (Owed[I] += Dt*(I ? 640 : 240)*FMath::Min(1., Slip*2); Owed[I] >= 1; Owed[I] -= 1)
+		{
+			const FVector At = Jet.Pos()+Jet.ToWorld(Jet.Wheel(I)-FVector(0, R(.05, .35), 0)), Side = Jet.ToWorld(VR::X)*(I == 2 ? 1 : I ? -1 : 0);          // thrown backwards and up by the tyre, outwards by the air under the wing
+			const double Ago = R(0, 1)*Dt;          /* spread over the time since the last step, or they fly in packets */
+			Puffs.Add({At-Vj*Ago+FVector(R(-.10, .10), R(-.10, .10), R(.04, .22)), Vj*R(.02, .48)+Side*R(-.6, 3.4)+FVector(R(-1.3, 1.3), R(-1.3, 1.3), R(.2, 4.2)), Ago-Dt, R(.35, 1.05), R(.16, .34), R(.7, 2.3), R(.20, .46)*(I ? 1 : .6)*Smoke, R(1, 1.7), R(0, 360), Dice.RandRange(0, 9999), false});
+		}
+	}
+	const bool Hook = Hooked(); if (WasHooked && !Hook) SprayLeft = .55; WasHooked = Hook;
+	if (SprayLeft > 0)
+	{
+		const double K = FMath::Min(1., SprayLeft/.30); SprayLeft -= Dt;
+		for (Owed[3] += Dt*420*K; Owed[3] >= 1; Owed[3] -= 1) Puffs.Add({FVector(R(-.05, .12), -1.16-Jet.Cg()+R(-.06, .06), .66+R(-.02, .05)), FVector(R(.2, 4.2), -R(9, 20), R(.8, 2.8)), -R(0, 1)*Dt, R(.11, .26), R(.06, .12), R(.40, .95), R(.30, .60)*K*Spray, R(1.8, 3.4), R(-10, 10), Dice.RandRange(0, 9999), true});
+	}
+	for (int I = Puffs.Num()-1; I >= 0; I--)
+	{
+		FPuff& P = Puffs[I]; const double Dp = P.Age < 0 ? Dt+P.Age : Dt; P.Age = FMath::Max(0., P.Age)+Dp; if (P.Age > P.Life) { Puffs.RemoveAtSwap(I); continue; }          /* a new one has lived only a part of this step */
+		if (P.Fuel) { P.V.Y += (-62-P.V.Y)*(1-FMath::Exp(-Dp/.085)); P.V.X *= FMath::Exp(-Dp/.12); }          /* the air takes it along; close to the skin it is slower than the jet */
+		else { P.V *= FMath::Exp(-Dp/.16); P.V.Z += .5*Dp; }
+		P.P += P.V*Dp;
+	}
+	if (!Puffs.Num() && !Clouds.Num()) return;
+	constexpr int MOST = 260; if (!Clouds.Num()) if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Cloud.M_Cloud"))) for (int I = 0; I < MOST; I++)
+	{
+		UStaticMeshComponent* D = NewObject<UStaticMeshComponent>(this); D->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); D->SetupAttachment(Model); D->SetUsingAbsoluteRotation(true); D->SetUsingAbsoluteScale(true); D->SetUsingAbsoluteLocation(true); D->SetCollisionEnabled(ECollisionEnabled::NoCollision); D->SetCastShadow(false); D->SetVisibility(false); D->RegisterComponent();
+		CloudMats.Add(UMaterialInstanceDynamic::Create(M, this)); D->SetMaterial(0, CloudMats.Last()); Clouds.Add(D);
+	}
+	const FVector Eye_ = EyeNow;
+	for (int I = 0; I < Clouds.Num(); I++)
+	{
+		const bool On = I < Puffs.Num(); Clouds[I]->SetVisibility(On); if (!On) continue; const FPuff& P = Puffs[I]; const double K = P.Age/P.Life, Grow = 1-FMath::Exp(-P.Age/(P.Fuel ? .07 : .15)), Size = P.Small+(P.Big-P.Small)*Grow;
+		const FVector At = VR::World(P.Fuel ? Jet.Pos()+Jet.ToWorld(P.P) : P.P), To = (Eye_-At).GetSafeNormal(); const FVector Along = P.Fuel ? VR::World(Jet.ToWorld(P.V)).GetSafeNormal() : FVector::UpVector; FQuat Q = FRotationMatrix::MakeFromZX(To, Along).ToQuat(); Q = Q*FQuat(FVector::UpVector, FMath::DegreesToRadians(P.Turn));
+		Clouds[I]->SetWorldLocationAndRotation(At, Q); Clouds[I]->SetWorldScale3D(FVector(Size*P.Long, Size, 1)); UMaterialInstanceDynamic* M = CloudMats[I]; M->SetScalarParameterValue(TEXT("Cover"), float(P.Thick*FMath::Min(1., P.Age/(P.Fuel ? .008 : .02))*FMath::Pow(1-K, 1.4))); M->SetScalarParameterValue(TEXT("Seed"), float(P.Seed)); M->SetScalarParameterValue(TEXT("Torn"), float(P.Fuel ? .60 : .50+.35*K)); M->SetScalarParameterValue(TEXT("Soft"), P.Fuel ? 3.f : 14.f); M->SetScalarParameterValue(TEXT("White"), float(P.Fuel ? .92 : FMath::Lerp(.12, .46, FMath::Min(1., P.Age/.12))));
+	}
+}
+
 // ------------------------------------------------------------------ ground
 bool AVRJet::Trace(const FVector& A, const FVector& B, FHitResult& H) const { FCollisionQueryParams Q(SCENE_QUERY_STAT(VRGround), true, this); return GetWorld()->LineTraceSingleByChannel(H, VR::World(A), VR::World(B), ECC_WorldStatic, Q); }
 void AVRJet::Feel()
@@ -233,7 +343,9 @@ void AVRJet::Feel()
 	for (int I = 0; I < 3; I++)
 	{
 		double* L = Jet.G.Plane[I]; L[0] = -1e6; L[1] = L[2] = 0; if (AglM > 40 || Jet.G.Down[I] < .9) continue;
-		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); if (!Trace(W+FVector(0, 0, 3), W-FVector(0, 0, 40), H)) continue;
+		/* The collision surface of the runway misses strips about 11 cm wide (measured at two places): the ray of a wheel falls through to the ground 10.6 cm below, and the leg springs out for 1/480 s (flash in the film, found by the owner on 1 January 2027). A tyre stands on a patch of some 20 cm and bridges that, so lower ground only counts if there is no concrete 20 cm beside it */
+		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); bool Hits = false; for (int K = 0; K < 4; K++) { const FVector Off(K == 0 ? 0 : K == 2 ? -.2 : .2, K == 0 ? 0 : K == 1 ? .2 : -.2, 0); FHitResult T; if (!Trace(W+Off+FVector(0, 0, 3), W+Off-FVector(0, 0, 40), T) || VR::FilmDir(T.ImpactNormal).Z < .5) continue; const bool Slab = T.GetComponent() && T.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (Slab || !Hits) H = T; Hits = true; if (Slab) break; }
+		if (!Hits) continue;
 		const FVector N = VR::FilmDir(H.ImpactNormal), C = VR::Film(H.ImpactPoint); if (N.Z < .5) continue; L[1] = -N.X/N.Z; L[2] = -N.Y/N.Z; L[0] = C.Z-L[1]*C.X-L[2]*C.Y;
 		const bool Hard = H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (!Any || !Hard) Grip = Hard ? 1 : .5; Any = true; if (H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) && W.Z < C.Z+.1) Crash(TEXT("In the river"));
 	}
@@ -313,6 +425,7 @@ void AVRJet::Animate(double Dt)
 	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
 	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
 		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
+	See(Dt); Puff(Dt); Vapour(Dt);
 	// hot air: discs behind the nozzle that face the camera and bend the picture. It hangs behind a jet that stands or rolls slowly; the faster the jet, the thinner
 	if (!Heat.Num()) if (UMaterialInterface* Hm = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Heat.M_Heat"))) for (int I = 0; I < 9; I++)
 	{
@@ -374,7 +487,7 @@ void AVRJet::Gear()
 // ------------------------------------------------------------------ eyes and cameras
 void AVRJet::Look(double Dt)
 {
-	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted) { LookAz = CamAz; LookEl = CamEl; }
+	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted && !FVRSticks::Get().Fake) { LookAz = CamAz; LookEl = CamEl; }
 	ViewTime += Dt; Shake = FMath::Max(0., Shake-Dt*1.5); const double Bf = OnGround ? 0 : FMath::Clamp((O.Alpha-8.5)/6.5, 0., 1.), Road = OnGround ? FMath::Min(1., Jet.Speed()/70)*(Jet.G.Grip < .9 ? 3 : 1) : 0, Am = .0016*Bf+.0010*Road+.012*FMath::Min(1., Shake)+.0004*O.Burner; auto Ns = [&](double F, double S) { return FMath::PerlinNoise1D(float(ViewTime*F+S))*2; };
 	// the head sinks with the load, leans against the roll and tips a little towards the horizon (film/rig.py, fly_shots.py)
 	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .006*Lean, Dt, 8), .004*(HeadG-1)/6, -.0018*(HeadG-1)); Head = H;

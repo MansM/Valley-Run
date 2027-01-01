@@ -357,7 +357,7 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 
 ## 11. The game
 
-Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller. HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
+Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller (since 1 January 2027 also with flight stick, throttle and pedals, section 11.2). HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
 
 **The film stays as it is.** The game lives in `game/`. It reads the models and the aircraft of the film and changes neither. `vehicles/f16c/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
 
@@ -388,6 +388,17 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | View | R | restart; held: choose airfield or valley |
 | Menu | Esc | pause |
 
+**Flight sticks, throttles and pedals** (owner, 1 January 2027: WinWing Orion 2 HOTAS F-16EX, Thrustmaster Warthog, Slaw RX Viper V3). `VRSticks` reads everything Windows shows as a game controller (8 axes, 128 buttons, a hat), through DirectInput; Xbox pads still go through Unreal. Devices plugged in later are found when the menu opens.
+
+| Device | Without setup | With the setup in the menu |
+|---|---|---|
+| Warthog stick and throttle | stick, right throttle lever with a step at 77 % for the afterburner, speed brake switch, hat = look, button 5 = view, paddle = look ahead, button 21 = landing gear | everything as you like |
+| RX Viper V3 pedals | rudder Z, toe brakes X and Y, each wheel by itself. ESTIMATE, after an owner's report about the version before | axes and directions as they really are |
+| WinWing stick F-16EX | pitch, roll, hat | buttons too |
+| WinWing throttle F-16EX | nothing: it moves RX and RY, but no source says which way, and a wrong guess would make idle full power | lever, place of the afterburner stop, buttons |
+
+"Set up stick, throttle and pedals" in the menu asks for one movement after the other and keeps the answers in `%LOCALAPPDATA%/ValleyRun/Controls.txt` (text, can be changed by hand; on Windows that is the folder Unreal calls UserSettingsDir). Any other stick works this way too. A throttle lever leads once it has been moved, until trigger or key are used again. `game/test/sticks.txt` with `read_sticks.py` tests all of it with pretend devices. **Not tried yet: the real devices.** No force feedback and no lamps on the devices.
+
 ### 11.3 Landing gear in the flight model
 
 `python game/test/test_gear.py` lets a simple automatic pilot stand, taxi, take off, land and brake (2 seconds).
@@ -415,7 +426,9 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | Step | State |
 |---|---|
 | 1 flying, 2 landing gear, 3 cockpit, 4 land, 5 materials, 6 sound and menu | built and tested by scripts; the owner has not judged the feel and the sounds yet |
-| Version that starts without the editor | `python game/game.py package` |
+| Vapour in hard turns (1 January 2027) | a volume drawn live, approved by the owner: `vehicles/f16c/vapour/README.md` |
+| Flight sticks, throttles and pedals (1 January 2027) | section 11.2; only tried with pretend devices, the owner will try real ones |
+| Version that starts without the editor | `python game/game.py package`; last built on 1 January 2027 with vapour and flight sticks, flies by itself in a test |
 
 **Measured in the game itself**
 
@@ -424,7 +437,7 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | Take-off run with afterburner | 444 m, 167 knots (the aircraft on its own, outside Unreal: 452 m, 168 knots) |
 | Landing by the test pilot | 0.0 m beside the line, 2.9 m/s, stops after 1,590 m with 941 m left |
 | The valley of the film, followed by the test pilot | 60 m above the river at 244 to 257 m/s and up to 7.8 g, no crash |
-| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows) |
+| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows). On 1 January 2027 between 129 and 186 on the same stretch; low through the valley, seen from outside: 120, with vapour 117. See `CLAUDE.md`, open points of the game, 15 |
 | The version without the editor | the same take-off and landing, all checks passed |
 
 **Decisions**
@@ -471,3 +484,98 @@ It was made in a separate project of the owner, also only from code; `vehicles/k
 **Repaired:** the bulge of the boom operator, both boom fins and one antenna were inside out. Blender draws surfaces from both sides, so only the game showed it: the bulge was black and the number on the fins read 132 instead of 135. Cause: `orient()` in `airframe.py` measured from a point far away, which fails for shells with an open end. Dirt streaks no longer appear as light specks on the black nose.
 
 **Not built yet:** refuelling in the air. Needed for it: the boom moves to the receptacle, the signal lights guide the pilot, contact and disconnect, fuel, wake of the tanker. The calculation for boom and lights is in `vehicles/kc135r/kc135/refuel.py`. The tanker has no sound.
+
+## 13. An accurate F-16 with a realistic flight model (to do)
+
+Owner, 1 January 2027: "The model needs to be accurate and have a realistic flight model." This section holds what is needed to decide how. Nothing of it is built yet.
+
+### 13.1 Where we stand
+
+**Shape**, measured on the finished model. The published values come from fact sheets and secondary sources.
+
+| | Model | Published |
+|---|---|---|
+| Length with / without probe | 15.02 m / 14.5 m | 15.03 m / 14.52 m |
+| Span over the missiles | 10.04 m | 9.96 m |
+| Tailplane span | 5.58 m | 5.58 m |
+| Wing area, sweep of the leading edge | about 28.1 m2, 40 degrees | 27.87 m2, 40 degrees |
+| Height on its wheels | 5.10 m | 5.09 m |
+
+The main dimensions are within 1 %. Not checked: the cross-sections of the fuselage between the stations of the three-view, thickness and twist of the wing, the duct behind the intake.
+
+**Flight model**
+
+| Part | Comes from | How sure |
+|---|---|---|
+| Lift, drag, moments up to 45 degrees of angle of attack | NASA TP-1538, short form of the tables, wind tunnel, an early F-16 | good at low speed; the leading-edge flaps have no effect of their own in the short form |
+| The same near and above the speed of sound | own estimate, set so that the top speed fits | weak |
+| Thrust | NASA's table of the older engine, times 1.21 and 1.22 | fair |
+| Weight, inertia, centre of gravity | own estimate for a Block 52 | fair |
+| Limits (9 g, 25 degrees, 308 degrees a second) | NASA's report | good; how they fade into each other is an estimate |
+| Flaps, landing gear, speed brakes, tyres | own estimate from the size of the parts | weak |
+| Tanks, bombs, missiles under the wings, one-sided loads, ground effect, wind, shaking before a stall, spins | missing | |
+
+**Drag compared with the real F-16C** (1 January 2027, `python game/test/drag.py`). NASA TP-3414 (1994) shows lift and drag of an F-16C measured in flight at 30,000 to 36,000 ft. Ours, in percent more (+) or less (-) drag at the same lift:
+
+| | no lift | 1 g | 1.5 g | 2 g | 2.5 g | 3 g |
+|---|---|---|---|---|---|---|
+| Mach 0.6 | +19 | +12 | +7 | -7 | -22 | -19 |
+| Mach 0.9 | +27 | +19 | +10 | +2 | +7 | -0 |
+| Mach 1.3 | +14 |  |  |  |  |  |
+
+So ours drags somewhat too much when flying straight and at Mach 1.3, fits well in turns at Mach 0.9, and drags too little where the wing works hard at Mach 0.6 (a hard turn of 7 g at 450 knots near the ground needs as much lift as 2 to 2.5 g up there, so it probably holds its speed too well in those). The points were read from printed figures (to about 3 %), and ours scatter by about 5 %, without lift by 10; the report does not say which engine the jet had or what hung on it, ours carries two tip missiles. The older comparison with JSBSim's F-16A (section 6.1: ours has less drag everywhere) is another program, not a measurement; this one counts.
+
+### 13.2 What loads would do
+
+`python game/test/loads.py` (7 seconds) flies the model with loads. Their weight and drag are estimates; the g values are good to about 0.2. Nothing in the game uses this yet.
+
+| | 2 tip missiles (now) | 4 missiles | 2 tip missiles, 2 full 370-gallon tanks | 4 missiles, 2 full tanks, two 2,000 lb bombs |
+|---|---|---|---|---|
+| Weight | 12.1 t | 12.5 t | 14.9 t | 17.4 t |
+| Take-off run with / without afterburner | 451 / 725 m | 471 / 771 m | 613 / 1,085 m | 832 / 1,628 m |
+| g it can hold at 450 knots | 6.9 | 6.6 | 5.6 | 4.5 |
+| 300 to 500 knots without afterburner | 28 s | 29 s | 37 s | 49 s |
+| 90 degrees of roll at 400 knots | 0.70 s | 0.77 s | 0.78 s | 1.00 s |
+| Approach, nothing used up | 159 kt | 161 kt | 174 kt | 190 kt |
+
+Wrong in it: a loaded F-16 has lower limits (switch CAT III; forum posts speak of 5.5 g with bombs and 6.5 g with full tanks, no official source found), while ours still pulls more than 7 g. Loads also cost much more near the speed of sound.
+
+### 13.3 The steps, in the order proposed
+
+| Step | What it brings | Needs | Effort |
+|---|---|---|---|
+| 1. EM diagram of our jet (how tightly it turns at every speed without losing energy), clean and with loads | shows weight, drag and thrust in one picture; the base for every comparison | nothing | small |
+| 2. Compare with published values | says where we are wrong, and by how much | started: drag against NASA TP-3414, table in 13.1. Still missing: turns, climb and thrust. No public EM diagram of a Block 52 found so far | small to medium, depends on what can be found |
+| 3. NASA's full tables in place of the short form | leading-edge flaps with an effect of their own; better in hard turns | tables typed from TP-1538 and checked number by number | medium |
+| 4. Correct drag and thrust, also near the speed of sound | right speeds, climb and turns | steps 1 and 2 | medium |
+| 5. Loads: weight, drag, CAT III limits, one-sided loads | tanks and weapons that can be felt | step 4, or errors add up | medium |
+| 6. Models of pylons, tanks, bombs, missiles | they can be seen | real photos first; about 16 minutes of baking | medium |
+| 7. Shaking, ground effect, wind, stall | feel | film of the real one, NASA's wing measurements | medium |
+| 8. CFD (calculated airflow) | the **difference** with and without a tank or bomb, near the speed of sound, and the pull of one-sided loads | a closed, simplified model; checking against a wind tunnel first | large. Meshes for whole aircraft in the AIAA's drag workshops have 7 to 208 million cells; whether a useful one fits into 64 GB is not known, a trial would show it |
+
+CFD is last on purpose: for the total drag of the whole jet it is less reliable than the measured tables we already have, and it says nothing about shaking wings or flight at a high angle of attack.
+
+### 13.4 What the owner has to decide
+
+1. **How accurate?** Proposal: turns, climb, acceleration and take-off run within 10 % of a published value, each with its source in a table, and some values held back that are not used for tuning. Within 5 % would need official data that we may not get.
+2. **Which sources?** Proposal: only officially released ones (NASA, released Air Force reports, fact sheets). Diagrams from flight manuals that go round in forums stay out, also because the repository is public.
+3. **Game only, or the films too?** Proposal: game first. The first film keeps its flight (version 16 is approved). The scenes of the second film are flown by the game's jet, so they change with it: finish that film first, or freeze the present flight model for it.
+4. **Which loads first?** Proposal: four missiles, then tanks, then bombs.
+5. **Helps for the player** (section 11.3: not real, but the jet is easier to control when slow). Proposal: a switch "Helps on / off" in the menu.
+6. **CFD?** Proposal: decide after step 4, when it is clear what is still missing.
+
+### 13.5 Sources
+
+NASA's report server (ntrs.nasa.gov) does not answer from here, not even in the browser (1 January 2027). The Internet Archive has copies: `archive.org/details/NASA_NTRS_Archive_<number>`.
+
+Read:
+- **19950012150**, NASA TP-3414, lift and drag measured in flight, with the F-16C: figures 23 to 27
+- **19750065530**, summary of external-store drag: below the speed of sound one tank or bomb on a pylon costs about as much drag as it has by itself, several on one rack cost clearly more. Above it, the place on the aircraft matters as well. Calculated values came close to measured ones
+
+There, but not read yet:
+- **19800005879**, NASA TP-1538, all 232 pages: the full tables for step 3
+- 19780003061, F-16 with loads under the wings in the wind tunnel: when do the wings start to swing
+- 19860022096 and 19860020342, the same in flight; 19780014085 and 19800015774, loads on a fighter above the speed of sound
+- 20010047400, F-16XL: CFD against flight and wind tunnel (for step 8)
+
+Not available: 19820017331 (total drag of an F-16E) is not in the archive; the 1976 wind tunnel reports ADB014360 and ADA028078 are at apps.dtic.mil, which refuses automatic access.

@@ -32,10 +32,18 @@ def environment():
     d = os.path.join(HERE, 'Intermediate', 'StandInSDK'); f = os.path.join(d, 'HostWin64', 'Win64', 'Windows Kits', 'NETFXSDK', '4.6.2'); os.makedirs(os.path.join(f, 'Include', 'um'), exist_ok=True); os.makedirs(os.path.join(f, 'lib', 'um', 'x64'), exist_ok=True)
     with open(os.path.join(f, 'Include', 'um', 'mscoree.h'), 'w') as h: h.write('#error "Empty stand-in, see environment() in game/game.py. Install the .NET Framework SDK to really use this header."\n')
     env['UE_SDKS_ROOT'] = d; return env
+def tied(p):
+    """the program p ends when this script ends, however it ends. Without this a stopped test leaves its game behind, which keeps the files of the project open (31 December 2026: only a restart of the computer helped). Programs that p starts are left alone: other games may use them"""
+    import ctypes as C; from ctypes import wintypes as T; K = C.WinDLL('kernel32', use_last_error=True); K.CreateJobObjectW.restype = K.OpenProcess.restype = T.HANDLE; K.CreateJobObjectW.argtypes = (C.c_void_p, T.LPCWSTR); K.AssignProcessToJobObject.argtypes = (T.HANDLE, T.HANDLE); K.SetInformationJobObject.argtypes = (T.HANDLE, C.c_int, C.c_void_p, T.DWORD)
+    class Basic(C.Structure): _fields_ = [('a', C.c_int64), ('b', C.c_int64), ('LimitFlags', T.DWORD), ('c', C.c_size_t), ('d', C.c_size_t), ('e', T.DWORD), ('f', C.c_size_t), ('g', T.DWORD), ('h', T.DWORD)]
+    class Extended(C.Structure): _fields_ = [('basic', Basic), ('io', C.c_uint64*6), ('m', C.c_size_t*4)]
+    q = Extended(); q.basic.LimitFlags = 0x2000 | 0x1000; job = K.CreateJobObjectW(None, None)          # kill when the last handle closes; children of p may leave
+    if not job or not K.SetInformationJobObject(job, 9, C.byref(q), C.sizeof(q)) or not K.AssignProcessToJobObject(job, int(p._handle)): print('note: the program would go on if this script is stopped, error', C.get_last_error())
+    return job
 def run(cmd, log, env=None, show=None):
     """runs, keeps the whole output in build/logs, prints only the lines that matter"""
     os.makedirs(LOG, exist_ok=True); path = os.path.join(LOG, log); t = time.time()
-    with open(path, 'w', encoding='utf-8') as f: r = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env or os.environ, cwd=HERE).returncode
+    with open(path, 'w', encoding='utf-8') as f: q = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env or os.environ, cwd=HERE); job = tied(q); r = q.wait()
     L = open(path, encoding='utf-8', errors='replace').read().splitlines(); hit = [q for q in L if show(q)] if show else L[-25:]; print('\n'.join(q[:300] for q in hit[-60:])); print(f'exit {r}, {time.time()-t:.0f} s, log: {path}'); return r
 def compile(kind='Editor', config='Development'):
     if config != 'Development' or kind not in ('Editor', 'Game'): sys.exit('compile [Editor|Game]')
@@ -72,7 +80,8 @@ STEPS = {
  'airfield': ('airfield', [], LAND+['game/world/airfield.py', 'game/world/make_world.py'], [('python', 'game/world/airfield.py')], [EXP+'airfield/place.json']),
  'sound': ('all sounds', [], ['game/sound/make_sound.py'], [('python', 'game/sound/make_sound.py')], [EXP+'sound/sound.json']),
  'code': ('C++ code with vehicles/f16c/sim/jet.c', [], ['game/Source/ValleyRun/*', 'vehicles/f16c/sim/jet.c'], [('compile',)], ['game/Binaries/Win64/UnrealEditor-ValleyRun.dll']),
- 'jet': ('the jet in Unreal', ['code', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Vehicles/f16c/airframe/Airframe.uasset', CON+'Vehicles/f16c/pilot/Body.uasset', CON+'Data/f16c/cockpit.json', CON+'Vehicles/f16c/panel/Panel.uasset']),
+ 'vapour': ('the vapour of hard turns, calculated, for Unreal', [], [J+'vapour/*.py', J+'vapour/*.c'], [('python', J+'vapour/calc.py', '.7'), ('python', J+'vapour/for_game.py')], [EXP+'f16c/vapour/cloud.png', EXP+'f16c/vapour/noise.png']),
+ 'jet': ('the jet in Unreal', ['code', 'vapour', 'bake cockpit', 'bake panel', 'bake sides', 'bake seat', 'bake pilot', 'bake airframe', 'land'], ['game/tools/ue_import.py'], [('unreal', 'game/tools/ue_import.py', 'special', 'vapour', 'airframe', 'gear', 'panel', 'sides', 'cockpit', 'seat', 'pilot')], [CON+'Vehicles/f16c/airframe/Airframe.uasset', CON+'Vehicles/f16c/pilot/Body.uasset', CON+'Data/f16c/cockpit.json', CON+'Vehicles/f16c/panel/Panel.uasset']),
  'tanker': ('the KC-135R in Unreal', ['code'], ['game/tools/ue_tanker.py', 'game/tools/ue_import.py', *['vehicles/kc135r/'+f for f in ('kc135/spec.py', 'kc135/meshlib.py', 'kc135/airframe.py', 'kc135/rig.py', 'kc135/texpaint.py', 'blender/kc_blender.py', 'blender/export.py', 'blender/pod_window.py', 'blender/boomer.py')]], [('unreal', 'game/tools/ue_tanker.py')], [CON+'Vehicles/kc135r/KC135R.uasset', CON+'Vehicles/kc135r/window/PodWindow.uasset', CON+'Data/kc135r/tanker.json']),
  'ground': ('ground, water, mountains, airfield and bridge in Unreal', ['code', 'land', 'airfield', 'bridge', 'tunnels'], ['game/tools/ue_world.py', 'game/tools/ue_import.py'], [('unreal', 'game/tools/ue_world.py', 'assets', 'things')], [CON+'World/M_Land.uasset', CON+'World/airfield/pavement.uasset', CON+'World/bridge/bridge.uasset', CON+'World/tunnels/east.uasset', CON+'Data/trees.bin']),
  'forest': ('trees and boulders in Unreal', ['ground', 'plants'], ['game/tools/ue_plants.py'], [('unreal', 'game/tools/ue_plants.py')], [CON+'World/plants/rock_7.uasset']),
