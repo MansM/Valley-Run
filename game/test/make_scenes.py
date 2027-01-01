@@ -4,7 +4,7 @@ import os, sys
 G = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(G, 'world')); import land as W
 def at(a, b, z): x, y = W.place(a, b); return f'{float(x):.2f} {float(y):.2f} {W.RW_Z+z:.2f}'
 T0, WAIT = 2.4, 4.8; GO = T0+WAIT; LATER = round(GO+10.5-16.5, 2)          # the pilot opens the throttle against the brakes, lets go at GO and is off the ground 10.5 s later; the shots from the fly-past on were made for a take-off at 16.5 s
-TAKEOFF = [(0, 'finest -'), (0, 'hud 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0, 'start 0'), (0, 'sun 214 7.5'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'haze .010'), (0, 'expose .95'),
+TAKEOFF = [(0, 'finest -'), (0, 'hud 0'), (0, 'humid 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0, 'start 0'), (0, 'sun 214 7.5'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'haze .010'), (0, 'expose .95'),
  # 1 straight from the front, very long lens: the whistle of the engine climbs
  (.3, f'stand {at(880, 2.2, 1.0)}  {at(1340, 0, 2.1)} 2.9'), (.3, f'glide {at(880, -1.6, 1.0)}  {at(1340, 0, 2.1)} 2.5 5'), (.8, 'film takeoff hdr'), (T0, f'takeoff {WAIT}'),
  # 2 the pilot; the sun stands in the visor
@@ -29,7 +29,7 @@ TAKEOFF = [(0, 'finest -'), (0, 'hud 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0,
  (26.5, 'sun 255 7'), (26.5, 'haze .012'), (31.8, 'behind 330 52'), (31.8, 'join -'), (31.8, 'outside 27'), (31.8, 'cam 10 -7 2700'), (33.8, 'resume -'),
  # 12 through the HUD
  (36.8, 'inside 30'), (36.8, 'look 0 4'), (40.2, 'film -'), (40.4, 'quit')]]
-LOOK = [(0, 'finest -'), (0, 'hud 0'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'shutter .6'), (0, 'cabin 0')]
+LOOK = [(0, 'finest -'), (0, 'hud 0'), (0, 'humid 0'), (0, 'grade 1'), (0, 'shafts 1'), (0, 'shutter .6'), (0, 'cabin 0')]
 # the valley, fast: 24 m over the water at 250 m/s (faster or lower than that the AI pilot cannot follow the bends: test it first), wide lenses, cameras low over the water, short shots, the longest exposure
 RIVER = LOOK+[(0, 'start 1'), (0, 'auto 24 250'), (0, 'sun 348 13'), (0, 'haze .012'), (0, 'expose 1.2'), (0, 'shutter 1'),
  (2.8, 'outside 78'), (2.8, 'cam 0 4 1250'), (3.2, 'film river hdr'), (5.3, 'pause -'),

@@ -18,6 +18,7 @@ public:
 	void Shafts(double K);                                         // glow that the low sun throws past edges, 0 = none
 	void Shutter(double Part);                                     // how long each picture is exposed, as a part of the time between two pictures: .5 = as usual in films (180 degrees), 1 = as long as possible; more smear, more speed
 	double Day() const;                                            // how much daylight there is: 1 with the sun 10 degrees up or more, .06 at dusk
+	FVector ToSun() const;                                         // direction, in Unreal's axes
 private:
 	UPROPERTY() TObjectPtr<class ADirectionalLight> Light; UPROPERTY() TObjectPtr<class APostProcessVolume> Lens; UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
 };

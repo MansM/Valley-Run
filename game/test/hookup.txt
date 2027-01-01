@@ -1,5 +1,6 @@
 # the refuelling as a film in one go, cut live: python game/game.py test game/test/hookup.txt 3840x1608 -> game/Saved/Test/hookup/hookup.mp4 (docs/film2.md, task D). Low sun, long lenses, always moving; pause and resume are cuts in time, slow is slow motion
 0 hud 0
+0 humid 0
 0 finest -
 0 behind 41 15.6
 0 fuel 3100

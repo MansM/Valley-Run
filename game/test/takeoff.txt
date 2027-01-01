@@ -1,6 +1,7 @@
 # written by game/test/make_scenes.py
 0 finest -
 0 hud 0
+0 humid 0
 0 shutter .6
 0 cabin 0
 0 start 0

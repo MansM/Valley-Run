@@ -240,52 +240,58 @@ void AVRJet::See(double Dt)
 	const APlayerController* Pc = GetWorld()->GetFirstPlayerController(); if (!Pc || !Pc->PlayerCameraManager) return;
 	const FVector Seen = Pc->PlayerCameraManager->GetCameraLocation(), Way = Seen-EyeWas; EyeNow = Seen+(Way.Size() < 100*(Jet.Speed()*Dt*1.3+.05) ? Way : FVector::ZeroVector); EyeWas = Seen;
 }
-/* Vapour in hard turns, after film of the F-16 demo team at dusk (DVIDS 890360, 0:17 to 0:50): on both sides a thin dense line begins beside the cockpit, bursts open behind the canopy into a spindle a metre thick over the wing root, and ends before the fin; bright in the sun and dark in the shade, gone as soon as he lets go. They are the vortices of the strakes:
-   the pressure in them drops with the dynamic pressure and the square of the angle of attack, so they come in a hard, fast turn and not at the landing. The long trails of the wing tips are as in the first film (trails in film/fx.py): the owner wants them; not seen in that film of the real one, so how strong they are is taste */
+/* Vapour in hard turns: the same calculated cloud as in the film (vehicles/f16c/vapour/calc.py), as a 3D texture that M_Vapour looks through step by step, and the trails of the wing tips as round threads. How much water condenses hangs on the load: the lift, and with it the drop in pressure over the wing, grows with it at every speed.
+   The shape stands over the wing and only changes slowly (3 m/s at 247 m/s), or it flashes: see calm.py there. High up the air is dry and there is none */
+static double Thread(const double (&T)[6][8], double G, double M)          // from the tables below: load, metres behind the tip
+{
+	static const double Gs[] = {3, 4, 5, 6, 7, 9}, Ms[] = {2, 5, 10, 20, 30, 45, 70, 100}; if (M >= 100) return 0; const double Less = FMath::Clamp((G-2.2)/.8, 0., 1.)*FMath::Min(1., M/2)*(1-FMath::SmoothStep(25., 55., M));          /* gone after 55 m: as in the film the owner approved; longer ones looked like painted lines */
+	 G = FMath::Clamp(G, 3., 9.); M = FMath::Max(M, 2.);
+	int I = 0, J = 0; while (I < 4 && G > Gs[I+1]) I++; while (J < 6 && M > Ms[J+1]) J++; const double A = (G-Gs[I])/(Gs[I+1]-Gs[I]), B = (M-Ms[J])/(Ms[J+1]-Ms[J]); return Less*FMath::Lerp(FMath::Lerp(T[I][J], T[I][J+1], B), FMath::Lerp(T[I+1][J], T[I+1][J+1], B), A);
+}
 void AVRJet::Vapour(double Dt)
 {
-	const double V = Jet.Speed(), H = Jet.Pos().Z+609.6, Rho = 1.225*FMath::Pow(FMath::Max(.1, 1-2.25577e-5*H), 4.2559), Al = FMath::DegreesToRadians(FMath::Max(0., Jet.O.Alpha-1)), Deep = .5*Rho*V*V/1000*Al*Al;          // kPa
-	const double Damp = Crashed ? 0 : Humid*(1-FMath::SmoothStep(1500., 4500., H)), Want = V > 60 ? FMath::SmoothStep(.40, 1.0, Deep)*Damp : 0; Mist += (Want-Mist)*(1-FMath::Exp(-Dt/(Want > Mist ? .06 : .12)));
-	const double Load = V > 60 ? Jet.O.G*230/V : 0, WantT = FMath::SmoothStep(3.0, 5.6, Load)*Damp; TipMist += (WantT-TipMist)*(1-FMath::Exp(-Dt/.10)); Stream = FMath::Fmod(Stream+Dt*V*.16, 4096.);
-	constexpr int NP = 24; const FVector Cg(0, Jet.Cg(), 0);
-	if (Mist > .004 || Mists.Num())
+	const double V = Jet.Speed(), H = Jet.Pos().Z+609.6, Damp = Crashed ? 0 : Humid*(1-FMath::SmoothStep(1500., 4500., H)), Now = V > 60 ? Jet.O.G : 0; Mist += (Now-Mist)*(1-FMath::Exp(-Dt/(Now > Mist ? .07 : .10))); Stream += Dt*V*.012;
+	const FVector Sun = Sky ? Sky->ToSun() : FVector::UpVector; double Is = 0; if (Sun.Z > 0) for (int K = 0; K < 3; K++) { FHitResult Hit; const FVector D = VR::FilmDir(Sun), P = Jet.Pos()+FVector(0, 0, 1)+D*(K ? 40 : 1)-FVector(0, 0, FMath::Min(8.*K, .5*AglM)); if (!Trace(P, P+D*12000, Hit)) Is += 1/3.; } SunSee += (Is-SunSee)*(1-FMath::Exp(-Dt/.10));          /* three beams, two of them 8 and 16 m lower: the trees on the ridges throw shadows too, but one cannot hit them */          // does a mountain stand before the sun?
+	// the cloud over strakes and wing: a box round the jet, seen from inside; the material does the rest
+	const bool On = Mist > 2.3 && Damp > .01, Warm = VeilAge < 4; VeilAge += Dt; if (!Veil && Humid > 0)          /* made at once and shown empty for some seconds: Unreal gets a material ready only when it is first drawn, and the cloud popped up a third of a second late in the first hard turn */
 	{
-		if (!Mists.Num()) if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Vapour.M_Vapour"))) for (int I = 0; I < 2*NP; I++)
-		{
-			UStaticMeshComponent* D = NewObject<UStaticMeshComponent>(this); D->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); D->SetupAttachment(Model); D->SetUsingAbsoluteRotation(true); D->SetUsingAbsoluteScale(true); D->SetUsingAbsoluteLocation(true); D->SetCollisionEnabled(ECollisionEnabled::NoCollision); D->SetCastShadow(false); D->SetVisibility(false); D->RegisterComponent();
-			MistMats.Add(UMaterialInstanceDynamic::Create(M, this)); D->SetMaterial(0, MistMats.Last()); Mists.Add(D);
-		}
-		for (int I = 0; I < Mists.Num(); I++)
-		{
-			const bool On = Mist > .004; Mists[I]->SetVisibility(On); if (!On) continue; const int S = I < NP ? 1 : -1; const double U = (I%NP+.5)/NP, Len = .70+.34*Mist, T = U*Len;
-			const double Beat = 1+.16*FMath::PerlinNoise1D(float(Clock*9+S*31))+.20*FMath::PerlinNoise1D(float(Clock*23+S*17-U*3));          /* it breathes */
-			auto Way = [&](double W) { return FVector(S*(W < .23 ? FMath::Lerp(.68, .98, W/.23) : FMath::Lerp(.98, 1.58, (W-.23)/.77)), FMath::Lerp(3.45, -4.1, W), FMath::Lerp(.12, .74, FMath::SmoothStep(.05, .80, W))); };
-			const double Thick = FMath::SmoothStep(0., .06, U)*FMath::Lerp(.75, 1., FMath::SmoothStep(.20, .32, U))*(1-FMath::SmoothStep(.56, .96, U)), Rad = FMath::Lerp(.055, .50, FMath::SmoothStep(.20, .48, U))*(.75+.25*Mist);
-			const FVector At = VR::World(Jet.Pos()+Jet.ToWorld(Way(T)-Cg)), Along = VR::World(Jet.ToWorld(Way(T+.02)-Way(T))).GetSafeNormal(), To = (EyeNow-At).GetSafeNormal(); const double Flat = FMath::Sqrt(FMath::Max(0., 1-FMath::Square(Along|To))), Long = FMath::Lerp(2*Rad, 1.05, Flat);
-			Mists[I]->SetWorldLocationAndRotation(At, FRotationMatrix::MakeFromZX(To, Along).ToQuat()); Mists[I]->SetWorldScale3D(FVector(Long, 2.3*Rad, 1)); UMaterialInstanceDynamic* M = MistMats[I];
-			M->SetScalarParameterValue(TEXT("Cover"), float(.74*Mist*Thick*Beat*(.10+.90*Flat))); M->SetScalarParameterValue(TEXT("At"), float(-7.55*T+Stream)); M->SetScalarParameterValue(TEXT("Long"), float(Long)); M->SetScalarParameterValue(TEXT("Wide"), float(2.3*Rad)); M->SetScalarParameterValue(TEXT("Seed"), float(S*13)); M->SetScalarParameterValue(TEXT("Torn"), float(.42+.38*U));
-		}
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Vapour.M_Vapour")); if (!M) { Humid = 0; return; } Veil = NewObject<UProceduralMeshComponent>(this); Veil->SetupAttachment(Model); Veil->SetCollisionEnabled(ECollisionEnabled::NoCollision); Veil->SetCastShadow(false); Veil->RegisterComponent();
+		TArray<FVector> P; for (int I = 0; I < 8; I++) P.Add(VR::Model(I & 1 ? 5.1 : -5.1, I & 2 ? 4.1 : -6.2, I & 4 ? 2.35 : -.35)); static const int Q[6][4] = {{0, 2, 1, 3}, {4, 5, 6, 7}, {0, 1, 4, 5}, {2, 6, 3, 7}, {0, 4, 2, 6}, {1, 3, 5, 7}}; TArray<int32> T; for (auto& F : Q) T.Append({F[0], F[1], F[2], F[2], F[1], F[3]});
+		Veil->CreateMeshSection(0, P, T, {}, {}, TArray<FColor>(), {}, false); VeilMat = UMaterialInstanceDynamic::Create(M, this); Veil->SetMaterial(0, VeilMat);
 	}
-	/* ribbons that stay where the wing tips were, sink a little and fade */
-	constexpr int MOSTT = 480; constexpr double LIFE = 2.2; bool Any = TipMist > .01;
+	if (Veil) Veil->SetVisibility(On || Warm); auto Axis = [&](const FVector& D) { const FVector L = Model->GetComponentTransform().InverseTransformVectorNoScale(D); return FLinearColor(float(L.X), float(-L.Y), float(L.Z)); };
+	if (On)
+	{
+		static const double Ld[] = {4, 5.5, 7, 9}; float W[4] = {0, 0, 0, 0}; const double Gn = FMath::Min(Mist, 9.); if (Gn < 4) W[0] = float((Gn-2.3)/1.7); else { int I = 0; while (I < 2 && Gn > Ld[I+1]) I++; const float F = float((Gn-Ld[I])/(Ld[I+1]-Ld[I])); W[I] = 1-F; W[I+1] = F; } const float D = float(Damp);
+		FLinearColor S = Axis(Sun); S.A = float(SunSee); VeilMat->SetVectorParameterValue(TEXT("Loads"), FLinearColor(W[0]*D, W[1]*D, W[2]*D, W[3]*D)); VeilMat->SetVectorParameterValue(TEXT("ToSun"), S); VeilMat->SetVectorParameterValue(TEXT("Up"), Axis(FVector::UpVector)); VeilMat->SetScalarParameterValue(TEXT("Load"), float(Mist)); VeilMat->SetScalarParameterValue(TEXT("Drift"), float(Stream)); VeilMat->SetScalarParameterValue(TEXT("Burn"), float(Jet.O.Burner));
+	}
+	/* the trails stay where the wing tips were and sink a little. How thick (light that gets through the middle = exp(-thick)) and how wide (metres) 2, 5, 10, 20, 30, 45, 70, 100 m behind the tip at 3, 4, 5, 6, 7, 9 g: printed by for_game.py */
+	static const double Thick[6][8] = {{0.00, 0.07, 0.15, 0.14, 0.09, 0.03, 0.00, 0.00}, {0.06, 0.22, 0.35, 0.34, 0.25, 0.14, 0.03, 0.00}, {0.16, 0.40, 0.58, 0.58, 0.46, 0.29, 0.12, 0.02}, {0.29, 0.59, 0.80, 0.83, 0.69, 0.48, 0.25, 0.09}, {0.43, 0.75, 0.97, 1.07, 0.93, 0.69, 0.40, 0.19}, {0.66, 0.96, 1.24, 1.46, 1.42, 1.15, 0.76, 0.45}};
+	static const double Wide[6][8] = {{.03, .03, .05, .05, .05, .04, .04, .04}, {.03, .05, .07, .08, .08, .07, .05, .05}, {.04, .07, .09, .10, .10, .10, .08, .05}, {.05, .08, .11, .12, .12, .12, .11, .09}, {.06, .10, .13, .15, .15, .14, .13, .12}, {.09, .14, .18, .20, .19, .19, .18, .17}};
+	constexpr int MOSTT = 160; bool Any = false; const FVector Cg(0, Jet.Cg(), 0);
 	for (int K = 0; K < 2; K++)
 	{
-		TArray<FTrail>& A = Trails[K]; const int S = K ? -1 : 1; const FVector Tip = Jet.Pos()+Jet.ToWorld(FVector(S*4.88, -4.30, .012+.316*(K ? BendL : BendR))-Cg); if (A.Num() && FVector::Dist(A.Last().P, Tip) > 40) A.Reset();
-		for (FTrail& Q : A) { Q.Age += Dt; Q.P.Z -= .8*Dt; } while (A.Num() && A[0].Age > LIFE) A.RemoveAt(0); if (TipMist > .01 || A.Num()) { const double Far = A.Num() ? A.Last().Far+FVector::Dist(A.Last().P, Tip) : 0; if (A.Num() > 1 && FVector::Dist(A[A.Num()-2].P, Tip) < 1.3) A.Last() = {Tip, 0, TipMist, A[A.Num()-2].Far+FVector::Dist(A[A.Num()-2].P, Tip)}; else if (A.Num() < MOSTT) A.Add({Tip, 0, TipMist, Far}); }
-		Any |= A.Num() > 1 && A[0].Amt+A.Last().Amt > .01;
+		TArray<FTrail>& A = Trails[K]; const int S = K ? -1 : 1; const FVector Tip = Jet.Pos()+Jet.ToWorld(FVector(S*4.88, -4.30, .012+.316*(K ? BendL : BendR))-Cg); if (A.Num() && FVector::Dist(A.Last().P, Tip) > 40) A.Reset(); for (FTrail& Q : A) Q.P.Z -= .8*Dt;
+		const double Far = A.Num() ? A.Last().Far+FVector::Dist(A.Last().P, Tip) : 0, Amt = Mist*(Damp > .01 ? 1 : 0); if (A.Num() > 1 && A.Last().Far-A[A.Num()-2].Far < .9 && Far-A[A.Num()-2].Far < 1.3) A.Last() = {Tip, 0, Amt, A[A.Num()-2].Far+FVector::Dist(A[A.Num()-2].P, Tip)}; else A.Add({Tip, 0, Amt, Far});
+		while (A.Num() && (A.Last().Far-A[0].Far > 58 || A.Num() >= MOSTT)) A.RemoveAt(0); for (const FTrail& Q : A) Any |= Q.Amt > 2.9;
 	}
-	if (!Ribbon && !Any) return;
+	if (!Ribbon && Humid <= 0) return;
 	if (!Ribbon) { Ribbon = NewObject<UProceduralMeshComponent>(this); Ribbon->SetupAttachment(Model); Ribbon->SetUsingAbsoluteRotation(true); Ribbon->SetUsingAbsoluteScale(true); Ribbon->SetUsingAbsoluteLocation(true); Ribbon->SetCollisionEnabled(ECollisionEnabled::NoCollision); Ribbon->SetCastShadow(false); Ribbon->RegisterComponent(); }
-	Ribbon->SetVisibility(Any); if (!Any) return; const FVector Zero = VR::World(Jet.Pos()); Ribbon->SetWorldLocationAndRotation(Zero, FQuat::Identity);
-	TArray<FVector> Vx, Nm; TArray<FVector2D> Uv; TArray<FColor> Cl; TArray<FProcMeshTangent> Tg; const int Row = MOSTT+1; const bool New = Ribbon->GetNumSections() == 0; TArray<int32> Tri; Vx.Reserve(Row*4);
-	for (int K = 0; K < 2; K++) for (int I = 0; I < Row; I++)
+	Ribbon->SetVisibility(Any || Warm); if (!Any && !Warm) return; const FVector Zero = VR::World(Jet.Pos()); Ribbon->SetWorldLocationAndRotation(Zero, FQuat::Identity);
+	TArray<FVector> Vx, Nm; TArray<FVector2D> Uv; TArray<FColor> Cl; TArray<FProcMeshTangent> Tg; const bool New = Ribbon->GetNumSections() == 0; TArray<int32> Tri; Vx.Reserve(MOSTT*4);
+	for (int K = 0; K < 2; K++) for (int I = 0; I < MOSTT; I++)
 	{
-		const TArray<FTrail>& A = Trails[K]; const int J = FMath::Min(I, A.Num()-1); FVector P = FVector::ZeroVector, Side(0, 0, 1); double Al2 = 0, Far = 0;
-		if (J >= 0 && A.Num() > 1) { const FTrail& Q = A[J]; const FVector D = VR::World(A[FMath::Min(J+1, A.Num()-1)].P-A[FMath::Max(J-1, 0)].P).GetSafeNormal(); P = VR::World(Q.P)-Zero; const double F = Q.Age/LIFE; Side = (D^(EyeNow-Zero-P)).GetSafeNormal()*(7+46*FMath::Pow(F, .75)); Al2 = .85*Q.Amt*FMath::Exp(-2.6*F)*FMath::Min(1., (1-F)*4)*FMath::SmoothStep(0., .012, Q.Age); Far = Q.Far; }
-		const FColor C(255, 255, 255, uint8(FMath::Clamp(Al2, 0., 1.)*255)); for (int E = 0; E < 2; E++) { Vx.Add(P+Side*(E ? 1 : -1)); Nm.Add(FVector::UpVector); Uv.Add(FVector2D(Far, E)); Cl.Add(C); Tg.Add(FProcMeshTangent(1, 0, 0)); }
-		if (New && I < Row-1) { const int B = (K*Row+I)*2; Tri.Append({B, B+1, B+2, B+2, B+1, B+3}); }
+		const TArray<FTrail>& A = Trails[K]; const int J = FMath::Min(I, A.Num()-1); FVector P = FVector::ZeroVector, Side(0, 0, 1); double T = 0;
+		if (J >= 0 && A.Num() > 1)
+		{
+			const FTrail& Q = A[J]; const double M = A.Last().Far-Q.Far; const FVector D = VR::World(A[FMath::Min(J+1, A.Num()-1)].P-A[FMath::Max(J-1, 0)].P).GetSafeNormal(); P = VR::World(Q.P)-Zero; const FVector To = EyeNow-Zero-P; const double Off = To.Size()/100, Real = Thread(Wide, Q.Amt, M)+.02, Rad = FMath::Max(Real, Off*.0005);          /* never thinner than a dot of the screen, but then fainter */
+			Side = (D^To).GetSafeNormal()*Rad*220; T = Thread(Thick, Q.Amt, M)*Damp*Real/Rad/FMath::Max((D^To.GetSafeNormal()).Size(), .25);          /* seen along the thread there is more of it in the way */
+		}
+		const FColor C(255, 255, 255, uint8(FMath::Clamp(T/3, 0., 1.)*255)); for (int E = 0; E < 2; E++) { Vx.Add(P+Side*(E ? 1 : -1)); Nm.Add(FVector::UpVector); Uv.Add(FVector2D(0, E ? 1 : -1)); Cl.Add(C); Tg.Add(FProcMeshTangent(1, 0, 0)); }
+		if (New && I < MOSTT-1) { const int B = (K*MOSTT+I)*2; Tri.Append({B, B+1, B+2, B+2, B+1, B+3}); }
 	}
-	if (New) { Ribbon->CreateMeshSection(0, Vx, Tri, Nm, Uv, Cl, Tg, false); Ribbon->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Trail.M_Trail"))); } else Ribbon->UpdateMeshSection(0, Vx, Nm, Uv, Cl, Tg);
+	if (New) { Ribbon->CreateMeshSection(0, Vx, Tri, Nm, Uv, Cl, Tg, false); if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Trail.M_Trail"))) { ThreadMat = UMaterialInstanceDynamic::Create(M, this); Ribbon->SetMaterial(0, ThreadMat); } } else Ribbon->UpdateMeshSection(0, Vx, Nm, Uv, Cl, Tg);
+	if (ThreadMat) ThreadMat->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(float(Sun.X), float(Sun.Y), float(Sun.Z), float(SunSee)));
 }
 void AVRJet::Puff(double Dt)
 {
