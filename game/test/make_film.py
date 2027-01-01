@@ -26,6 +26,7 @@ if __name__ == '__main__':
     if not a.keep: [film(n, a, x) for n in SCENES if n in a.only.split(',')]          # one after the other: in the highest quality one game needs 14 GB of graphics memory
     bad = run(os.path.join(G, 'test', 'test_calm.py'), *names)+run(os.path.join(G, 'test', 'test_tones.py'), *names, *more)+run(os.path.join(G, 'test', 'test_cuts.py'), *names); size = '4K' if a.size.startswith('3840') else a.size.split('x')[0]+' wide'; name = f'whole film, {a.name}, {size} {"normal colours" if a.sdr else "HDR10"}'; out = os.path.join(R, 'renders', 'check game'); tmp = os.path.join(R, 'build', 'film.mp4'); mixer = os.path.join(G, 'sound', 'mixer.py'); os.makedirs(out, exist_ok=True)
     if run(mixer, 'film', tmp, *names, *more): sys.exit('the mixer failed')
+    if run(os.path.join(G, 'test', 'test_same.py'), tmp, *names): sys.exit(f'NOT finished: the film does not show what was recorded, see above. It stays in {tmp}')
     bad += run(os.path.join(G, 'test', 'test_flash.py'), tmp)+run(os.path.join(G, 'test', 'test_joins.py'), tmp, *names); miss = check(tmp); err = subprocess.run(['ffmpeg', '-v', 'error', '-i', tmp, '-map', '0', '-f', 'null', '-'], capture_output=True, text=True).stderr.strip()
     if miss or err: sys.exit(f'NOT finished, it stays in {tmp}. Missing for YouTube: {miss}; mistakes: {err[:300]}')
     os.replace(tmp, os.path.join(out, name+'.mp4')); print('ready:', name+'.mp4', '' if not bad else '  LOOK: wobbling, a tone, a double picture, a flash or a thump, see above')

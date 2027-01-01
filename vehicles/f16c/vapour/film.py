@@ -57,6 +57,7 @@ def frame(W,Ms):          # only the part of the picture with cloud in it is cal
     for M in Ms: p=(np.c_[c,np.ones(len(c))]@np.array(M.inverted()).T)[:,:3]; ok=p[:,2]<-.3; b+=[(0,0),(1,1)] if not ok.all() else []; b+=list(np.c_[.5-p[ok,0]/p[ok,2]/tn/2,.5-p[ok,1]/p[ok,2]/tn/2*rd.resolution_x/rd.resolution_y])
     b=np.array(b); lo,hi=np.clip(b.min(0)-.02,0,1),np.clip(b.max(0)+.02,0,1); rd.use_border=True; rd.use_crop_to_border=False; rd.border_min_x,rd.border_min_y,rd.border_max_x,rd.border_max_y=map(float,(*lo,*hi)); return bool((hi-lo>.002).all())
 for p in range(first,min(last,len(film)-1)+1,step):
+    if gl[film[p]]<=2.3 and not any(gl[max(0,film[p]-14):film[p]]>2.3): continue          # no cloud, no trail: nothing to draw
     k=film[p]; W=cloud(k); f=out+f'/{os.getpid()}_{p}.vdb'; gr=openvdb.FloatGrid(); gr.copyFromArray(W); gr.transform=openvdb.createLinearTransform([[Hx,0,0,0],[0,Hy,0,0],[0,0,Hz,0],[float(x[0]),float(y[0]),float(z[0]),1]]); gr.name='density'; openvdb.write(f,grids=[gr])
     if vo: q=vo.data; bpy.data.objects.remove(vo); bpy.data.volumes.remove(q); os.remove(old)          # a name of its own for every picture: Blender keeps a file it has read, and drew the same two clouds in turn
     old=f
@@ -64,4 +65,5 @@ for p in range(first,min(last,len(film)-1)+1,step):
     for b in bend: b.value=gl[k]/5
     for o in flame: o.hide_render=float(rows[k]['burner'])<.15
     cam.data.angle=2*math.atan(math.tan(math.radians(fov[k]/2))*9/16*rd.resolution_x/rd.resolution_y); on=frame(W,see(k)); dt.inputs[1].default_value=(Rt[k][2],N[k][2],U[k][2]); lamp.rotation_euler=Vector(-vec(k,SUN)).to_track_quat('-Z','Y').to_euler(); rd.filepath=out+f'/{p:05d}'+('_jet' if show else '')+'.png'; on and bpy.ops.render.render(write_still=True)
+if vo: q=vo.data; bpy.data.objects.remove(vo); bpy.data.volumes.remove(q); os.remove(old)
 print('VAPOUR',first,last,'%.1f s a picture'%((time.time()-T0)/max(1,len(range(first,last+1,step)))))
