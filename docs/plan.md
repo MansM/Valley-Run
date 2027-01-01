@@ -437,7 +437,7 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | Take-off run with afterburner | 444 m, 167 knots (the aircraft on its own, outside Unreal: 452 m, 168 knots) |
 | Landing by the test pilot | 0.0 m beside the line, 2.9 m/s, stops after 1,590 m with 941 m left |
 | The valley of the film, followed by the test pilot | 60 m above the river at 244 to 257 m/s and up to 7.8 g, no crash |
-| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows). **Slower on 1 January 2027: 99 to 127 on the same stretch** (low through the valley, seen from outside: 92, with vapour 90). See `CLAUDE.md`, open points of the game, 15 |
+| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows). On 1 January 2027 between 129 and 186 on the same stretch; low through the valley, seen from outside: 120, with vapour 117. See `CLAUDE.md`, open points of the game, 15 |
 | The version without the editor | the same take-off and landing, all checks passed |
 
 **Decisions**
