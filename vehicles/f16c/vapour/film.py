@@ -13,7 +13,7 @@ t=A('t')[:,0]; C,F,UP=A('cx','cy','cz'),A('fx','fy','fz'),A('ux','uy','uz'); J,N
 loc=lambda k,p: np.stack([(p-J[k])@Rt[k],(p-J[k])@N[k]+CG,(p-J[k])@U[k]],-1); vec=lambda k,v: np.array([v@Rt[k],v@N[k],v@U[k]])
 Hx,Hy,Hz=.05,.08,.045; x=np.arange(-5.7,5.7,Hx); y=np.arange(-17.,3.9,Hy); z=np.arange(-.7,2.5,Hz); S=(len(x),len(y),len(z)); gx,gy,gz=(q.astype(np.float32) for q in np.meshgrid(x,y,z,indexing='ij')); LAT=np.random.default_rng(4).normal(0,1,(6,64,64,64)).astype(np.float32); RISE=WB.rise(gx,np.clip(gy,-4.3,1)).astype(np.float32)
 import ctypes as CT
-LIB=CT.CDLL(next(f for f in (HERE+'/cache/cloud'+e for e in ('.dll','.so')) if os.path.exists(f))); ptr=lambda q,c:q.ctypes.data_as(CT.POINTER(c)); OPEN=.6; TORN=float(os.environ.get('VR_TORN','.30')); FINE=float(os.environ.get('VR_FINE','.20'))          # the shutter of the film
+LIB=CT.CDLL(next(f for f in (HERE+'/cache/cloud'+e for e in ('.dll','.so')) if os.path.exists(f))); ptr=lambda q,c:q.ctypes.data_as(CT.POINTER(c)); OPEN=.6; TORN=float(os.environ.get('VR_TORN','.30')); FINE=float(os.environ.get('VR_FINE','.05'))          # the shutter of the film
 def wider(G):          # the places a swirl can reach
     for ax in range(3):
         for st in (1,2,2): G=np.maximum(G,np.maximum(np.roll(G,st,ax),np.roll(G,-st,ax)))
