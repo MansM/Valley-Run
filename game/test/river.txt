@@ -45,9 +45,7 @@
 33.2 resume -
 35 track -170 2769 3.1  26
 35 glide -170 2769 3.1  0 0 0  62 1.1
-35.35 slow .5
 35.55 climb 20
-36 slow 1
 36.2 sun 2 9
 36.6 inside 56
 38.4 outside 52

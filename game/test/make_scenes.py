@@ -42,7 +42,7 @@ RIVER = LOOK+[(0, 'start 1'), (0, 'auto 24 250'), (0, 'sun 348 13'), (0, 'haze .
  (27.0, 'outside 66'), (27.0, 'cam 74 1 1450'), (27.2, 'resume -'), (28.9, 'pause -'),    # beside it
  (29.2, 'mount -5.6 -3.4 .9  -1.5 6 .1  80'), (29.4, 'resume -'), (31.2, 'pause -'),      # on the wing
  (33.0, 'inside 58'), (33.2, 'resume -'),
- (35.0, 'track -170 2769 3.1  26'), (35.0, 'glide -170 2769 3.1  0 0 0  62 1.1'), (35.35, 'slow .5'), (36.0, 'slow 1'),          # behind the bridge: between the pylons, straight at the camera
+ (35.0, 'track -170 2769 3.1  26'), (35.0, 'glide -170 2769 3.1  0 0 0  62 1.1'),          # behind the bridge: between the pylons, straight at the camera; at normal speed (owner: "Shot 40 B")
  (35.55, 'climb 20'), (36.2, 'sun 2 9'), (36.6, 'inside 56'), (38.4, 'outside 52'), (38.4, 'cam 10 -2 1800'), (42, 'film -'), (42.2, 'quit')]          # up, straight into the sun
 # dusk: the sun stands just behind the mountains in the west; seen from the east side the jet always goes to the right. It touches down 72.1 s after the start, near -1,190, and stays down from 73.6 s, near -1,070 (with the air brakes open; when the AI pilot lands differently, move the cameras along)
 LANDING = LOOK+[(0, 'start 3'), (0, 'land -'), (0, 'sun 262 3'), (0, 'haze .006'), (0, 'expose 1.3'),
