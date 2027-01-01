@@ -175,6 +175,12 @@ README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 **Listening tests on earbuds** (owner, 1 January 2027: Bose QC Ultra Earbuds, "so just stereo"): `game/sound/listen.py` writes `renders/check game/for earbuds 1..6`: afterburner A and B (equally loud), wind in the cockpit, jet passing by, tanker, surroundings (each alone first, then with everything), and the whole film. Measured in cut 12: no sounds that cancel each other between the ears, at most 10 dB between them. The 5.1 version has not been judged by anybody yet.
 
+Verdicts of the owner (1 January 2027, earbuds):
+- 1 afterburner: **B, the deeper one** (`burner_real`, now the standard in `desk.json`). But "a bit more detail in the thunderous sound would help, it sounds a bit too much a long wooomp". Measured: between 160 and 5,000 Hz the loudness of real take-offs moves 20 to 40 % more than ours. So `burner_thunder`: tearing, cracks in bursts, slow rolling. Test 7 compares it with B; waits for the verdict.
+- 2 wind in the cockpit: "hard to decide"; the two parts were no choice, the first was the wind alone. It stays: within 1 dB of the noise measured in a real F-16A (`test_cockpit.py`).
+- 3 jet passing by: good together with everything else, stays.
+- 4 tanker, 5 surroundings, 6 whole film: open.
+
 ### Flash in the wheel shot (owner, 1 January 2027)
 At 0:11.88 one picture showed a leg of the landing gear smeared across the frame, only with partial pictures. The collision surface of the runway misses strips about 11 cm wide; the ray that looks for the ground under a wheel fell through to the ground 10.6 cm below, and the leg sprang out for 1/480 s. My first repair looked only 3 to 4 cm beside it and was not tried in a new recording: cut 11 still had the flash. Now `Feel` in `VRJet` looks 20 cm to the side, as far as a real tyre touches the ground, and a recording of the take-off is clean. `test_flash.py <film>` finds single pictures in which something large jumps (30 of 960 fields; lamps and rapids that pass reach 20); `make_film.py` runs it.
 
