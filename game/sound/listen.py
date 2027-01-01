@@ -1,6 +1,7 @@
 """Short listening tests for the owner, for earbuds: one question per file, stereo only (some players pick the 5.1 track by themselves), 320 kbit/s (Bluetooth squeezes the sound once more, and hiss from that must not be taken for ours), compared versions equally loud. Every option carries its letter on the picture, big enough to read (owner, 1 January 2027); where there is nothing to choose, it says so.
   python game/sound/listen.py ["<small film of the same cut>"]   (2 minutes) -> renders/check game/for earbuds ....mp4      Needs the filmed scenes takeoff, hookup, river, landing
-  python game/sound/listen.py --burner <number> <sound A> <sound B> "<text A>" "<text B>"   only the comparison of two afterburners of make_sound.py"""
+  python game/sound/listen.py --burner <number> <sound A> <sound B> "<text A>" "<text B>"   only the comparison of two afterburners of make_sound.py
+  python game/sound/listen.py --echo <number> <strength>   the valley without and with calculated echoes"""
 import os, subprocess, sys, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import mixer as X
 R = os.path.dirname(os.path.dirname(HERE)); OUT = os.path.join(R, 'renders', 'check game'); NAMES = ['takeoff', 'hookup', 'river', 'landing']; ALL = ['engine', 'movement', 'air', 'mechanics', 'tanker', 'places', 'radio']; FONT = "C\\:/Windows/Fonts/segoeui.ttf"
@@ -24,6 +25,11 @@ if __name__ == '__main__' and '--burner' in sys.argv:
     for g in X.DESK['groups']: X.DESK['groups'][g]['on'] = g in ALL
     for q in (a, b): X.BURNER[0] = q; T, cuts = stems(); M.append(stereo(X.master(T, cuts=cuts)))
     write(f'for earbuds {n}, afterburner A and B', film, [('A - '+ta, M[0], BURN, -16), ('B - '+tb, M[1], BURN, -16), ('A - '+ta+' (again)', M[0], BURN[:1], -16), ('B - '+tb+' (again)', M[1], BURN[:1], -16)])
+elif __name__ == '__main__' and '--echo' in sys.argv:
+    n, strong = sys.argv[sys.argv.index('--echo')+1:][:2]; film = os.path.join(OUT, 'whole film, rough cut 12, smoke and spray, small.mp4'); M = []; V = [(94.4, 101.3), (104.9, 107.1), (108.9, 112.0)]
+    for g in X.DESK['groups']: X.DESK['groups'][g]['on'] = g in ALL
+    for q in (0., float(strong)): X.ECHO[0] = q; T, cuts = stems(); M.append(stereo(X.master(T, cuts=cuts)))
+    write(f'for earbuds {n}, echo of the valley A and B', film, [('A - without echo', M[0], V, -16), ('B - with echo', M[1], V, -16), ('A - without echo (again)', M[0], V[:1], -16), ('B - with echo (again)', M[1], V[:1], -16)])
 elif __name__ == '__main__':
     film = sys.argv[1] if len(sys.argv) > 1 else os.path.join(OUT, 'whole film, rough cut 12, smoke and spray, small.mp4')
     for g in X.DESK['groups']: X.DESK['groups'][g]['on'] = g in ALL
