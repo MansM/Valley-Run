@@ -47,8 +47,9 @@ w=bpy.data.worlds.new('W'); sc.world=w; w.use_nodes=True; nt=w.node_tree; bg=nt.
 sc.render.engine='CYCLES'; pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type='OPTIX'; pr.get_devices(); [setattr(q,'use','RTX' in q.name) for q in pr.devices]; cy=sc.cycles; cy.device='GPU'; cy.samples=128; cy.use_adaptive_sampling=False; cy.use_denoising=True; cy.volume_bounces=5; rd=sc.render; rd.resolution_x,rd.resolution_y,rd.resolution_percentage=1920,804,100; rd.film_transparent=True; rd.image_settings.file_format='PNG'; rd.image_settings.color_mode='RGBA'; rd.image_settings.compression=30; sc.view_settings.view_transform='Standard'
 cam=bpy.data.objects.new('C',bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.clip_start=.05; cam.data.sensor_fit='HORIZONTAL'; out=R+f'build/vapour/{scene}'; os.makedirs(out,exist_ok=True); vo=None; T0=time.time()
 for p in range(first,min(last,len(film)-1)+1,step):
-    k=film[p]; W=cloud(k); f=out+f'/{os.getpid()}_{p%2}.vdb'; gr=openvdb.FloatGrid(); gr.copyFromArray(W); gr.transform=openvdb.createLinearTransform([[Hx,0,0,0],[0,Hy,0,0],[0,0,Hz,0],[float(x[0]),float(y[0]),float(z[0]),1]]); gr.name='density'; openvdb.write(f,grids=[gr])
-    if vo: q=vo.data; bpy.data.objects.remove(vo); bpy.data.volumes.remove(q)
+    k=film[p]; W=cloud(k); f=out+f'/{os.getpid()}_{p}.vdb'; gr=openvdb.FloatGrid(); gr.copyFromArray(W); gr.transform=openvdb.createLinearTransform([[Hx,0,0,0],[0,Hy,0,0],[0,0,Hz,0],[float(x[0]),float(y[0]),float(z[0]),1]]); gr.name='density'; openvdb.write(f,grids=[gr])
+    if vo: q=vo.data; bpy.data.objects.remove(vo); bpy.data.volumes.remove(q); os.remove(old)          # a name of its own for every picture: Blender keeps a file it has read, and drew the same two clouds in turn
+    old=f
     bpy.ops.object.volume_import(filepath=f); vo=bpy.context.object; vo.location=(0,0,0); vo.rotation_euler=(0,0,0); vo.data.materials.clear(); vo.data.materials.append(mt)
     for b in bend: b.value=gl[k]/5
     for o in flame: o.hide_render=float(rows[k]['burner'])<.15
