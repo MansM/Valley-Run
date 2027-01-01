@@ -70,7 +70,8 @@ class Scene:
 class Shot:
     """one shot, cut into 200 steps a second: ts = time in the game at every step (slower in slow motion)"""
     def __init__(s, sc, n, F):
-        s.sc, s.n, s.F = sc, n, F; s.len = round(len(F)/FPS*SR); s.k = np.arange(0, s.len+STEP, STEP)/SR*FPS; s.at = lambda A: np.stack([np.interp(s.k, np.arange(len(F)), A[F, i]) for i in range(A.shape[1])], 1) if A.ndim == 2 else np.interp(s.k, np.arange(len(F)), A[F]); d = np.median(np.diff(sc.t[F])); s.ts = np.interp(s.k, np.arange(len(F)), sc.t[F])+np.maximum(0, s.k-len(F)+1)*d
+        # at(): a value of the pictures at every step. Behind the last picture it goes on as before: when it stood still there, the camera stopped for 17 ms while the jet flew on, so the jet seemed to race past at 250 m/s, and every shot with a flying camera ended with a thump of 8 to 12 dB (heard by the owner "directly at the start of the shot", 1 January 2027)
+        s.sc, s.n, s.F = sc, n, F; s.len = round(len(F)/FPS*SR); s.k = np.arange(0, s.len+STEP, STEP)/SR*FPS; s.at = lambda A: (lambda B, over: np.stack([np.interp(s.k, np.arange(len(F)), B[:, i])+over*(B[-1, i]-B[-2, i]) for i in range(B.shape[1])], 1) if B.ndim == 2 else np.interp(s.k, np.arange(len(F)), B)+over*(B[-1]-B[-2]))(A[F], np.maximum(0, s.k-(len(F)-1))); d = np.median(np.diff(sc.t[F])); s.ts = np.interp(s.k, np.arange(len(F)), sc.t[F])+np.maximum(0, s.k-len(F)+1)*d
         s.cam, s.look, s.up = s.at(sc.cam), s.at(sc.look), s.at(sc.up); s.side = np.cross(s.look, s.up); s.speed = np.gradient(s.ts)*CR; m = F[len(F)//2]; s.kind = 'cockpit' if sc.inside[m] else 'pod' if sc.pod[m] else 'outside'; q = np.flatnonzero(sc.part == sc.part[m]); s.q = q; s.c0 = 340.3-.0041*max(0., float(sc.jet[m, 2])+600)
     def path(s, P, t):
         """a place that moves (P for every picture of the game) at the times t; before and after the story it flies straight on"""
