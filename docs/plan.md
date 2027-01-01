@@ -502,7 +502,15 @@ The main dimensions are within 1 %. Not checked: the cross-sections of the fusel
 | Flaps, landing gear, speed brakes, tyres | own estimate from the size of the parts | weak |
 | Tanks, bombs, missiles under the wings, one-sided loads, ground effect, wind, shaking before a stall, spins | missing | |
 
-**A warning sign:** at the same weight JSBSim's F-16A (a free simulator, no proof either) has more drag: ours is 12 to 23 % lower in level flight and 6 to 14 % lower in turns (section 6.1). So our jet may hold its speed in a turn too well.
+**Drag compared with the real F-16C** (1 January 2027, `python game/test/drag.py`). NASA TP-3414 (1994) shows lift and drag of an F-16C measured in flight at 30,000 to 36,000 ft. Ours, in percent more (+) or less (-) drag at the same lift:
+
+| | no lift | 1 g | 1.5 g | 2 g | 2.5 g | 3 g |
+|---|---|---|---|---|---|---|
+| Mach 0.6 | +19 | +12 | +7 | -7 | -22 | -19 |
+| Mach 0.9 | +27 | +19 | +10 | +2 | +7 | -0 |
+| Mach 1.3 | +14 |  |  |  |  |  |
+
+So ours drags somewhat too much when flying straight and at Mach 1.3, fits well in turns at Mach 0.9, and drags too little where the wing works hard at Mach 0.6 (a hard turn of 7 g at 450 knots near the ground needs as much lift as 2 to 2.5 g up there, so it probably holds its speed too well in those). The points were read from printed figures (to about 3 %), and ours scatter by about 5 %, without lift by 10; the report does not say which engine the jet had or what hung on it, ours carries two tip missiles. The older comparison with JSBSim's F-16A (section 6.1: ours has less drag everywhere) is another program, not a measurement; this one counts.
 
 ### 13.2 What loads would do
 
@@ -524,7 +532,7 @@ Wrong in it: a loaded F-16 has lower limits (switch CAT III; forum posts speak o
 | Step | What it brings | Needs | Effort |
 |---|---|---|---|
 | 1. EM diagram of our jet (how tightly it turns at every speed without losing energy), clean and with loads | shows weight, drag and thrust in one picture; the base for every comparison | nothing | small |
-| 2. Compare with published values | says where we are wrong, and by how much | official, released sources. No public diagram of a Block 52 found so far | small to medium, depends on what can be found |
+| 2. Compare with published values | says where we are wrong, and by how much | started: drag against NASA TP-3414, table in 13.1. Still missing: turns, climb and thrust. No public EM diagram of a Block 52 found so far | small to medium, depends on what can be found |
 | 3. NASA's full tables in place of the short form | leading-edge flaps with an effect of their own; better in hard turns | tables typed from TP-1538 and checked number by number | medium |
 | 4. Correct drag and thrust, also near the speed of sound | right speeds, climb and turns | steps 1 and 2 | medium |
 | 5. Loads: weight, drag, CAT III limits, one-sided loads | tanks and weapons that can be felt | step 4, or errors add up | medium |
@@ -543,10 +551,18 @@ CFD is last on purpose: for the total drag of the whole jet it is less reliable 
 5. **Helps for the player** (section 11.3: not real, but the jet is easier to control when slow). Proposal: a switch "Helps on / off" in the menu.
 6. **CFD?** Proposal: decide after step 4, when it is clear what is still missing.
 
-### 13.5 Sources to read
+### 13.5 Sources
 
-Found by searching, none of them read yet (NASA's server did not answer and DTIC refused automatic access on 1 January 2027):
-- NASA, summary of the drag of external stores: number 19750065530 or 19930085803 on ntrs.nasa.gov
-- Wind tunnel, loads on weapons under an F-16, 1976: ADB014360; airflow at the pylon: ADA028078 (apps.dtic.mil)
-- Total drag of an F-16E, wind tunnel against flight: 19820017331 on ntrs.nasa.gov
-- F-16XL, CFD against flight tests: 20090017846 on ntrs.nasa.gov
+NASA's report server (ntrs.nasa.gov) does not answer from here, not even in the browser (1 January 2027). The Internet Archive has copies: `archive.org/details/NASA_NTRS_Archive_<number>`.
+
+Read:
+- **19950012150**, NASA TP-3414, lift and drag measured in flight, with the F-16C: figures 23 to 27
+- **19750065530**, summary of external-store drag: below the speed of sound one tank or bomb on a pylon costs about as much drag as it has by itself, several on one rack cost clearly more. Above it, the place on the aircraft matters as well. Calculated values came close to measured ones
+
+There, but not read yet:
+- **19800005879**, NASA TP-1538, all 232 pages: the full tables for step 3
+- 19780003061, F-16 with loads under the wings in the wind tunnel: when do the wings start to swing
+- 19860022096 and 19860020342, the same in flight; 19780014085 and 19800015774, loads on a fighter above the speed of sound
+- 20010047400, F-16XL: CFD against flight and wind tunnel (for step 8)
+
+Not available: 19820017331 (total drag of an F-16E) is not in the archive; the 1976 wind tunnel reports ADB014360 and ADA028078 are at apps.dtic.mil, which refuses automatic access.
