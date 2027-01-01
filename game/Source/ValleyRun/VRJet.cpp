@@ -225,6 +225,52 @@ void AVRJet::Join(FPlayInput& I, double Dt)
 	if (Next != Visit) { UE_LOG(LogTemp, Display, TEXT("VR: visit %d after %.1f s"), int(Next), T); Visit = Next; VisitTime = 0; }
 }
 
+// ------------------------------------------------------------------ smoke of the tyres, fuel spray
+// Looked at before: two F-16s at touchdown, picture by picture (YouTube 6ERJs_6f9Ss, Nellis, and oCNuZDa6zJY): first a dark little swirl right at the tyre, after a tenth of a second a bluish cloud of 1.5 to 2 m through which one can see, after half a second it is gone; each wheel has its own, and it stays where the wheel touched.
+// Fuel: F-16 letting go of a KC-135 (YouTube 12XR2oJ9wD0, 3:20): white torn mist from the tip of the nozzle backwards over the right side of the back, bluish haze at the tail, gone after .7 s
+void AVRJet::Puff(double Dt)
+{
+	const FVector Vj = Jet.Velocity(); const FJetGear& G = Jet.G; auto R = [&](double A, double B) { return Dice.FRandRange(float(A), float(B)); };
+	// a tyre smokes as long as it turns slower than the jet rolls, so most at the first touch and hardly when it hops and comes down again
+	for (int I = 0; I < 3; I++)
+	{
+		const double Rad = I ? .353 : .229, V = Jet.Speed(), Slip = G.Load[I] > 2000 && V > 30 ? FMath::Clamp(1-FMath::Abs(G.Spin[I])*Rad/V, 0., 1.) : 0; if (Slip < .06 || Smoke <= 0) { Owed[I] = 0; continue; }
+		for (Owed[I] += Dt*(I ? 640 : 240)*FMath::Min(1., Slip*2); Owed[I] >= 1; Owed[I] -= 1)
+		{
+			const FVector At = Jet.Pos()+Jet.ToWorld(Jet.Wheel(I)-FVector(0, R(.05, .35), 0)), Side = Jet.ToWorld(VR::X)*(I == 2 ? 1 : I ? -1 : 0);          // thrown backwards and up by the tyre, outwards by the air under the wing
+			const double Ago = R(0, 1)*Dt;          /* spread over the time since the last step, or they fly in packets */
+			Puffs.Add({At-Vj*Ago+FVector(R(-.10, .10), R(-.10, .10), R(.04, .22)), Vj*R(.02, .48)+Side*R(-.6, 3.4)+FVector(R(-1.3, 1.3), R(-1.3, 1.3), R(.2, 4.2)), Ago-Dt, R(.35, 1.05), R(.16, .34), R(.7, 2.3), R(.20, .46)*(I ? 1 : .6)*Smoke, R(1, 1.7), R(0, 360), Dice.RandRange(0, 9999), false});
+		}
+	}
+	const bool Hook = Hooked(); if (WasHooked && !Hook) SprayLeft = .55; WasHooked = Hook;
+	if (SprayLeft > 0)
+	{
+		const double K = FMath::Min(1., SprayLeft/.30); SprayLeft -= Dt;
+		for (Owed[3] += Dt*420*K; Owed[3] >= 1; Owed[3] -= 1) Puffs.Add({FVector(R(-.05, .12), -1.16-Jet.Cg()+R(-.06, .06), .66+R(-.02, .05)), FVector(R(.2, 4.2), -R(9, 20), R(.8, 2.8)), -R(0, 1)*Dt, R(.11, .26), R(.06, .12), R(.40, .95), R(.30, .60)*K*Spray, R(1.8, 3.4), R(-10, 10), Dice.RandRange(0, 9999), true});
+	}
+	for (int I = Puffs.Num()-1; I >= 0; I--)
+	{
+		FPuff& P = Puffs[I]; const double Dp = P.Age < 0 ? Dt+P.Age : Dt; P.Age = FMath::Max(0., P.Age)+Dp; if (P.Age > P.Life) { Puffs.RemoveAtSwap(I); continue; }          /* a new one has lived only a part of this step */
+		if (P.Fuel) { P.V.Y += (-62-P.V.Y)*(1-FMath::Exp(-Dp/.085)); P.V.X *= FMath::Exp(-Dp/.12); }          /* the air takes it along; close to the skin it is slower than the jet */
+		else { P.V *= FMath::Exp(-Dp/.16); P.V.Z += .5*Dp; }
+		P.P += P.V*Dp;
+	}
+	if (!Puffs.Num() && !Clouds.Num()) { if (const APlayerController* C0 = GetWorld()->GetFirstPlayerController()) if (C0->PlayerCameraManager) EyeWas = C0->PlayerCameraManager->GetCameraLocation(); return; }
+	constexpr int MOST = 260; if (!Clouds.Num()) if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Cloud.M_Cloud"))) for (int I = 0; I < MOST; I++)
+	{
+		UStaticMeshComponent* D = NewObject<UStaticMeshComponent>(this); D->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); D->SetupAttachment(Model); D->SetUsingAbsoluteRotation(true); D->SetUsingAbsoluteScale(true); D->SetUsingAbsoluteLocation(true); D->SetCollisionEnabled(ECollisionEnabled::NoCollision); D->SetCastShadow(false); D->SetVisibility(false); D->RegisterComponent();
+		CloudMats.Add(UMaterialInstanceDynamic::Create(M, this)); D->SetMaterial(0, CloudMats.Last()); Clouds.Add(D);
+	}
+	const APlayerController* Pc = GetWorld()->GetFirstPlayerController(); if (!Pc || !Pc->PlayerCameraManager) return; /* the camera is moved after this, so its place is the one of the step before: at 200 m/s some metres beside. It goes on as it did, except at a cut */
+	const FVector Seen = Pc->PlayerCameraManager->GetCameraLocation(), Way = Seen-EyeWas, Eye_ = Seen+(Way.Size() < 100*(Jet.Speed()*Dt*1.3+.05) ? Way : FVector::ZeroVector); EyeWas = Seen;
+	for (int I = 0; I < Clouds.Num(); I++)
+	{
+		const bool On = I < Puffs.Num(); Clouds[I]->SetVisibility(On); if (!On) continue; const FPuff& P = Puffs[I]; const double K = P.Age/P.Life, Grow = 1-FMath::Exp(-P.Age/(P.Fuel ? .07 : .15)), Size = P.Small+(P.Big-P.Small)*Grow;
+		const FVector At = VR::World(P.Fuel ? Jet.Pos()+Jet.ToWorld(P.P) : P.P), To = (Eye_-At).GetSafeNormal(); const FVector Along = P.Fuel ? VR::World(Jet.ToWorld(P.V)).GetSafeNormal() : FVector::UpVector; FQuat Q = FRotationMatrix::MakeFromZX(To, Along).ToQuat(); Q = Q*FQuat(FVector::UpVector, FMath::DegreesToRadians(P.Turn));
+		Clouds[I]->SetWorldLocationAndRotation(At, Q); Clouds[I]->SetWorldScale3D(FVector(Size*P.Long, Size, 1)); UMaterialInstanceDynamic* M = CloudMats[I]; M->SetScalarParameterValue(TEXT("Cover"), float(P.Thick*FMath::Min(1., P.Age/(P.Fuel ? .008 : .02))*FMath::Pow(1-K, 1.4))); M->SetScalarParameterValue(TEXT("Seed"), float(P.Seed)); M->SetScalarParameterValue(TEXT("Torn"), float(P.Fuel ? .60 : .50+.35*K)); M->SetScalarParameterValue(TEXT("Soft"), P.Fuel ? 3.f : 14.f); M->SetScalarParameterValue(TEXT("White"), float(P.Fuel ? .92 : FMath::Lerp(.12, .46, FMath::Min(1., P.Age/.12))));
+	}
+}
+
 // ------------------------------------------------------------------ ground
 bool AVRJet::Trace(const FVector& A, const FVector& B, FHitResult& H) const { FCollisionQueryParams Q(SCENE_QUERY_STAT(VRGround), true, this); return GetWorld()->LineTraceSingleByChannel(H, VR::World(A), VR::World(B), ECC_WorldStatic, Q); }
 void AVRJet::Feel()
@@ -233,7 +279,7 @@ void AVRJet::Feel()
 	for (int I = 0; I < 3; I++)
 	{
 		double* L = Jet.G.Plane[I]; L[0] = -1e6; L[1] = L[2] = 0; if (AglM > 40 || Jet.G.Down[I] < .9) continue;
-		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); if (!Trace(W+FVector(0, 0, 3), W-FVector(0, 0, 40), H)) continue;
+		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); bool Hits = false; for (int K = 0; K < 4 && !Hits; K++) { const FVector Off(K == 1 ? .04 : K == 2 ? -.03 : 0, K == 1 ? .03 : K == 3 ? -.04 : 0, 0); Hits = Trace(W+Off+FVector(0, 0, 3), W+Off-FVector(0, 0, 40), H) && VR::FilmDir(H.ImpactNormal).Z > .5; } if (!Hits) continue; /* the runway is made of pieces: a ray that falls exactly into the seam finds nothing, and the leg springs out for a moment (flash in the film, found by the owner on 1 January 2027). So look a few centimetres beside it as well */
 		const FVector N = VR::FilmDir(H.ImpactNormal), C = VR::Film(H.ImpactPoint); if (N.Z < .5) continue; L[1] = -N.X/N.Z; L[2] = -N.Y/N.Z; L[0] = C.Z-L[1]*C.X-L[2]*C.Y;
 		const bool Hard = H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (!Any || !Hard) Grip = Hard ? 1 : .5; Any = true; if (H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) && W.Z < C.Z+.1) Crash(TEXT("In the river"));
 	}
@@ -313,6 +359,7 @@ void AVRJet::Animate(double Dt)
 	const bool Shine = G.Down[0] > .98 && !Crashed; if (auto* M = GearMats.Find(TEXT("Nose door lamps"))) (*M)->SetScalarParameterValue(TEXT("Glow"), Shine ? 260.f : 0.f);
 	for (int I = 0; I < Lamps.Num(); I++) { Lamps[I]->SetIntensity(Shine ? 60 : 0);          // the sun here has 9.5 lux instead of 100,000, so a lamp of 600,000 candela gets 60
 		 if (I < LampAt.Num()) if (FJetPart* P = Parts.Find(TEXT("Nose door"))) Lamps[I]->SetRelativeLocation(P->Get()->GetRelativeLocation()+VR::Turn(-Legs[0].Door, VR::Y).RotateVector(LampAt[I]-P->Get()->GetRelativeLocation())+VR::Model(0, .03, 0)); }
+	Puff(Dt);
 	// hot air: discs behind the nozzle that face the camera and bend the picture. It hangs behind a jet that stands or rolls slowly; the faster the jet, the thinner
 	if (!Heat.Num()) if (UMaterialInterface* Hm = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Vehicles/f16c/special/M_Heat.M_Heat"))) for (int I = 0; I < 9; I++)
 	{

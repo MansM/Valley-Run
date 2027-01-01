@@ -149,15 +149,28 @@ def echo(y, sec=1.7, part=.3):
     n = int(sec*SR); u = np.arange(n)/SR; r = np.random.default_rng(3); m = len(y)+n; X = np.fft.rfft(y[:, [0, 1, 2, 4, 5]].sum(1), m); out = np.zeros_like(y); q = np.fft.rfftfreq(m, 1/SR)
     for c, g in ((0, .7), (1, .7), (4, 1.), (5, 1.)): h = r.normal(0, 1, n)*np.exp(-u*5/sec)*(u > .06); h /= np.sqrt((h**2).sum()); out[:, c] = np.fft.irfft(X*np.fft.rfft(h, m)/np.sqrt(1+(q/1400)**4), m)[:len(y)]*g*part
     return out
+LOW, SOFT, HARD = 260., .24, .016          # below LOW Hz a shot flows into the next one in SOFT seconds, above it in HARD seconds
+def join(y, cuts):
+    """the shots, already at their loudness, put together. Bass that sets in from one moment to the next is a thump (heard by the owner at the cuts, 1 January 2027): it fades in, while the bass of the old shot fades out under it, never louder than the new one. Its last moments run backwards for that; in noise nobody hears it. The high sounds change with the picture"""
+    q = sorted({0, len(y), *[k for k in (round(c*SR) for c in cuts) if SR//5 < k < len(y)-SR//5]}); out = np.zeros_like(y); S = []; loud = lambda x: float(np.sqrt((x**2).mean())+1e-9); m, h, r = int(SOFT*SR), int(HARD*SR), int(.12*SR)
+    for a, b in zip(q[:-1], q[1:]): x = y[a:b]; f = np.fft.rfftfreq(2*len(x), 1/SR)[:, None]; low = np.fft.irfft(np.fft.rfft(np.concatenate([x, x[::-1]]), axis=0)/(1+(f/LOW)**4), 2*len(x), axis=0)[:len(x)].astype(np.float32); S.append((a, b, low, x-low))
+    for i, (a, b, low, high) in enumerate(S):
+        L, H = low.copy(), high.copy(); k = min(m, len(L)//3)
+        if i: L[:k] *= np.sin(np.linspace(0, np.pi/2, k))[:, None]; H[:h] *= np.sin(np.linspace(0, np.pi/2, h))[:, None]
+        if i+1 < len(S):
+            c, d, nl, nh = S[i+1]; g = min(1., loud(nl[:2*m])/loud(low[-2*m:])); L[-r:] *= (g**np.linspace(0, 1, r))[:, None]; k = min(m, len(low)//3, (d-c)//3)          # towards the cut the old bass goes down to the level of the new one
+            out[b:b+k] += low[-k:][::-1]*g*np.cos(np.linspace(0, np.pi/2, k))[:, None]; out[b:b+h] += high[-h:][::-1]*min(1., loud(nh[:m])/loud(high[-m:]))*np.cos(np.linspace(0, np.pi/2, h))[:, None]
+        out[a:b] += L+H
+    return out.astype(np.float32)
 def mix(name, desk=DESK, say=True):
     """a scene -> group: 5.1 for all its pictures"""
     sc = Scene(name); on = {g: q['on'] for g, q in desk['groups'].items()}; n = round(len(sc.film)/FPS*SR); T = {g: np.zeros((n, 6), np.float32) for g in GROUPS if on[g]}; table = []; valley = sc.c['agl'][sc.film].max() < 400 and np.median(sc.c['speed'][sc.film]) > 200
     for no, F in sc.shots():
-        shot = Shot(sc, no, F); a = round(np.searchsorted(sc.film, F[0])/FPS*SR); fix = desk['shots'].get(re.sub('_sdr$', '', name), {}).get(str(no), {}); M = mix_shot(shot, on); e = min(400, shot.len//4)
+        shot = Shot(sc, no, F); a = round(np.searchsorted(sc.film, F[0])/FPS*SR); fix = desk['shots'].get(re.sub('_sdr$', '', name), {}).get(str(no), {}); M = mix_shot(shot, on)
         if on['places'] and valley and shot.kind == 'outside' and M['engine'] is not None: M['places'] = (0 if M['places'] is None else M['places'])+echo(M['engine'])
         for g, y in M.items():
             if y is None or not on[g]: continue
-            y = y*db(desk['groups'][g]['gain']+fix.get(g, 0)); y[:e] *= np.linspace(0, 1, e)[:, None]; y[-e:] *= np.linspace(1, 0, e)[:, None]; T[g][a:a+shot.len] += y[:n-a]
+            y = y*db(desk['groups'][g]['gain']+fix.get(g, 0)); T[g][a:a+shot.len] += y[:n-a]
         az, r = shot.angle(sc.jet); i = int(np.argmin(r)); y = sum(q for g, q in M.items() if q is not None and on[g]); y = y if np.ndim(y) else np.zeros((shot.len, 6)); L = lambda x: 10*np.log10((x**2).mean()+1e-9); table.append((no, a/SR, shot.len/SR, shot.kind, r.min(), math.degrees(az[i]), L(y.sum(1)), *[L(y[:, k]) for k in range(6)]))
     if say:
         print(f'\n{name}: {len(sc.film)} pictures, {n/SR:.2f} s. Heard: {", ".join(T)}\n shot  begins  length  from       nearest  direction   dB    L    R    C  low   Lb   Rb'); [print(f'  {q[0]:2}  {q[1]:6.2f}  {q[2]:6.2f}  {q[3]:8} {q[4]:7.0f} m   {q[5]:+6.0f}   {q[6]:5.0f}'+''.join(f'{v:5.0f}' for v in q[7:])) for q in table]
@@ -167,11 +180,17 @@ def smooth(x, sec): k = max(1, int(sec*CR)); return np.convolve(np.pad(x, k, mod
 def blocks(y): n = len(y)//STEP; return (y[:n*STEP]**2).reshape(n, STEP, -1).sum(2).mean(1)
 def master(T, desk=DESK, cuts=()):
     """groups -> 5.1 before the last level. Voices push the rest down; quiet shots come up a little, loud ones go down (leveller). cuts: where shots begin, in seconds. A third of it is one level for the whole shot, so a jet that passes still swells and fades; levelled moment by moment it sounded flat, as if the sound was missing (owner)"""
-    n = max(len(q) for q in T.values()); d = desk['duck']; g = np.ones(n)
-    if d['by'] in T: v = blocks(T[d['by']]) > 1e-6; k = smooth(np.convolve(v, np.ones(int(.35*CR)), 'same') > 0, .16); g = up(db(d['dB']*k), n)
-    y = sum(q*(g[:, None] if k in d['groups'] else 1) for k, q in T.items()).astype(np.float32); e = np.sqrt(smooth(blocks(y), .2))+1e-5; top = np.percentile(e, 90); q = sorted({0, len(e), *[k for k in (round(c*CR) for c in cuts) if 0 < k < len(e)]}) if len(cuts) else None
-    if q: e = e**.65*np.concatenate([np.full(b-a, np.percentile(e[a:b], 80)) for a, b in zip(q[:-1], q[1:])])**.35          # a third the shot, the rest the moment: only the shot, and a jet that comes from far begins in silence
-    lift = (e/top)**-desk['leveller']; return y*up(np.minimum(lift, db(20)), n)[:, None]
+    n = max(len(q) for q in T.values()); d = desk['duck']; g = np.ones(n); S = sorted({0, n, *[k for k in (round(c*SR) for c in cuts) if SR//5 < k < n-SR//5]})
+    if d['by'] in T:
+        v = np.convolve(blocks(T[d['by']]) > 1e-6, np.ones(int(.35*CR)), 'same') > 0
+        for c in S[1:-1]:          # a call soon after a cut: the rest is quiet from the cut on. Otherwise the new shot begins with half a second of full bass that then drops away, and that sounds like a thump (owner)
+            k = c//STEP; w = np.flatnonzero(v[k:k+int(1.1*CR)]); v[k:k+(w[0] if len(w) else 0)] = True
+        g = up(db(d['dB']*smooth(v, .16)), n)
+    V = T.get(d['by']) if len(T) > 1 else None; rest = sum(q*(g[:, None] if k in d['groups'] else 1) for k, q in T.items() if V is None or k != d['by']).astype(np.float32); y = rest if V is None else rest+V; top = np.percentile(np.sqrt(smooth(blocks(y), .2))+1e-5, 90)
+    # every shot by itself, cut to the sample: if the average reached over the cut, or the cut lay a few thousandths of a second beside it, the first moments of a shot were turned up by up to 10 dB (owner: thumps "when the shot changes, in the new shot", 1 January 2027). A third of the level counts for the whole shot, or a jet that passes would sound flat
+    def lift(a, b): e = np.sqrt(smooth(blocks(y[a:b]), .2))+1e-5; e = e**.65*np.percentile(e, 80)**.35 if len(S) > 2 else e; return np.interp(np.arange(b-a), (np.arange(len(e))+.5)*STEP, np.minimum((e/top)**-desk['leveller'], db(20))).astype(np.float32)
+    L = np.concatenate([lift(a, b) for a, b in zip(S[:-1], S[1:])]); y = join(rest*L[:, None], [k/SR for k in S[1:-1]]) if len(S) > 2 else rest*L[:, None]          # at their loudness first, then put together
+    return y if V is None else y+V*np.interp(np.arange(n), np.arange(0, n, STEP), smooth(L[::STEP], .06))[:, None].astype(np.float32)          # a voice may go on over a cut
 def limit(y, top):
     """no peak above top (dB), also between the samples; all channels together, so nothing moves"""
     c = db(top); p = np.abs(y).max(1); L = np.flatnonzero(p > c*.6); 
@@ -217,7 +236,8 @@ def choose(argv):
         if q.startswith('--groups='):
             for g in DESK['groups']: DESK['groups'][g]['on'] = g in q[9:].split(',')
 def film(res, names, small=False):
-    P = [mix(n) for n in names]; g = sorted({k for T, _ in P for k in T}, key=GROUPS.index); T = {k: np.concatenate([Q[k] if k in Q else np.zeros_like(next(iter(Q.values()))) for Q, _ in P]) for k in g}; n = len(next(iter(T.values()))); T.update({k: T.get(k, 0)+v for k, v in cues(names, np.r_[0, np.cumsum([len(next(iter(Q.values())))/SR for Q, _ in P])], n).items()}); first = np.r_[0, np.cumsum([len(next(iter(Q.values())))/SR for Q, _ in P])]; y = master(T, cuts=[first[i]+q[1] for i, (_, t) in enumerate(P) for q in t]); f = int(1.5*SR); y[-f:] *= np.linspace(1, 0, f)[:, None]; A = last(y, TEST); [print(f'{k}: {v[0]:.1f} LUFS, range {v[1]:.1f} LU, highest peak {v[2]:.1f} dB') for k, (_, v) in A.items()]
+    P = [mix(n) for n in names]; g = sorted({k for T, _ in P for k in T}, key=GROUPS.index); T = {k: np.concatenate([Q[k] if k in Q else np.zeros_like(next(iter(Q.values()))) for Q, _ in P]) for k in g}; n = len(next(iter(T.values()))); T.update({k: T.get(k, 0)+v for k, v in cues(names, np.r_[0, np.cumsum([len(next(iter(Q.values())))/SR for Q, _ in P])], n).items()}); first = np.r_[0, np.cumsum([len(next(iter(Q.values())))/SR for Q, _ in P])]
+    y = master(T, cuts=[first[i]+q[1] for i, (_, t) in enumerate(P) for q in t]); f = int(1.5*SR); y[-f:] *= np.linspace(1, 0, f)[:, None]; A = last(y, TEST); [print(f'{k}: {v[0]:.1f} LUFS, range {v[1]:.1f} LU, highest peak {v[2]:.1f} dB') for k, (_, v) in A.items()]
     L = os.path.join(TEST, 'joined.txt'); V = [next(os.path.join(TEST, n, q) for q in os.listdir(os.path.join(TEST, n)) if q.endswith('.mp4')) for n in names]; open(L, 'w', encoding='utf-8').write(''.join("file '%s'\n" % v.replace('\\', '/') for v in V)); d = len(y)/SR
     pic = ['-vf', f'scale=1600:-2,format=yuv420p,fade=t=in:d=0.6,fade=t=out:st={d-1.5:.2f}:d=1.5', '-c:v', 'libx264', '-preset', 'medium', '-b:v', '1330k', '-maxrate', '3300k', '-bufsize', '6000k'] if small else ['-c:v', 'copy', '-tag:v', 'hvc1']; bit = ('128k', '256k') if small else ('384k', '512k')
     # what YouTube wants (docs/film2.md): no edit lists, so the 1,024 samples that the AAC encoder puts in front are cut off here; HDR with the numbers of the display it is made for (P3 colours, 1,000 nits, as VRRecorder makes it) and the measured brightness

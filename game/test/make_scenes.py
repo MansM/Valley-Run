@@ -49,7 +49,8 @@ LANDING = LOOK+[(0, 'start 3'), (0, 'land -'), (0, 'sun 262 3'), (0, 'haze .006'
  (43, f'track {at(-1350, 1.5, 1.2)} 4'), (44, 'film landing hdr'), (48.5, 'pause -'),      # a light far away in the dark valley
  (59.5, 'inside 44'), (59.5, 'look 0 -7'), (60, 'resume -'), (63.6, 'pause -'),
  (65.0, f'track {at(-1560, 42, 1.0)} 36'), (65.4, 'resume -'), (68.4, 'pause -'),
- (70.6, f'track {at(-1148, 40, .9)} 32'), (70.9, 'resume -'), (71.55, 'slow .5'), (72.85, 'slow 1'), (73.5, 'pause -'),
+ (70.6, f'track {at(-1190+118, 25, 1.1)} 9.5'), (70.6, 'expose 2.1'), (71.2, 'resume -'), (71.9, 'slow .4'), (72.85, 'slow 1'), (73.0, 'pause -'), (74, 'expose 1.3'),          # touchdown from the front with a long lens, as the real ones are filmed: behind the wheels the smoke catches the last light
+
  (75.0, f'track {at(-787, 46, .8)} 28'), (75.4, 'resume -'), (77.6, 'pause -'),
  (80.8, f'stand {at(-622, 5, 1.1)}  {at(-182, 0, 3.0)}  11'), (80.8, f'glide {at(-607, 2, 1.0)}  {at(-132, 0, 3.0)}  9 9'), (81.2, 'resume -'), (89.5, 'film -'), (89.7, 'quit')]
 if __name__ == '__main__':
