@@ -279,7 +279,9 @@ void AVRJet::Feel()
 	for (int I = 0; I < 3; I++)
 	{
 		double* L = Jet.G.Plane[I]; L[0] = -1e6; L[1] = L[2] = 0; if (AglM > 40 || Jet.G.Down[I] < .9) continue;
-		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); bool Hits = false; for (int K = 0; K < 4 && !Hits; K++) { const FVector Off(K == 1 ? .04 : K == 2 ? -.03 : 0, K == 1 ? .03 : K == 3 ? -.04 : 0, 0); Hits = Trace(W+Off+FVector(0, 0, 3), W+Off-FVector(0, 0, 40), H) && VR::FilmDir(H.ImpactNormal).Z > .5; } if (!Hits) continue; /* the runway is made of pieces: a ray that falls exactly into the seam finds nothing, and the leg springs out for a moment (flash in the film, found by the owner on 1 January 2027). So look a few centimetres beside it as well */
+		/* The collision surface of the runway misses strips about 11 cm wide (measured at two places): the ray of a wheel falls through to the ground 10.6 cm below, and the leg springs out for 1/480 s (flash in the film, found by the owner on 1 January 2027). A tyre stands on a patch of some 20 cm and bridges that, so lower ground only counts if there is no concrete 20 cm beside it */
+		const FVector W = P+Jet.ToWorld(Jet.Wheel(I)); bool Hits = false; for (int K = 0; K < 4; K++) { const FVector Off(K == 0 ? 0 : K == 2 ? -.2 : .2, K == 0 ? 0 : K == 1 ? .2 : -.2, 0); FHitResult T; if (!Trace(W+Off+FVector(0, 0, 3), W+Off-FVector(0, 0, 40), T) || VR::FilmDir(T.ImpactNormal).Z < .5) continue; const bool Slab = T.GetComponent() && T.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (Slab || !Hits) H = T; Hits = true; if (Slab) break; }
+		if (!Hits) continue;
 		const FVector N = VR::FilmDir(H.ImpactNormal), C = VR::Film(H.ImpactPoint); if (N.Z < .5) continue; L[1] = -N.X/N.Z; L[2] = -N.Y/N.Z; L[0] = C.Z-L[1]*C.X-L[2]*C.Y;
 		const bool Hard = H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Concrete")); if (!Any || !Hard) Grip = Hard ? 1 : .5; Any = true; if (H.GetComponent() && H.GetComponent()->ComponentHasTag(TEXT("Water")) && W.Z < C.Z+.1) Crash(TEXT("In the river"));
 	}

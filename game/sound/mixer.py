@@ -184,7 +184,7 @@ def master(T, desk=DESK, cuts=()):
     if d['by'] in T:
         v = np.convolve(blocks(T[d['by']]) > 1e-6, np.ones(int(.35*CR)), 'same') > 0
         for c in S[1:-1]:          # a call soon after a cut: the rest is quiet from the cut on. Otherwise the new shot begins with half a second of full bass that then drops away, and that sounds like a thump (owner)
-            k = c//STEP; w = np.flatnonzero(v[k:k+int(1.1*CR)]); v[k:k+(w[0] if len(w) else 0)] = True
+            k = c//STEP; w = np.flatnonzero(v[k+1:k+int(1.1*CR)] & ~v[k:k+int(1.1*CR)-1][:len(v[k+1:k+int(1.1*CR)])]); v[k:k+1+(w[-1] if len(w) else -1)] = True          # also when the call before is only just fading out at the cut (0:33.5 in cut 11)
         g = up(db(d['dB']*smooth(v, .16)), n)
     V = T.get(d['by']) if len(T) > 1 else None; rest = sum(q*(g[:, None] if k in d['groups'] else 1) for k, q in T.items() if V is None or k != d['by']).astype(np.float32); y = rest if V is None else rest+V; top = np.percentile(np.sqrt(smooth(blocks(y), .2))+1e-5, 90)
     # every shot by itself, cut to the sample: if the average reached over the cut, or the cut lay a few thousandths of a second beside it, the first moments of a shot were turned up by up to 10 dB (owner: thumps "when the shot changes, in the new shot", 1 January 2027). A third of the level counts for the whole shot, or a jet that passes would sound flat

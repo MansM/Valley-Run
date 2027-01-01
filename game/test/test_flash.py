@@ -2,7 +2,8 @@
 Every picture is compared with the one before and the one after it, in small fields. A flash differs from both, while those two look alike. Cuts and fast movement do not count: there, the one after looks different too. Found by the owner on 1 January 2027: a leg of the landing gear sprang out for 1/480 s."""
 import os, subprocess, sys, numpy as np
 T = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Saved', 'Test'); W, H, B = 384, 160, 8
-def find(f, out=.5):          # things that pass the camera reach .3, the leg that sprang out 1.1
+BIG = 30          # fields (of 960) that must jump together. The leg that sprang out: 39 to 42. Lamps, rapids and the boom passing the camera: 1 to 20, looked at on 1 January 2027
+def find(f, out=.5):
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', f, '-vf', f'scale={W}:{H}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray16le', '-'], stdout=subprocess.PIPE); last = []; n = 0; L = []
     field = lambda a: np.abs(a).reshape(H//B, B, W//B, B).mean((1, 3))
     while len(b := p.stdout.read(W*H*2)) == W*H*2:
@@ -14,5 +15,5 @@ def find(f, out=.5):          # things that pass the camera reach .3, the leg th
 if __name__ == '__main__':
     bad = 0
     for n in sys.argv[1:]:
-        f = n if n.endswith('.mp4') else next(os.path.join(T, n, q) for q in os.listdir(os.path.join(T, n)) if q.endswith('.mp4')); k, L = find(f); bad += len(L); print(f'{os.path.basename(n)}: {k} pictures, '+('no flash' if not L else f'{len(L)} FLASHES:')); [print(f'   picture {i} ({i//3600}:{i/60 % 60:05.2f}), strength {s:.2f}, at {x*100:.0f} % from the left and {y*100:.0f} % from the top, {c} fields') for i, s, x, y, c in L[:25]]
+        f = n if n.endswith('.mp4') else next(os.path.join(T, n, q) for q in os.listdir(os.path.join(T, n)) if q.endswith('.mp4')); k, A = find(f); L = [q for q in A if q[4] >= BIG]; bad += len(L); print(f'{os.path.basename(n)}: {k} pictures, '+(f'no flash ({len(A)} small things passed by)' if not L else f'{len(L)} FLASHES:')); [print(f'   picture {i} ({i//3600}:{i/60 % 60:05.2f}), strength {s:.2f}, at {x*100:.0f} % from the left and {y*100:.0f} % from the top, {c} fields') for i, s, x, y, c in L[:25]]
     sys.exit(int(bad > 0))

@@ -41,6 +41,7 @@ Finishing
 - [ ] Title and description: below under "Text for YouTube", given to the owner; adjust the times if the cut changes.
 
 Game
+- [ ] **An accurate F-16 with a realistic flight model** (owner, 1 January 2027): where we stand, what loads would do, steps and six decisions for the owner in `docs/plan.md`, section 13. It would change the flight in this film too, so the film comes first or keeps the present flight model.
 - [ ] The film as a programme in the menu (G; bigger than it looks: between the shots the scenes skip up to 44 s of flight, `pause` to `resume`, which a live game cannot. Either the jet's state is saved at every cut and put back, or every picture's positions are recorded and played back), live 5.1 (H11), refuelling for the player, a new packaged version, the smooth green hills.
 
 ## What the owner asked for (31 December 2026)
@@ -145,7 +146,7 @@ Sun and sky as parameters of a scene: high day for the tanker, low sun in the va
 
 **The other sounds** (31 December 2026): to hear one group: `mixer.py film "<result>" <scenes> --small --groups=engine,radio,air`, and `--picture=<preview>` takes the picture from one made before (15 seconds instead of 90). Levels against the engine, measured per shot: wind in the cockpit 5 to 8 dB below it (in the hard turn over the river as loud), tanker about as loud as the idling F-16 beside it, wheels 8 dB below, water and wind over the field only heard while the jet is far. Checked before every preview: `test_mixer.py`, `test_tones.py --groups=...` (no ringing tones in flight), `test_cockpit.py` (real spectrum, no breathing, no static). Reports of the US Air Force with the noise inside 126 aircraft exist (Gasaway, DTIC ADA023407), but the server refuses automatic reading; with them the compartment of the boom operator could be checked too.
 
-**Thumps at the cuts** (owner, 1 January 2027: "they happen when shot changes in the new shot"): the leveller averaged over the cut, so the first fifth of a second of a shot was turned up by up to 10 dB; the cut in the sound lay up to 2.5 ms beside the one in the picture; and where a radio call followed soon, the shot began with full bass that then dropped. Now every shot is levelled by itself, cut to the sample, then put together (`join` in `mixer.py`: bass flows over in .24 s, never louder than the new shot). `test_joins.py <film>` measures the finished sound behind every cut; my earlier search looked at every shot by itself and before the leveller, so it found nothing.
+**Thumps at the cuts** (owner, 1 January 2027: "they happen when shot changes in the new shot"): the leveller averaged over the cut, so the first fifth of a second of a shot was turned up by up to 10 dB; the cut in the sound lay up to 2.5 ms beside the one in the picture; and where a radio call followed soon, the shot began with full bass that then dropped. Now every shot is levelled by itself, cut to the sample, then put together (`join` in `mixer.py`: bass flows over in .24 s, never louder than the new shot). `test_joins.py <film>` measures the finished sound behind every cut; my earlier search looked at every shot by itself and before the leveller, so it found nothing. One was left at 0:33.5 in cut 11: a radio call was just fading out at the cut, so the rest was not turned down for the next call until .4 s later. Repaired, 45 cuts without a thump.
 
 **Tyres stay out:** in four real recordings (also UI8qwPhODlM, touchdown at Gwangju) no tyre can be heard.
 
@@ -171,7 +172,7 @@ README, CLAUDE.md, `docs/plan.md` section 12; ask whether to push.
 
 
 ### Flash in the wheel shot (owner, 1 January 2027)
-At 0:11.88 one picture showed the left landing gear smeared across the frame, only with partial pictures. The runway is made of pieces; the ray that looks for the ground under a wheel fell exactly into a seam, found nothing, and the leg sprang out for 1/480 s. `Feel` in `VRJet` now looks a few centimetres beside it as well. `test_flash.py <film>` finds single pictures in which something jumps; `make_film.py` runs it.
+At 0:11.88 one picture showed a leg of the landing gear smeared across the frame, only with partial pictures. The collision surface of the runway misses strips about 11 cm wide; the ray that looks for the ground under a wheel fell through to the ground 10.6 cm below, and the leg sprang out for 1/480 s. My first repair looked only 3 to 4 cm beside it and was not tried in a new recording: cut 11 still had the flash. Now `Feel` in `VRJet` looks 20 cm to the side, as far as a real tyre touches the ground, and a recording of the take-off is clean. `test_flash.py <film>` finds single pictures in which something large jumps (30 of 960 fields; lamps and rapids that pass reach 20); `make_film.py` runs it.
 
 ### Prettier pictures (owner's question, 31 December 2026)
 Compared on one picture of the valley in 4K, enlarged:
@@ -285,4 +286,5 @@ About 3 minutes 30. The light goes with the story: afternoon at take-off and at 
 - 17:00, `rough cut 9, all sounds, 4K HDR10`: the pictures of rough cut 8 with partial pictures, all sounds on, every call of the radio at least 12 dB above the rest. A test game hung from 15:51 on (stopped from outside, Windows could not clear it away) and kept the game's files open until the owner restarted the computer; `game.py` now ties every game to its script (`tied`), so this cannot happen again.
 - 17:10, after the restart: all sounds are in the game, and its cockpit has the same levels of wind, vents and shaking as the film (`Hear` in `VRSound.cpp`, compared shot by shot with `mixer.py`). In the game they are heard already; in the film they wait for the owner. Not in the game yet: tanker, water, wind over the field, passing jets.
 - 17:30, the owner's remarks about the sounds: knocks around the boom, tyres. Lesson: a tyre and a latch were built without a real recording beside them. The game itself still plays the old knocks for touching down and gear locks.
-- 1 January 2027, 10:15: rough cut 11 with smoke, fuel spray, no flash, no thumps at the cuts.
+- 1 January 2027, 10:15: rough cut 11 with smoke and fuel spray being filmed.
+- 10:50: cut 11 still had the flash and one thump; both causes found and repaired, take-off recorded again for cut 12. New task: accurate F-16 and flight model, `docs/plan.md`, section 13.
