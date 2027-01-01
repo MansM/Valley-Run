@@ -157,7 +157,7 @@ def mix_shot(shot, on):
         grp, P = where.get(name, ('mechanics', sc.jet+WHEELS*sc.nose-1.5*sc.top)); 
         if name in LEFT_OUT: continue
         if name == '!click':          # a switch under the pilot's hand: the game says 0 or little if one looks from outside
-            if K != 'cockpit' or g < .2: continue
+            if K != 'cockpit' or g < .2 or not in_picture(sc, t, THROTTLE): continue          # heard only where one sees the hand push it (owner, cut 17, 1:27)
             g = .9
         if not on[grp] or not shot.sc.t[shot.q[0]]-.1 <= t <= shot.sc.t[shot.q[-1]]+.1: continue
         if K == 'cockpit' or K == 'pod' and grp == 'tanker': te, az, r, k = shot.ts, 0*one, 0*one+3, {'!burner_light': .75, '!contact': .60, '!letgo': .55, '!click': .30}.get(name, .7)
@@ -167,6 +167,10 @@ def mix_shot(shot, on):
         D = dull(r); x = sum(read(w[i], u, False)*up(D[:, i], shot.len)[:, None] for i in range(3))*g*k; q = up(pan(az), shot.len); y = x.mean(1)[:, None]*q*1.1; y[:, 3] += x.mean(1)*.6; S[grp].append(y.astype(np.float32))
     out = {g: sum(q) if q else None for g, q in S.items()}; pw, bn, g_, wow = (np.median(st(k, shot.ts)) for k in ('power', 'burner', 'g', 'wow')); calm_ = pw < 36 and bn < .05 and abs(g_) < 2 and wow < .5 and (K != 'outside' or np.median(passing) < .2)
     return hold(out) if calm_ and STILL[0] else out
+THROTTLE = -.42, 2.72, .36          # metres in the jet's model: right, nose, up
+def in_picture(sc, t, p):
+    """does the camera show this point of the jet at that moment?"""
+    i = min(len(sc.t)-1, int(np.searchsorted(sc.t, t))); d = sc.jet[i]+sc.right[i]*p[0]+sc.nose[i]*(p[1]+2.05)+sc.top[i]*p[2]-sc.cam[i]; z = d@sc.look[i]; w = np.tan(np.radians(sc.c['fov'][i]/2))*9/16; s = np.cross(sc.look[i], sc.up[i]); return bool(z > .05 and abs(d@sc.up[i])/z < w and abs(d@s)/z < w*2.39)          # Unreal's angle counts for 16:9
 def echo(y, sec=1.7, part=.3):
     """answer of the rock walls, from all round"""
     n = int(sec*SR); u = np.arange(n)/SR; r = np.random.default_rng(3); m = len(y)+n; X = np.fft.rfft(y[:, [0, 1, 2, 4, 5]].sum(1), m); out = np.zeros_like(y); q = np.fft.rfftfreq(m, 1/SR)
