@@ -12,7 +12,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | *Show the owner pictures and clips of A to D, wait for approval* | approved on 31 December 2026: make the rest in the same style, "don't forget the take-off" |
 | D2 Take-off, climb, first sight of the tanker | done, 32 s, all at normal speed; since rough cut 4 the pilot runs the engine up against the wheel brakes, lets go and lights the afterburner at once (owner's wish) |
 | E Boom operator, breakaway | done, in the refuelling |
-| F Light: low sun, dusk; valley and landing filmed | done. Vapour in hard turns: approved "for now" on 1 January 2027, in all outside shots of the valley, since cut 17 faster and with more detail |
+| F Light: low sun, dusk; valley and landing filmed | done. Vapour in hard turns: approved on 1 January 2027 ("Fast is fine", later "Leave A"), in all outside shots of the valley |
 | G The film as a programme in the game | to be talked over first, see "To do" |
 | H Sound and radio | done: every group judged by the owner on 1 January 2027 with earbuds (verdicts under task H), all on except music. Nobody has heard the 5.1 version on real speakers yet |
 | I Recording the whole film | **rough cut 18** is the newest (1 January 2027, 2:12, 4K HDR10, all checks passed): all sound choices, no slow motion except at the landing, fast vapour with more detail in the valley, no light of HUD and displays seen from outside, no click of a throttle one cannot see |
@@ -31,7 +31,7 @@ Picture
 - [x] Tyre smoke at touchdown (owner sent the clips, 1 January 2027: YouTube 6ERJs_6f9Ss, F-16 at Nellis, and oCNuZDa6zJY, looked at picture by picture): first a dark little swirl at the tyre, then a bluish cloud of 1.5 to 2 m behind each wheel, gone after half a second. `Puff` in `VRJet`, material `M_Cloud`; a tyre smokes only as long as it turns slower than the jet rolls. The touchdown is filmed from the front with a long lens now, as the real ones are.
 - [x] Fuel spray when the boom lets go (was skipped on 31 December 2026; the owner found clips: 12XR2oJ9wD0 at 3:20, F-16 letting go of a KC-135; pbB4doavf70 at 3:55, the same at dusk): torn white mist from the opening over the right side of the back, gone after .7 s. Known: seen from the right side and behind it has faint steps; the film does not show it from there.
 - [x] Compartment of the boom operator: mirror above the window, beam and struts as dark shapes. Left out: instruments, one would not see them in the dark.
-- [ ] **Vapour in hard turns** (owner, 1 January 2027: "I still want wingtip vortices, overwing vapor and lerx vortices. Is there a mathematical way to calculate them?"; also in the game). **Done in game and film (cut 17).** How it works and the commands: `vehicles/f16c/vapour/README.md`. In short: `calc.py` calculates where water condenses round the jet at 3 to 9 g, `film.py` draws that cloud in Blender for every picture, the game draws it live as a 3D texture (`M_Vapour`).
+- [x] **Vapour in hard turns** (owner, 1 January 2027: "I still want wingtip vortices, overwing vapor and lerx vortices. Is there a mathematical way to calculate them?"; also in the game). **Done in game and film (cut 17).** How it works and the commands: `vehicles/f16c/vapour/README.md`. In short: `calc.py` calculates where water condenses round the jet at 3 to 9 g, `film.py` draws that cloud in Blender for every picture, the game draws it live as a 3D texture (`M_Vapour`).
   - **What the owner said, and what it was:**
 
     | Said | Cause | Now |
@@ -56,8 +56,8 @@ Sound: done, see task H.
 
 Finishing
 - [x] What YouTube wants (task I): bitrate, brightness data, no edit lists.
-- [ ] The final recording in 4K, HDR10 and SDR, every shot looked at.
-- [ ] Title and description: below under "Text for YouTube", given to the owner; the times for cut 13 to 17 stand there too.
+- [ ] The final recording in 4K, HDR10 and SDR, every shot looked at. HDR10: cut 18 is ready for it, if the owner has no more remarks; no SDR version in 4K has been made (YouTube makes one from the HDR by itself).
+- [ ] Title and description: below under "Text for YouTube", given to the owner; the times for cut 13 to 18 stand there too.
 
 Game
 - [ ] **An accurate F-16 with a realistic flight model** (owner, 1 January 2027): where we stand, what loads would do, steps and six decisions for the owner in `docs/plan.md`, section 13. It would change the flight in this film too, so the film comes first or keeps the present flight model.
@@ -221,7 +221,7 @@ Compared on one picture of the valley in 4K, enlarged:
 ### Text for YouTube (31 December 2026, for rough cut 8)
 **Title:** Flight of the Viper | F-16 Refuels Mid-Air, Then Dives Into the Valley (4K HDR 60 fps) ("Flight of the Viper" is the name the owner gave the film on YouTube)
 
-**Description** (plain text, ready to paste; the times fit rough cut 8, which is online. **For cut 13 to 17:** 0:00 Take-off, 0:32 Meeting the tanker, 0:52 Contact, 1:22 Into the valley, 1:47 Landing at dusk):
+**Description** (plain text, ready to paste; the times fit rough cut 8, which is online. **For cut 13 to 18:** 0:00 Take-off, 0:32 Meeting the tanker, 0:52 Contact, 1:22 Into the valley, 1:47 Landing at dusk):
 ```
 An F-16 takes off at sunset, meets a KC-135 tanker above the clouds, refuels in mid-air, dives into a river valley and lands at dusk.
 
