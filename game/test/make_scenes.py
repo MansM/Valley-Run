@@ -19,8 +19,8 @@ TAKEOFF = [(0, 'finest -'), (0, 'hud 0'), (0, 'shutter .6'), (0, 'cabin 0'), (0,
  (12.1, f'track {at(1128, -26, 1.2)} 34'),
  # 7 what the pilot sees; it also stands between two shots in which the jet drives to different sides
  (13.95, 'inside 56'),
- # 8 against the sun, slowly: off the ground
- (15.9, f'track {at(792, 25, .7)} 40'), (16.3, 'slow .5'), (17.8, 'slow 1'), (17.8, 'pause -'),
+ # 8 against the sun: off the ground (in slow motion until 1 January 2027; the owner wants it at normal speed)
+ (15.9, f'track {at(792, 25, .7)} 40'), (17.8, 'pause -'),
  # 9 the wheels fold
  (18.6, 'mount 2.9 -7.3 -2.9  .2 -3.1 -1.1  50'), (18.6, 'glide 2.4 -7.6 -2.6  .2 -2.8 -1.0  46 5'), (19.0, 'resume -'),
  # 10 away, into the light

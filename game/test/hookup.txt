@@ -45,33 +45,29 @@
 61.6 tanker 0 -13.55 -1.95  0 -23.2 -6.95  8
 62 resume -
 64.2 pause -
-# 8 the nozzle looks for the receptacle, slowly: from the side, just over the skin; then it slides over the door into the hole, seen from behind; it locks at 71.3
-69.4 mount -1.42 -.50 1.06  0 -.98 .84  36
-69.4 glide -1.28 -.58 1.03  0 -1.02 .80  32 1.6
-69.5 slow .4
-69.6 resume -
-70.45 mount -1.06 -1.82 1.34  0 -.93 .76  37
-70.45 glide -.92 -1.74 1.26  0 -.98 .73  32 1.0
+# 8 the nozzle looks for the receptacle: from the side, just over the skin; then it slides over the door into the hole, seen from behind; it locks at 71.1. At normal speed, because the voices are not slowed down either (owner, 1 January 2027)
+68.1 mount -1.42 -.50 1.06  0 -.98 .84  36
+68.1 glide -1.28 -.58 1.03  0 -1.02 .80  32 2.1
+68.2 resume -
+70.1 mount -1.06 -1.82 1.34  0 -.93 .76  37
+70.1 glide -.92 -1.74 1.26  0 -.98 .73  32 1.6
 # the light beside the HUD
-71.12 inside 21
-71.12 look 9.6 -10
-71.9 slow 1
+71.5 inside 21
+71.5 look 9.6 -10
 # 9 from below against the light
-71.9 tanker -7 -37 -9.5  0 -25 -5.5  44
-71.9 glide -5 -39 -8.4  0 -25 -5.5  38 4
+73.1 tanker -7 -37 -9.5  0 -25 -5.5  44
+73.1 glide -5 -39 -8.4  0 -25 -5.5  38 3.2
 75.9 cabin .3
 75.9 mount .16 2.62 .84  .353 2.985 .375  27
 77.7 shoulder 60
 77.7 focus 14 1.2
 80.7 orbit 116 -9 78  62 5 60  0 -20 -4  27 6.6
-# 10 enough: it lets go
+# 10 enough: it lets go, at normal speed
+86.5 mount -1.28 -.58 1.03  0 -1.0 .80  33
+86.5 glide -1.44 -.48 1.10  0 -.92 .92  40 2.2
 87.15 enough -
-87.15 slow .45
-87.15 mount -1.28 -.58 1.03  0 -1.0 .80  33
-87.15 glide -1.44 -.48 1.10  0 -.92 .92  40 1.3
-88.0 slow 1
-88.0 shoulder 60
-88.0 focus 16 1.2
+88.5 shoulder 60
+88.5 focus 16 1.2
 91.2 pause -
 # 11 it rolls away past the camera, down to the valley
 93.2 watch 30 -30 -36  40

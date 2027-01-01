@@ -3,6 +3,7 @@
  "burner": "burner_thunder",
  "echo": 2.5,
  "steady bass": false,
+ "slow motion": {"landing": 1.0},
  "groups": {
   "engine":    {"on": true,  "gain": 0,  "what": "engine and afterburner of the F-16, inside and outside"},
   "movement":  {"on": true , "gain": 0,  "what": "air torn apart when it passes close by"},
@@ -19,7 +20,7 @@
  "peak": -1.5,
  "shots": {},
  "cues": [
-  {"group": "radio", "scene": "takeoff", "at": 30.7, "file": "game/export/sound/radio/01 visual.wav", "gain": 0, "text": "Anvil three one, Raven one one, visual."},
+  {"group": "radio", "scene": "takeoff", "at": 29.2, "file": "game/export/sound/radio/01 visual.wav", "gain": 0, "text": "Anvil three one, Raven one one, visual."},
   {"group": "radio", "scene": "hookup", "at": 0.45, "file": "game/export/sound/radio/02 welcome.wav", "gain": 0, "text": "Raven one one, Anvil, good afternoon."},
   {"group": "radio", "scene": "hookup", "at": 10.9, "file": "game/export/sound/radio/03 ready.wav", "gain": 0, "text": "Raven one one, pre-contact, ready."},
   {"group": "radio", "scene": "hookup", "at": 13.7, "file": "game/export/sound/radio/04 cleared.wav", "gain": 0, "text": "Cleared contact."},

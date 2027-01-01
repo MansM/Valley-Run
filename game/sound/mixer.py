@@ -121,7 +121,7 @@ def hold(out):
     out[G[0]] += (new[pad:-pad, None]*np.array((.7, .7, 0, 0, .4, .4))).astype(np.float32); return out
 def mix_shot(shot, on):
     """all groups of one shot -> group: 5.1"""
-    sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed; deep = np.maximum(slow, .05)**DEEP; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
+    sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed; deep = np.maximum(slow, .05)**DESK.get('slow motion', {}).get(re.sub('_sdr$', '', sc.name), DEEP); add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
     kt = st('speed', shot.ts)*1.943844; press = (st('speed', shot.ts)/250)**2*(1-2.2558e-5*np.maximum(0, st('jz', shot.ts)+600))**4.2559          # dynamic pressure, 1 = low through the valley
     hard = np.clip((np.abs(st('g', shot.ts))-2.5)/4.5, 0, 1); hard = hard*hard*(3-2*hard); al = np.where(st('wow', shot.ts) > .5, 0, st('alpha', shot.ts)); shake = np.clip((al-8.5)/6.5, 0, 1)*np.minimum(1, kt/233); drag = np.minimum(1, st('sbrake', shot.ts)/50+(st('gear_n', shot.ts)+st('gear_l', shot.ts))/4)
     if K == 'cockpit':
