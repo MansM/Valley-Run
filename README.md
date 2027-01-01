@@ -25,7 +25,7 @@ On Linux or macOS the steps are the same with `python3.13` instead of `py -3.13`
 The whole build took about 40 minutes on a small two-core Linux machine with 8 GB of memory and no graphics card, using the same C compiler as on Windows. The river takes longest.
 
 ## The game
-The same jet and valley as a game for Unreal Engine 5.9: take off from an airfield, fly the valley, go under the bridge and land, or start behind a KC-135R tanker at 15,000 ft, with an Xbox controller or the keyboard. After the film's parts are built:
+The same jet and valley as a game for Unreal Engine 5.9: take off from an airfield, fly the valley, go under the bridge and land, or start behind a KC-135R tanker at 15,000 ft, with an Xbox controller, the keyboard, or a flight stick with throttle and pedals (Thrustmaster Warthog, WinWing F-16EX, Slaw RX Viper and others; the menu has a setup for them, so far only tried with simulated devices). After the film's parts are built:
 
 1. Install Unreal Engine 5.9 with the Epic Games Launcher, and Visual Studio 2022 or its Build Tools with "Desktop development with C++". Blender 5.3 or newer is needed too.
 2. `python game/game.py build`   makes the game; the first time takes about an hour or two.

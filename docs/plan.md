@@ -357,7 +357,7 @@ None yet. Every height offset or trick is listed here with its shot and reason.
 
 ## 11. The game
 
-Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller. HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
+Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Engine 5.9, flown with an Xbox controller (since 1 January 2027 also with flight stick, throttle and pedals, section 11.2). HUD, dials and displays follow the flight. Added by the owner the same day: an airfield, a working landing gear that changes the flight, and Unreal's own trees if they work better and look almost as good.
 
 **The film stays as it is.** The game lives in `game/`. It reads the models and the aircraft of the film and changes neither. `vehicles/f16c/sim/jet.c` got landing gear, flaps, speed brakes, tyres, ground and drag at high speed, but only for whoever hands in a `JetGear`; the film does not, and its flight is the same to within 1e-12 m.
 
