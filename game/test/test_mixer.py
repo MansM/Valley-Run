@@ -43,4 +43,7 @@ try:
     for k, (f, (I, _, P)) in A.items(): check(abs(I-desk['loudness']) < .4 and P <= desk['peak']+.35, f'{k}: loudness and highest peak as on the desk', f'{I:.1f} LUFS, {P:.1f} dB')
     a, b = (M.wavfile.read(A[k][0])[1] for k in ('stereo', '5.1')); check(len(a) == len(b) == len(x) and a.shape[1] == 2 and b.shape[1] == 6, 'both tracks as long as the film')
 finally: shutil.rmtree(TMP, ignore_errors=True)
+# single sharp ticks in the high sounds (2 to 10 kHz) are heard as static, and the owner does not want that (1 January 2027: calculated cracks with 20 "sound more like static to me, which we took out before"; three real take-offs 5 to 6, the thunder the owner chose 8)
+from scipy.signal import butter, sosfiltfilt
+for n in ('engine_out', 'burner_out', 'burner_real', 'burner_thunder', 'thunder', 'burner_in', 'engine_in'): b = sosfiltfilt(butter(4, (2000/24000, 10000/24000), 'band', output='sos'), M.WAVE.raw(n)[:, 0].astype(float)); v = (b**4).mean()/(b**2).mean()**2; all_ = M.WAVE.raw(n)[:, 0].astype(float); q = 10*np.log10((b**2).mean()/(all_**2).mean()+1e-12); check(v < 10 or q < -40, f'{n}: no static', f'ticks {v:.1f} (real 5 to 6, at most 10), high sounds {q:.0f} dB')
 print('\nAll checks passed.' if not BAD else f'\n{len(BAD)} checks failed'); sys.exit(bool(BAD))
