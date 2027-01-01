@@ -19,7 +19,7 @@ Working plan. **Whoever continues here: read "Where we are" first, then do the f
 | J Docs | kept up to date with every commit |
 
 **Next step:** finish cut 14: pictures of the vapour in `build/vapour/river`, then `vehicles/f16c/vapour/join.py film river river "game/Saved/Test/river/vapour/river.mp4"`, then `make_film.py "rough cut 14, ..." --keep --small` (the mixer takes the pictures with vapour by itself). Show it to the owner. Then vapour for the game. If the owner approves the cut: new upload by the owner, with the new times below. The version online on YouTube ("Flight of the Viper", 0SqJBTAcfs8) is rough cut 8 with engine and radio only. **The first film is parked** (owner, 31 December 2026): version 17 is not rendered.
-**Branch:** `second-film-sound`, from `main`, only on this computer (`second-film` was merged as pull request 9). Commit locally after every task; push only when the owner asks.
+**Branch:** `second-film-sound`, from `main`, on GitHub as pull request 10 since 1 January 2027 (`second-film` was merged as pull request 9). Commit locally after every task; push only when the owner asks.
 
 ## To do
 Picture
