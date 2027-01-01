@@ -426,7 +426,9 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | Step | State |
 |---|---|
 | 1 flying, 2 landing gear, 3 cockpit, 4 land, 5 materials, 6 sound and menu | built and tested by scripts; the owner has not judged the feel and the sounds yet |
-| Version that starts without the editor | `python game/game.py package` |
+| Vapour in hard turns (1 January 2027) | a volume drawn live, approved by the owner: `vehicles/f16c/vapour/README.md` |
+| Flight sticks, throttles and pedals (1 January 2027) | section 11.2; only tried with pretend devices, the owner will try real ones |
+| Version that starts without the editor | `python game/game.py package`; last built on 1 January 2027 with vapour and flight sticks, flies by itself in a test |
 
 **Measured in the game itself**
 
@@ -435,7 +437,7 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | Take-off run with afterburner | 444 m, 167 knots (the aircraft on its own, outside Unreal: 452 m, 168 knots) |
 | Landing by the test pilot | 0.0 m beside the line, 2.9 m/s, stops after 1,590 m with 941 m left |
 | The valley of the film, followed by the test pilot | 60 m above the river at 244 to 257 m/s and up to 7.8 g, no crash |
-| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows) |
+| Speed in 4K on an RTX 5090, editor version | 137 to 170 pictures a second (143 to 188 before the canopy got reflections and the flame's light shadows). On 1 January 2027 the low flight through the valley, seen from outside, ran at 92, with vapour at 90: another stretch and more land in view, to be measured again on the old stretch |
 | The version without the editor | the same take-off and landing, all checks passed |
 
 **Decisions**

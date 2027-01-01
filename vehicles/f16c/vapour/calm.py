@@ -1,4 +1,4 @@
-"""Does the vapour flash? The eye is most sensitive to light that changes 4 to 25 times a second. For every place of the cloud: how strongly does its thickness change in that range, in percent of the mean. The owner's verdicts on 1 January 2027: 9 to 12 % "too flashing", 5 to 6 % "somewhat better".
+"""Does the vapour flash? The eye is most sensitive to light that changes 4 to 25 times a second. For every place of the cloud: how strongly does its thickness change in that range, in percent of the mean. What flashes are LARGE SPOTS, 40 cm across: the owner (1 January 2027) called 3.3 to 4.9 % too flashing, 1.9 to 2.3 % somewhat better, .5 % too slow. Fine streaks may change much more, they stream.
   python vehicles/f16c/vapour/calm.py <folder with pictures> <first> <last> ...          pictures of film.py
   python vehicles/f16c/vapour/calm.py cloud <scene> <first> <last>                        straight from the calculation, without Blender's pictures, from behind and from above (half a minute)"""
 import sys, os, numpy as np

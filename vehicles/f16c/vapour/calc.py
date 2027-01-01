@@ -1,5 +1,5 @@
-"""Where does the water in the air condense round the F-16 in a hard turn?   python vehicles/f16c/vapour/calc.py [humidity, .6]   (30 s) -> build/vapour/grid.npz: clouds for 3 to 9 g
-A prototype (1 January 2027), not in the film or the game yet. look.py beside it renders the result.
+"""Where does the water in the air condense round the F-16 in a hard turn?   python vehicles/f16c/vapour/calc.py [humidity, .6; film and game use .7]   (30 s) -> build/vapour/grid.npz: clouds for 3 to 9 g
+The film draws the result with film.py, the game gets it through for_game.py, look.py shows it alone. Commands: README.md.
 1. Air speed everywhere: a vortex lattice for wing, strakes and fuselage (one flat plate), sized so that it carries the weight times g; a vortex from each strake (strength: Hemsch and Luckring's formula for slender wings, 1990, written down from memory, the paper itself was not to be had: ESTIMATE). The front flaps hang down in a turn, which spreads the lift backwards. The vortices of the wing tips (made of what the outer fifth of the wing sheds) are so slender that they have a formula of their own, trail().
 2. Faster air is colder (energy) and thinner (no losses). 3. What the cold air cannot hold condenses, and warms it a little. 4. Drops of 1 micrometre: a gram in a cubic metre stops 1.5 of the light per metre.
 ESTIMATES: size of the vortex cores, path of the strake vortex, size of the drops. Not calculated: bursting of the strake vortex, turbulence (look.py adds it as noise), ageing of the trails."""
