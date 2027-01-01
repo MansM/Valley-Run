@@ -180,13 +180,13 @@ Verdicts of the owner (1 January 2027, earbuds):
 - 7, the whistle: "when the afterburner kicks in, I still hear the high pitch sound, should that still be audible?" No: in a clip with a single real F-16 (kbUAPJOhXsg, tail 038, from behind) the 1.85 kHz tone stands 17 dB out at idle and is gone after 4 s, at full power; the afterburner lights after 11 s. Ours went on, up to 23 dB. Now it sinks at 55 to 93 % power (`sunk` in `mixer.py`) and is half as loud before. Test 8 lets one hear it.
 - **Sound by calculation**, asked by the owner ("isn't the audio something that could also benefit from a mathematical approach?"). Two parts were made:
   - Test 9, the cracks: **rejected and taken out** ("sound more like static to me, which we took out before"). Loud noise whose peaks run ahead and become shock waves (Burgers) rolled like the real take-offs, but had sharp ticks in the high sounds: 20 by the measure that `test_mixer.py` now checks, real recordings 5 to 6, the chosen thunder 8. The code is in git, commit 976750e.
-  - Test 10, the echoes: `echo.py` works out from our terrain how late, how strong and from where every piece of ground throws the sound back (`"echo"` in `desk.json`, 0 = off). As calculated they lie some 20 dB below the jet; test 10 has them 8 dB louder (`--echo 10 2.5`).
+  - Test 10, the echoes: `echo.py` works out from our terrain how late, how strong and from where every piece of ground throws the sound back (`"echo"` in `desk.json`, 0 = off). As calculated they lie some 20 dB below the jet; test 10 has them 8 dB louder (`--echo 10 2.5`). Verdict: "10 b is better", so they are **in the film** (`"echo": 2.5`).
   - Not done: the sound for every direction by formula.
 - 2 wind in the cockpit: "hard to decide"; the two parts were no choice, the first was the wind alone. It stays: within 1 dB of the noise measured in a real F-16A (`test_cockpit.py`).
 - 3 jet passing by: good together with everything else, stays.
 - 4 tanker and 5 surroundings: good together with everything else, stay. So all groups but music are on in `desk.json` now.
 - 8 whistle: "the now is better", stays.
-- 6 whole film (thumps at the cuts): open.
+- 6 whole film: "the sound I don't want is still there, noticed in cockpit circling and boom shot". Cause: the **radio calls**. They had hiss (19 dB below the voice), a click when the key is pressed and a burst of noise when it is let go, nearly as loud as the voice. Taken out (`radio()` in `radio.py`; `radio.py again` makes the chosen takes anew). Test 11 compares; test 12 is the whole film with all choices.
 - From now on the letter of every option stands on the picture ("A - ..."); where there is nothing to choose, it says so.
 
 ### Flash in the wheel shot (owner, 1 January 2027)

@@ -1,6 +1,7 @@
 {
  "about": "The mixing desk of the second film. on: is the group heard? gain: dB. Only groups the owner has approved, plus the one being judged, are on (docs/film2.md, task H). shots: corrections for single shots, scene -> number of the shot -> group -> dB",
  "burner": "burner_thunder",
+ "echo": 2.5,
  "groups": {
   "engine":    {"on": true,  "gain": 0,  "what": "engine and afterburner of the F-16, inside and outside"},
   "movement":  {"on": true , "gain": 0,  "what": "air torn apart when it passes close by"},

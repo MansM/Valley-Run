@@ -48,9 +48,10 @@ def run(G, sec=900):
         time.sleep(1)
     sys.exit('takes too long')
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32).copy()
-def radio(x, seed=1):
-    """an aircraft radio: 300 to 3,400 Hz, everything about equally loud, slightly overdriven, hiss, a click and a short burst of noise when the key is let go"""
+def radio(x, seed=1, static=False):
+    """an aircraft radio: 300 to 3,400 Hz, everything about equally loud, slightly overdriven. static: as it was until 1 January 2027, with hiss, a click when the key is pressed and a burst of noise when it is let go; the owner does not want that"""
     r = np.random.default_rng(seed); band = lambda y, lo, hi: np.fft.irfft(np.fft.rfft(y)*(lambda q: 1/(1+(lo/np.maximum(q, 1))**8)/(1+(q/hi)**10))(np.fft.rfftfreq(len(y), 1/SR)), len(y)); a, b = int(.10*SR), int(.16*SR); x = np.r_[np.zeros(a), x, np.zeros(b)]; y = band(x, 320, 3300); e = np.sqrt(np.convolve(y**2, np.ones(1200)/1200, 'same')); y = y/(e+.12*e.max())**.62; y /= np.percentile(np.abs(y), 99.5)
+    if not static: y = band(np.tanh(1.05*y), 300, 3400); f = int(.03*SR); y = .62*y/np.abs(y).max(); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return y.astype(np.float32)
     y = band(np.tanh(1.7*y), 300, 3500); n = band(r.normal(0, 1, len(y)), 350, 3000); n /= n.std(); g = np.full(len(y), .018); g[-int(.13*SR):] = .11; g[:int(.012*SR)] = .10; y = .62*y/np.abs(y).max()+n*g; f = int(.004*SR); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return y.astype(np.float32)
 words = lambda s: re.sub(r'[^a-z0-9 ]', '', s.lower().replace('-', ' ').replace("'", '').replace('11', 'one one').replace('1 1', 'one one').replace('3 1', 'three one').replace('10', 'ten').replace('3, 2, 1', 'three two one').replace('5', 'five')).split()
 def test():
@@ -93,6 +94,19 @@ def lines():
         for t in range(TAKES): x, y = X[i, t]; heard = ' '.join(map(str, H[f'p{i}_{t}'].get('text', ['']))).strip(); like = difflib.SequenceMatcher(None, words(text), words(heard)).ratio(); q = pitch(x); fall = 0 if q is None else 12*np.log2(np.median(q[-5:, 1])/np.median(q[:, 1])); R.append((like*10-max(0, fall+.5 if not text.endswith('?') else 0)*.5-abs(len(x)/SR-np.median([len(X[i, z][0]) for z in range(TAKES)])/SR), t, like, fall, heard))
         _, t, like, fall, heard = max(R); f = os.path.join(out, f'{i+1:02} {name}.wav'); wavfile.write(f, SR, (X[i, t][1]*32767).astype(np.int16)); print(f'{"ok  " if like > .85 else "LOOK"} {part:5} {name:11} take {t}, {len(X[i, t][1])/SR:4.1f} s, end {fall:+5.1f} half tones, through the radio: {heard}'); cues.append(dict(group='radio', scene=scene, **(dict(at=at[0]) if len(at) == 1 else dict(after=at[0], at=at[1])), file=os.path.relpath(f, ROOT).replace('\\', '/'), gain=0, text=text))
     d = os.path.join(ROOT, 'game', 'sound', 'desk.json'); D = json.load(open(d, encoding='utf-8')); s = open(d, encoding='utf-8').read(); D['cues'] = [q for q in D['cues'] if q['group'] != 'radio']+cues; a = s.index(' "cues": ['); open(d, 'w', encoding='utf-8', newline='').write(s[:a]+' "cues": [\n'+',\n'.join('  '+json.dumps(q, ensure_ascii=False) for q in D['cues'])+'\n ]\n}\n')
+def again():
+    """the chosen takes once more through radio(), without the speech model: finds the take by comparing with the file that is there"""
+    from scipy.io import wavfile
+    import glob
+    out = os.path.join(ROOT, 'game', 'export', 'sound', 'radio')
+    for i, (name, part, text, *_) in enumerate(CALLS):
+        f = os.path.join(out, f'{i+1:02} {name}.wav'); old = wavfile.read(f)[1].astype(np.float32)/32767; best = None
+        for g in glob.glob(os.path.join(V, 'raw', f'call {name} *')):
+            x = load(g); k = np.flatnonzero(np.abs(x) > .02*np.abs(x).max()); x = x[max(0, k[0]-1200):k[-1]+2400]; n = len(x)+int(.10*SR)+int(.16*SR)
+            if abs(n-len(old)) > 5: continue
+            y = radio(x, static=True); m = min(len(y), len(old)); like = float((y[:m]*old[:m]).sum()/np.sqrt((y[:m]**2).sum()*(old[:m]**2).sum()+1e-9)); best = max(best or (-1,), (like, g, len(x)), key=lambda q: q[0]); X = x if best[1] == g else X
+        if not best or best[0] < .8: print('LOOK', name, 'take not found', best); continue
+        y = radio(X); wavfile.write(f, SR, (y*32767).astype(np.int16)); print(f'ok   {name:11} like the old one {best[0]:.2f}, {os.path.basename(best[1])}')
 def check():
     """does Whisper still understand the calls in the finished mix (Saved/Test/mix stereo.wav, made by mixer.py film), with everything else under them?"""
     from scipy.io import wavfile
@@ -101,4 +115,4 @@ def check():
     H, _ = run(listen(O)); bad = 0
     for i, q in enumerate(X.DESK['cues']): h = ' '.join(map(str, H[f'p{i}_0'].get('text', ['']))).strip(); ok = difflib.SequenceMatcher(None, words(q['text']), words(h)).ratio() > .8; bad += not ok; print(f'{"ok  " if ok else "LOOK"} {q["text"]:50} heard: {h}')
     print('all understood' if not bad else f'{bad} not understood')
-if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); check() if 'check' in sys.argv else lines() if 'lines' in sys.argv else test()
+if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); check() if 'check' in sys.argv else again() if 'again' in sys.argv else lines() if 'lines' in sys.argv else test()
