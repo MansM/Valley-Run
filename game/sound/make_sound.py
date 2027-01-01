@@ -51,6 +51,15 @@ def loops():
     # in flight a jet thunders (owner's wish): deep, rolling, uneven, with what is left of the crackle; enough of it between 100 and 400 Hz to be heard on small loudspeakers
     def thunder(k): a = noise(N, [(5, -26), (16, -8), (32, -1), (60, 0), (120, -1), (220, -6), (450, -13), (1000, -23), (2500, -36), (8000, -58), (20000, -80)], 110+k)*np.clip(1+.42*slow(N, 2.2, 114+k)+.30*slow(N, 7, 118+k), .15, 3)+.55*thud(crackle(N, 34, 122+k), 300.)*np.clip(1+.6*slow(N, 1.6, 126+k), .1, 3); return np.tanh(a*.62+.12*(a*.62)**2)
     save('thunder', thunder(0), -14, True, thunder(1))
+    # the same two for steady flight beside another aircraft: bass from noise swells and drops by itself, up to 13 dB in a tenth of a second, and one hears single thumps (owner: "thoombs" when the boom comes into view, shots 15 and 16 of the film). Here the loudness of the bass is held still
+    def still(x):
+        f = np.fft.rfftfreq(len(x), 1/SR); cut = lambda y, lo, hi: np.fft.irfft(np.fft.rfft(y)*(f >= lo)*(f < hi), len(y)); out = cut(x, 260, 30000); w = np.hanning(2*int(.045*SR)+1); w /= w.sum(); e_ = lambda y: np.sqrt(np.fft.irfft(np.fft.rfft(y**2)*np.abs(np.fft.rfft(np.r_[w, np.zeros(len(y)-len(w))])), len(y)).clip(1e-12))
+        for lo, hi in ((0, 45), (45, 75), (75, 120), (120, 180), (180, 260)):
+            y = cut(x, lo, hi); r = y.std()
+            for _ in range(4): y = cut(y/(e_(y)+.05*r)**.9, lo, hi); y *= r/y.std()
+            out += y
+        return out
+    hum = lambda k: noise(N, [(5, -30), (16, -12), (32, -3), (60, 0), (120, -1), (220, -6), (450, -13), (1000, -23), (2500, -36), (8000, -58), (20000, -80)], 510+k); save('thunder_calm', still(hum(0)), -14, True, still(hum(1))); calm = lambda k: noise(N, [(5, -40), (25, -14), (60, -4), (130, 0), (260, -2), (600, -8), (1500, -15), (4000, -24), (9000, -34), (20000, -50)], 520+k); save('engine_calm', still(calm(0)), -17, True, still(calm(1)))
     # landing gear on its way: oil under pressure and legs in the wind. No whine (the owner wants no high tones in flight)
     x = .35*wave(N, 118, 5, .5)+.20*wave(N, 236, 6, .5)+noise(N, [(40, -16), (120, -3), (300, 0), (700, -6), (1800, -18), (6000, -40)], 98)*(1+.25*slow(N, 13, 99)); save('hydraulics', x, -23, True)
 def once():

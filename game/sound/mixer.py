@@ -5,7 +5,7 @@ How it works: scene.csv holds camera, jet and tanker for every picture. Every so
 The desk is desk.json: groups on and off, levels, corrections for single shots, cues (radio, music). Channels of 5.1: left, right, centre, deep bass, left behind, right behind. No sounds of the pilot."""
 import csv, json, math, os, re, subprocess, sys, numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, sosfiltfilt, resample_poly
+from scipy.signal import butter, sosfiltfilt, resample_poly, fftconvolve
 HERE = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(HERE); TEST = os.path.join(G, 'Saved', 'Test'); SR, FPS, STEP = 48000, 60, 240; CR = SR//STEP          # places are worked out 200 times a second
 db = lambda x: 10**(x/20); DESK = json.load(open(os.path.join(HERE, 'desk.json'), encoding='utf-8')); GROUPS = list(DESK['groups'])
 # ---- sounds
@@ -104,6 +104,18 @@ fan = lambda pw: (.36+.64*np.maximum(pw, 0)**.6)/.6          # pitch of the whis
 bump = lambda x, m, w: np.exp(-((x-m)/w)**2)
 BURNER = [DESK.get('burner', 'burner_out')]; ECHO = [DESK.get('echo', 0.)];          # echoes of the land, calculated in echo.py: 0 = none, 1 = as calculated
 DEEP = .35          # slow motion makes sounds lower by the speed to this power. With 1 (physics) deep noise falls apart into single beats (owner: "thoombs")
+def hold(out):
+    """steady flight beside another aircraft: the bass of all layers together is held still. Noise below 260 Hz swells and drops by itself, and one hears single thumps (owner, three times: "thoombs" round the boom). Evening every layer by itself does not help, the sum swells again. So the sum is taken out, held still band by band, the same in both ears, and put back"""
+    G = [g for g in ('engine', 'tanker', 'air') if np.ndim(out.get(g)) == 2]
+    if not G: return out
+    n = len(out[G[0]]); pad = SR//4; F = np.fft.rfftfreq(n+2*pad, 1/SR); X = {g: np.fft.rfft(np.pad(out[g], ((pad, pad), (0, 0)), mode='reflect'), axis=0) for g in G}; low = 1/(1+(F/230)**8); T = sum((X[g]@FOLD.T).mean(1) for g in G); new = np.zeros(n+2*pad); w = np.hanning(int(.05*SR)); w /= w.sum(); W = np.hanning(int(.9*SR)); W /= W.sum()
+    sm = lambda y, q: np.sqrt(np.maximum(fftconvolve(np.pad(y**2, len(q)//2, mode='reflect'), q, 'same')[len(q)//2:len(q)//2+len(y)], 0)+1e-14)
+    for lo, hi in ((20, 42), (42, 66), (66, 100), (100, 150), (150, 260)):
+        m = 1/(1+(lo/np.maximum(F, 1))**12)/(1+(F/hi)**12); y = np.fft.irfft(T*low*m, n+2*pad); goal = sm(y, W)
+        for _ in range(4): y = np.fft.irfft(np.fft.rfft(y*np.clip(goal/sm(y, w), .25, 4))*m, n+2*pad)
+        new += y*goal.mean()/max(1e-9, sm(y, W).mean())
+    for g in G: out[g] = np.fft.irfft(X[g]*(1-low)[:, None], n+2*pad, axis=0)[pad:-pad].astype(np.float32)
+    out[G[0]] += (new[pad:-pad, None]*np.array((.7, .7, 0, 0, .4, .4))).astype(np.float32); return out
 def mix_shot(shot, on):
     """all groups of one shot -> group: 5.1"""
     sc, S, K, slow = shot.sc, {g: [] for g in GROUPS}, shot.kind, shot.speed; deep = np.maximum(slow, .05)**DEEP; add = lambda g, y: y is not None and S[g].append(y); one = np.ones(len(shot.ts)); st = shot.state
@@ -121,7 +133,9 @@ def mix_shot(shot, on):
         for P, name in ((end, 'engine_out'), (end, BURNER[0]), (end, 'thunder'), (mouth, 'whine_out')):
             te, r, X = shot.heard(P); to = (shot.cam-X)/r[:, None]; th = np.degrees(np.arccos(np.clip((to*shot.path(sc.nose, te)).sum(1), -1, 1))); pw, bn = np.clip(st('power', te)/50, 0, 1), np.maximum(st('burner', te), 0); az, _ = shot.angle(P); fall = (26/np.maximum(np.sqrt(r*np.minimum(r, rs)), 12))**.92          # loudness: between the distance at which the sound set out and the one in the picture, or a fast jet that comes near starts in silence; th: 0 = in front of the nose, 180 = straight behind; a jet is loudest at 130 to 150 degrees
             full = np.clip((pw-.55)/.38, 0, 1); sunk = (1-full*full*(3-2*full))*(1-np.minimum(1, bn*4))          # the whistle of the fan sinks into the roar at full power, long before the afterburner lights: a single real F-16 (YouTube kbUAPJOhXsg, 1.85 kHz): 17 dB above its surroundings at idle, gone after 4 s, afterburner after 11 s (the owner heard it go on in ours)
-            roar = .34+.66*bump(th, 138, 48); ground = np.where(st('wow', te) > .5, np.clip(1.6-st('speed', te)/28, 0, 1), 0.); fly = 1-ground; g, p = {'thunder': ((.62+.25*pw+.35*bn)*fly*(.55+.45*bump(th, 140, 70))*(1+1.3*passing), .92+.10*pw+.04*bn), 'engine_out': ((.07+.77*pw**1.2)*roar*(1+fly*(-.35+.95*np.clip((70-r)/45, 0, 1)))+fly*passing*(.75+.65*pw)*(np.maximum(np.sqrt(r*np.minimum(r, rs)), 12)/np.maximum(rs, 12))**.92, .74+.30*pw), BURNER[0]: (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.55+.25*pw)*(.30*(1-pw)+.05+.75*(1-.55*pw)*bump(th, 0, 52))*ground*sunk*.5, fan(pw))}[name]; g = g*(1-.75*np.minimum(1, bn*1.5)) if name == 'engine_out' and BURNER[0] != 'burner_out' else g; add('engine', source(shot, name, g*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR*deep/np.maximum(slow, .05), .02, 5), az, r, lfe=0 if name == 'whine_out' or muffled else .9 if name == 'thunder' else .55, soft=(0, .25, .75) if muffled else None))
+            roar = .34+.66*bump(th, 138, 48); ground = np.where(st('wow', te) > .5, np.clip(1.6-st('speed', te)/28, 0, 1), 0.); fly = 1-ground; g, p = {'thunder': ((.62+.25*pw+.35*bn)*fly*(.55+.45*bump(th, 140, 70))*(1+1.3*passing), .92+.10*pw+.04*bn), 'engine_out': ((.07+.77*pw**1.2)*roar*(1+fly*(-.35+.95*np.clip((70-r)/45, 0, 1)))+fly*passing*(.75+.65*pw)*(np.maximum(np.sqrt(r*np.minimum(r, rs)), 12)/np.maximum(rs, 12))**.92, .74+.30*pw), BURNER[0]: (bn**.6*(.30+.70*bump(th, 142, 50)), .96+.05*bn), 'whine_out': ((.55+.25*pw)*(.30*(1-pw)+.05+.75*(1-.55*pw)*bump(th, 0, 52))*ground*sunk*.5, fan(pw))}[name]; g = g*(1-.75*np.minimum(1, bn*1.5)) if name == 'engine_out' and BURNER[0] != 'burner_out' else g; quiet = (1-np.minimum(1, bn*4))*(1-np.minimum(1, passing*3))*fly*(1-np.clip((pw-.72)/.2, 0, 1)) if name in ('engine_out', 'thunder') else 0*pw          # steady flight beside the camera: bass that is held still (see make_sound.py)
+            for nm, share in ((name, np.sqrt(1-quiet)), ({'engine_out': 'engine_calm', 'thunder': 'thunder_calm'}.get(name), np.sqrt(quiet))):
+                if nm and share.max() > .02: add('engine', source(shot, nm, g*share*fall*(.12 if muffled else 1), p*np.clip(np.gradient(te)*CR*deep/np.maximum(slow, .05), .02, 5), az, r, lfe=0 if name == 'whine_out' or muffled else .9 if name == 'thunder' else .55, soft=(0, .25, .75) if muffled else None))
             if name == 'engine_out' and on['movement'] and not muffled: near = shot.path(sc.jet, shot.ts)-shot.cam; add('movement', source(shot, 'tear', 2.1*np.minimum(1, (16/np.maximum(np.linalg.norm(near, axis=1), 12))**2)*np.linalg.norm(np.gradient(near, axis=0)*CR, axis=1)/250/np.maximum(slow, .1), deep, az, r))
         if ECHO[0] and not muffled:
             import echo; mono = lambda n: resample_poly(WAVE(n)[0].mean(1), 1, SR//echo.RATE); up_ = lambda t: (np.clip(st('power', t)/50, 0, 1), np.maximum(st('burner', t), 0))
@@ -148,7 +162,8 @@ def mix_shot(shot, on):
         w = WAVE(name); u = (up(te, shot.len)-t)*SR*p; 
         if u[-1] <= 0 or u[0] >= len(w[0]): continue
         D = dull(r); x = sum(read(w[i], u, False)*up(D[:, i], shot.len)[:, None] for i in range(3))*g*k; q = up(pan(az), shot.len); y = x.mean(1)[:, None]*q*1.1; y[:, 3] += x.mean(1)*.6; S[grp].append(y.astype(np.float32))
-    return {g: sum(q) if q else None for g, q in S.items()}
+    out = {g: sum(q) if q else None for g, q in S.items()}; pw, bn, g_, wow = (np.median(st(k, shot.ts)) for k in ('power', 'burner', 'g', 'wow')); calm_ = pw < 36 and bn < .05 and abs(g_) < 2 and wow < .5 and (K != 'outside' or np.median(passing) < .2)
+    return hold(out) if calm_ else out
 def echo(y, sec=1.7, part=.3):
     """answer of the rock walls, from all round"""
     n = int(sec*SR); u = np.arange(n)/SR; r = np.random.default_rng(3); m = len(y)+n; X = np.fft.rfft(y[:, [0, 1, 2, 4, 5]].sum(1), m); out = np.zeros_like(y); q = np.fft.rfftfreq(m, 1/SR)
