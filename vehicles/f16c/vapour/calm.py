@@ -13,7 +13,8 @@ def pictures(d,a,b):
 def cloud(scene,a,b):
     import types; [sys.modules.setdefault(m,types.ModuleType(m)) for m in ('bpy','openvdb','mathutils')]; sys.modules['mathutils'].Vector=sys.modules['mathutils'].Matrix=None          # only the calculation is needed, not Blender
     sys.argv=['film.py','--',scene,str(a),str(b)]; s=open(HERE+'/film.py',encoding='utf-8').read(); ns={'__file__':HERE+'/film.py'}; exec(compile(s[:s.index('bpy.ops.wm.open_mainfile')],'film.py','exec'),ns); see=lambda W,ax,h:1-np.exp(-1.5*W.sum(ax)*h)
-    def one(p): W=ns['cloud'](ns['film'][p]); return see(W[:,120:],1,ns['Hy']),see(W[:,120:],2,ns['Hz']),W
+    j=int(np.searchsorted(ns['y'],-7.4))          # without the trails
+    def one(p): W=ns['cloud'](ns['film'][p]); return see(W[:,j:],1,ns['Hy']),see(W[:,j:],2,ns['Hz']),None
     with Pool(5) as p: Q=list(p.map(one,range(a,b+1)))
     return np.stack([q[0] for q in Q]),np.stack([q[1] for q in Q]),Q
 if __name__=='__main__':

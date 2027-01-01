@@ -158,6 +158,11 @@ The flight engine is finished and in the film, see `docs/plan.md`; version 16 wa
 8. **Tanker:** the AI pilot can refuel (`join -` in a test script), a player cannot yet: nothing in the menu or controls starts it, and the boom only comes down for the AI pilot. The tanker has no sound, no cockpit interior and no wheel bays.
 9. The game's pilot was baked before `bake.py` was improved on 30 December 2026 ("found" in `game.py list`). It looks right; baking it again changes its texture layout, so do model and textures together. Front panel, sides, cockpit and seat were baked again on 31 December 2026, with soft shadows in the corners (`*_ao.png`, `SHADE` in `bake.py`).
 
+10. **Release on GitHub, built on the owner's PC** (owner, 1 January 2027; on the list, not started). The whole game as a download; to remove it, deleting the folder must be enough, except settings and saved games in the normal Windows places. Found out so far:
+   - Not on GitHub's own computers: 14 GB disk, 6 hours, no graphics card, and baking needs one. Not with a runner on the owner's PC either: the repository is public, so a pull request could run code there. So: build here (`game.py package`, 2 minutes), zip, upload as a release with one command; every upload only after the owner has said yes.
+   - A file in a release must be below 2 GiB; the game is 1.9 GB before zipping.
+   - To do: release build ("Shipping"; then Unreal keeps its `Saved` folder in `%LOCALAPPDATA%/ValleyRun`, now it is inside the game's folder), Visual C++ files inside the folder instead of an installer, look for entries Unreal leaves in the registry, try it on a clean Windows, text for Windows' warning about an unknown publisher, Epic's licence terms, the national markings of the tanker.
+
 ## How the owner likes to work
 - Say what the plan is before a larger change, and show a picture of a new or changed model before it goes into the film.
 - Compare with real photos, films or documents of the F-16C Block 52 **before** building something, not after; for anything that moves, look for a film. Check that the picture really shows an F-16 (single engine) and say which one was used. Say plainly what is still different.
