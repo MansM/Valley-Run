@@ -388,6 +388,17 @@ Approved by the owner on 30 December 2026: the same F-16 as a game in Unreal Eng
 | View | R | restart; held: choose airfield or valley |
 | Menu | Esc | pause |
 
+**Flight sticks, throttles and pedals** (owner, 1 January 2027: WinWing Orion 2 HOTAS F-16EX, Thrustmaster Warthog, Slaw RX Viper V3). `VRSticks` reads everything Windows shows as a game controller (8 axes, 128 buttons, a hat), through DirectInput; Xbox pads still go through Unreal. Devices plugged in later are found when the menu opens.
+
+| Device | Without setup | With the setup in the menu |
+|---|---|---|
+| Warthog stick and throttle | stick, right throttle lever with a step at 77 % for the afterburner, speed brake switch, hat = look, button 5 = view, paddle = look ahead, button 21 = landing gear | everything as you like |
+| RX Viper V3 pedals | rudder Z, toe brakes X and Y, each wheel by itself. ESTIMATE, after an owner's report about the version before | axes and directions as they really are |
+| WinWing stick F-16EX | pitch, roll, hat | buttons too |
+| WinWing throttle F-16EX | nothing: it moves RX and RY, but no source says which way, and a wrong guess would make idle full power | lever, place of the afterburner stop, buttons |
+
+"Set up stick, throttle and pedals" in the menu asks for one movement after the other and keeps the answers in `%LOCALAPPDATA%/ValleyRun/Controls.txt` (text, can be changed by hand; on Windows that is the folder Unreal calls UserSettingsDir). Any other stick works this way too. A throttle lever leads once it has been moved, until trigger or key are used again. `game/test/sticks.txt` with `read_sticks.py` tests all of it with pretend devices. **Not tried yet: the real devices.** No force feedback and no lamps on the devices.
+
 ### 11.3 Landing gear in the flight model
 
 `python game/test/test_gear.py` lets a simple automatic pilot stand, taxi, take off, land and brake (2 seconds).

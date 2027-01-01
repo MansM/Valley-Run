@@ -6,5 +6,6 @@ public class ValleyRun : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "Json", "RenderCore", "RHI", "Slate", "SlateCore", "ApplicationCore", "ProceduralMeshComponent" });
 		PublicIncludePaths.Add(ModuleDirectory);
+		if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.AddRange(new string[] { "dinput8.lib", "dxguid.lib" });          // flight sticks, throttles and pedals: VRSticks
 	}
 }

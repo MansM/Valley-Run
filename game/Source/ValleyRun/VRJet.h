@@ -16,7 +16,7 @@ struct FJetPart
 	USceneComponent* Get() const;
 };
 struct FStart { FString Name; double X = 0, Y = 0, Z = 0, Heading = 0, Speed = 0; bool Gear = false, Tanker = false; };                // film coordinates, metres; speed 0 = parked; Tanker: behind the KC-135R
-struct FPlayInput { double Pitch = 0, Roll = 0, Yaw = 0, Up = 0, Down = 0, LookX = 0, LookY = 0; bool Brake = false, Gear = false, SBrake = false, View = false, Restart = false, Pause = false, Ahead = false, Next = false; };
+struct FPlayInput { double Pitch = 0, Roll = 0, Yaw = 0, Up = 0, Down = 0, LookX = 0, LookY = 0, ToeL = 0, ToeR = 0, Hand = -1; int SBrakeTo = 0; /* toe brakes one by one; Hand: a real throttle lever, -1 = none; SBrakeTo: 1 out, -1 in */ bool Brake = false, Gear = false, SBrake = false, View = false, Restart = false, Pause = false, Ahead = false, Next = false; };
 
 // Rest points and turns of a landing gear leg, from vehicles/f16c/gear/gear.py (names there)
 struct FLeg { FVector A = FVector::ZeroVector, B = A, C = A, W = A, P = A, F = A, D = A, L = A; FQuat Turn = FQuat::Identity, Lay = FQuat::Identity; double Brace[2] = {.4, .4}, Swing[2] = {.3, 1}, Tip[2] = {.6, 1}, Door = 90; bool Ok = false; int32 Shown = 0, Swap = 0; };

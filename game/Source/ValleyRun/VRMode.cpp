@@ -1,4 +1,5 @@
 #include "VRMode.h"
+#include "VRSticks.h"
 #include "Camera/CameraActor.h"
 #include "Components/PointLightComponent.h"
 #include "Camera/CameraComponent.h"
@@ -8,6 +9,7 @@
 #include "Engine/Font.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/GameViewportClient.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -61,6 +63,14 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 	{
 		if (Recorder) { Recorder->Paused = false; Recorder->End(); } Filming = false; Pace(J); if (!L.V.Num() || L.V[0] == TEXT("-")) return; if (!Recorder) Recorder = FSceneViewExtensions::NewExtension<FVRRecorder>(); const FIntPoint Sz = GEngine->GameViewport->Viewport->GetSizeXY(); Filming = Recorder->Begin(Out/L.V[0]+TEXT(".mp4"), Sz, !(L.V.Num() > 1 && L.V[1] == TEXT("sdr")), 60, Used()); Pace(J);
 	}
+	else if (W == TEXT("stick") && L.V.Num())          /* pretend devices: stick add <number> <name> | axis <number> <1-8> <0..1> | button <number> <1-128> <0/1> | hat <number> <degrees, -1 = let go> | none, find, setup, go, skip, fly - (fly: closes the menu) | note - (writes what the jet gets) */
+	{
+		FVRSticks& H = FVRSticks::Get(); const FString& Q = L.V[0]; const uint32 Id = L.V.Num() > 1 ? FParse::HexNumber(*L.V[1]) : 0; FVRStick* S = H.Fake ? H.All.FindByPredicate([&](const FVRStick& X) { return X.Id == Id; }) : nullptr; static FString Notes = TEXT("t,pitch,roll,yaw,toe_l,toe_r,lever,burner,sbrake,gear,look,setting,at,note\n");
+		if (Q == TEXT("add")) { if (!H.Fake) { H.Fake = true; H.All.Reset(); IFileManager::Get().Delete(*(FPaths::ProjectSavedDir()/TEXT("Test/Controls.txt"))); } FVRStick N; N.Id = Id; TArray<FString> A = L.V; A.RemoveAt(0, 2); N.Name = FString::Join(A, TEXT(" ")); H.All.Add(N); }
+		else if (Q == TEXT("none")) H.All.Reset(); else if (Q == TEXT("find")) H.Find(); else if (Q == TEXT("setup")) H.Begin(); else if (Q == TEXT("fly")) OpenMenu(J, false); else if (Q == TEXT("go") || Q == TEXT("skip")) H.Setup(Time, Q == TEXT("go"), Q == TEXT("skip"), false);
+		else if (Q == TEXT("note")) { const FJetGear& G = J->Jet.G; Notes += FString::Printf(TEXT("%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%.0f,%.1f,%d,%d,%s\n"), Time, J->In.Pitch, J->In.Roll, J->In.Yaw, G.Toe[0], G.Toe[1], J->Lever, J->InBurner ? 1 : 0, J->SBrakeOut ? 1 : 0, G.Lever, J->ViewAz(), H.Setting ? 1 : 0, H.At, *H.Note.Replace(TEXT(","), TEXT(";"))); FFileHelper::SaveStringToFile(Notes, *(Out/TEXT("sticks.csv"))); }
+		else if (S && Q == TEXT("axis")) { const int32 N = FMath::Clamp(int32(V(2)), 1, 8)-1; S->Has[N] = true; S->Axis[N] = float(V(3)); } else if (S && Q == TEXT("button")) S->Btn[FMath::Clamp(int32(V(2)), 1, 128)-1] = V(3) > 0 ? 1 : 0; else if (S && Q == TEXT("hat")) S->Pov = int32(V(2));
+	}
 	else if (W == TEXT("menu")) { Menu.Begun = V(0) > 0; J->Outside(true); OpenMenu(J, true); }
 	else if (W == TEXT("takeoff")) { J->Task = AVRJet::ETask::TakeOff; J->RunUp = V(0); } else if (W == TEXT("land")) J->Task = AVRJet::ETask::Land; else if (W == TEXT("join")) J->Task = AVRJet::ETask::Join; else if (W == TEXT("climb")) { J->Task = AVRJet::ETask::Climb; J->ClimbTo = V(0); J->HandOn = false; } else if (W == TEXT("enough")) J->Enough = true; else if (W == TEXT("fuel")) J->FuelLb = V(0);
 	else if (W == TEXT("behind")) { J->StartBack = V(0); J->StartBelow = V(1); for (int K = 0; K < J->Starts.Num(); K++) if (J->Starts[K].Tanker) J->StartAt(K); }
@@ -75,18 +85,19 @@ void AVRMode::Do(const FLine& L, AVRJet* J)
 // ---- menu: where to start; also the pause
 void AVRMode::OpenMenu(AVRJet* J, bool b)
 {
-	Menu.Open = b; if (b) { Menu.Items.Reset(); if (Menu.Begun) Menu.Items.Add(TEXT("Fly on")); for (const FStart& S : J->Starts) Menu.Items.Add(S.Name); Menu.Items.Add(TEXT("Quit")); Menu.At = 0; if (J->Sound) J->Sound->Hush(); } UGameplayStatics::SetGamePaused(this, b);
+	Menu.Open = b; if (b) { Menu.Items.Reset(); if (Menu.Begun) Menu.Items.Add(TEXT("Fly on")); for (const FStart& S : J->Starts) Menu.Items.Add(S.Name); Menu.Items.Add(TEXT("Set up stick, throttle and pedals")); Menu.Items.Add(TEXT("Quit")); if (!Testing) { FVRSticks::Get().Find(); FVRSticks::Get().Note.Empty(); } Menu.At = 0; if (J->Sound) J->Sound->Hush(); } UGameplayStatics::SetGamePaused(this, b);
 }
 void AVRMode::Choose(AVRJet* J, APlayerController* C)
 {
-	const int First = Menu.Begun ? 1 : 0, K = Menu.At-First; if (Menu.At == Menu.Items.Num()-1) { UKismetSystemLibrary::QuitGame(this, C, EQuitPreference::Quit, false); return; } OpenMenu(J, false); if (K >= 0) { J->StartAt(K); J->Outside(false); Menu.Begun = true; }
+	const int First = Menu.Begun ? 1 : 0, K = Menu.At-First; if (Menu.At == Menu.Items.Num()-1) { UKismetSystemLibrary::QuitGame(this, C, EQuitPreference::Quit, false); return; } if (Menu.At == Menu.Items.Num()-2) { FVRSticks::Get().Begin(); return; } OpenMenu(J, false); if (K >= 0) { J->StartAt(K); J->Outside(false); Menu.Begun = true; }
 }
 void AVRMode::MenuKeys(AVRJet* J, APlayerController* C)
 {
 	auto Hit = [&](std::initializer_list<FKey> L) { for (const FKey& K : L) if (C->WasInputKeyJustPressed(K)) return true; return false; }; if (!Menu.Begun && !Menu.Open) { J->Outside(true); OpenMenu(J, true); return; }
+	FVRSticks& Hw = FVRSticks::Get(); if (Hw.Setting) { Hw.Setup(FPlatformTime::Seconds(), Hit({EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom}), Hit({EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Top}), Hit({EKeys::Escape, EKeys::Gamepad_FaceButton_Right})); return; }
 	if (Hit({EKeys::Gamepad_Special_Right, EKeys::Escape})) { if (Menu.Open) { if (Menu.Begun) OpenMenu(J, false); } else OpenMenu(J, true); return; } if (!Menu.Open) return;
-	const double Now = FPlatformTime::Seconds(), Y = C->GetInputAnalogKeyState(EKeys::Gamepad_LeftY); int D = Hit({EKeys::Gamepad_DPad_Down, EKeys::Down}) ? 1 : Hit({EKeys::Gamepad_DPad_Up, EKeys::Up}) ? -1 : 0; if (!D && FMath::Abs(Y) > .6 && Now > Repeat) { D = Y < 0 ? 1 : -1; Repeat = Now+.24; } if (FMath::Abs(Y) < .3) Repeat = 0;
-	if (D) { Menu.At = (Menu.At+D+Menu.Items.Num()) % Menu.Items.Num(); if (J->Sound) J->Sound->Once(TEXT("click"), .25f); } if (Hit({EKeys::Gamepad_FaceButton_Bottom, EKeys::Enter, EKeys::SpaceBar})) Choose(J, C);
+	const double Now = FPlatformTime::Seconds(), Y = FMath::Clamp(C->GetInputAnalogKeyState(EKeys::Gamepad_LeftY)-Hw.Axis(EStick::Pitch)+Hw.Hat().Y, -1., 1.); int D = Hit({EKeys::Gamepad_DPad_Down, EKeys::Down}) ? 1 : Hit({EKeys::Gamepad_DPad_Up, EKeys::Up}) ? -1 : 0; if (!D && FMath::Abs(Y) > .6 && Now > Repeat) { D = Y < 0 ? 1 : -1; Repeat = Now+.24; } if (FMath::Abs(Y) < .3) Repeat = 0;
+	if (D) { Menu.At = (Menu.At+D+Menu.Items.Num()) % Menu.Items.Num(); if (J->Sound) J->Sound->Once(TEXT("click"), .25f); } if (Hit({EKeys::Gamepad_FaceButton_Bottom, EKeys::Enter, EKeys::SpaceBar}) || (Hw.Has(EStick::Pitch) && Hw.Trigger())) Choose(J, C);
 }
 void AVRMode::AfterMove(AVRJet* J, float Dt) { if (Testing && Hold <= 0) { NoteCamera(GetWorld()->GetFirstPlayerController()); NoteAircraft(J); } FreeCamera(J, Dt); }
 void AVRMode::FreeCamera(AVRJet* J, float Dt)
@@ -124,11 +135,11 @@ void AVRMode::Pace(AVRJet* J)
 void AVRMode::Tick(float Dt)
 {
 	Super::Tick(Dt); APlayerController* C = GetWorld()->GetFirstPlayerController(); AVRJet* J = C ? Cast<AVRJet>(C->GetPawn()) : nullptr; if (!J) return;
-	if (!Testing) { MenuKeys(J, C); return; }
+	FVRSticks& Hw = FVRSticks::Get(); if (!Testing || Hw.Fake) Hw.Poll(); if (!Testing) { MenuKeys(J, C); return; }
 	J->Scripted = true; if (Hold > 0) { if (--Hold == 0) J->StartAt(0); return; }                      // the first pictures are only for loading
 	if (Parts > 1) Part = (Part+1) % Parts; const bool All = Part == 0; Whole[GFrameCounter % 4] = All;          /* a whole picture of the film, not a part in between */
 	Since += Dt; Time = From+Span*(All ? 1. : double(Part)/Parts);          /* the clock of the script runs one picture behind the aircraft; partial pictures share the time between two whole ones, so everything happens in the same picture as without them */
-	while (All && Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J); if (All) { From = Time; Span = Since; Since = 0; } if (Recorder) Recorder->Closed = Parts > 1 && Part >= Used(); Times[GFrameCounter % 4] = Time; Filmed[GFrameCounter % 4] = Filming; if (HeldFrame == GFrameCounter) NoteAircraft(J); /* the jet had its turn before, and the script may have put it elsewhere */
+	while (All && Next < Script.Num() && Script[Next].T <= Time+1e-6) Do(Script[Next++], J); if (Hw.Fake && Hw.Setting) Hw.Setup(Time, false, false, false); if (All) { From = Time; Span = Since; Since = 0; } if (Recorder) Recorder->Closed = Parts > 1 && Part >= Used(); Times[GFrameCounter % 4] = Time; Filmed[GFrameCounter % 4] = Filming; if (HeldFrame == GFrameCounter) NoteAircraft(J); /* the jet had its turn before, and the script may have put it elsewhere */
 	static double Last = 0; const double Now = FPlatformTime::Seconds(), Real = Last > 0 ? Now-Last : 0; Last = Now;          // the real time a picture takes on this computer
 	if (!Record.IsEmpty()) { FScreenshotRequest::RequestScreenshot(Out/Record/FString::Printf(TEXT("%05d.png"), Frame++), !NoWords, false); if (J->Sound) J->Sound->Write(Time); } if (Filming && All && J->Sound) J->Sound->Write(Time); else if (!Filming && Record.IsEmpty() && J->Sound) J->Sound->Forget(); if (!All) return;
 	const FJetOut& O = J->Jet.O; const FJetGear& G = J->Jet.G; const FVector P = J->Jet.Pos(), Tk = J->Tanker ? J->Tanker->Pos : FVector::ZeroVector;
@@ -150,6 +161,12 @@ void AVRHud::DrawHUD()
 	if (J->MessageTime > 0 && !UGameplayStatics::IsGamePaused(this)) Put(J->Message, Canvas->ClipX/2, Canvas->ClipY*.17f, 2.6f, Wt.CopyWithNewOpacity(float(FMath::Min(1., J->MessageTime*2))), .5f);
 	const AVRMode* M = GetWorld()->GetAuthGameMode<AVRMode>(); if (!M || !M->Menu.Open) return;
 	DrawRect(FLinearColor(.01f, .015f, .02f, .62f), 0, 0, Canvas->ClipX*.44f, Canvas->ClipY); const float X = 90*K; Put(TEXT("VALLEY RUN"), X, 110*K, 5.2f, Wt, 0); Put(TEXT("F-16C  Block 52"), X, 200*K, 2.0f, Wt.CopyWithNewOpacity(.6f), 0);
+	const FVRSticks& Hw = FVRSticks::Get(); const FLinearColor Ye(1, .8f, .35f, .95f); if (Hw.Setting)          /* the setup of stick, throttle and pedals: one question after the other */
+	{
+		Put(FString::Printf(TEXT("%d of %d"), Hw.At+1, Hw.Steps()), X, 300*K, 1.8f, Wt.CopyWithNewOpacity(.6f), 0); FString T = Hw.Ask(), Row; TArray<FString> Ws, Rows; T.ParseIntoArrayWS(Ws); for (const FString& Q : Ws) { if (Row.Len()+Q.Len() > 29) { Rows.Add(Row); Row.Empty(); } Row += (Row.IsEmpty() ? TEXT("") : TEXT(" "))+Q; } Rows.Add(Row); for (int I = 0; I < Rows.Num(); I++) Put(Rows[I], X, (350+I*46)*K, 2.5f, Wt, 0);
+		DrawRect(FLinearColor(1, 1, 1, .15f), X, 520*K, 560*K, 14*K); DrawRect(Gn, X, 520*K, 560*K*FMath::Clamp(float(Hw.Live), 0.f, 1.f), 14*K); Put(Hw.Note, X, 556*K, 1.6f, Gn, 0); Put(TEXT("Enter: go on      Space: leave out      Esc: stop"), X, 640*K, 1.6f, Wt.CopyWithNewOpacity(.62f), 0); return;
+	}
+	if (Hw.All.Num()) Put(FString::Printf(TEXT("%d flight controller%s found"), Hw.All.Num(), Hw.All.Num() == 1 ? TEXT("") : TEXT("s")), X, Canvas->ClipY-62*K, 1.45f, Gn, 0); { const FString T = Hw.Note.IsEmpty() ? Hw.Hint() : Hw.Note; if (!T.IsEmpty()) Put(T, X, Canvas->ClipY-34*K, 1.25f, Ye, 0); }
 	for (int I = 0; I < M->Menu.Items.Num(); I++) { const bool S = I == M->Menu.At; if (S) DrawRect(FLinearColor(.2f, .75f, .35f, .28f), X-24*K, (296+I*52)*K, Canvas->ClipX*.44f-X-20*K, 46*K); Put(M->Menu.Items[I], X, (303+I*52)*K, 2.3f, S ? FLinearColor(.75f, 1, .8f) : Wt.CopyWithNewOpacity(.75f), 0); }
 	const TCHAR* Help[] = {TEXT("left stick      pitch and roll"), TEXT("RT / LT         throttle; RT again at full: afterburner"), TEXT("LB / RB         rudder, nose wheel"), TEXT("A               landing gear"), TEXT("X  /  hold B    speed brakes  /  brakes"), TEXT("Y               cockpit or outside"), TEXT("right stick     look, press: ahead"), TEXT("View  /  Menu   start again  /  this menu")}; for (int I = 0; I < 8; I++) Put(Help[I], X, Canvas->ClipY-(330-I*32)*K, 1.45f, Wt.CopyWithNewOpacity(.62f), 0);
 }

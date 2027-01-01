@@ -1,4 +1,5 @@
 #include "VRJet.h"
+#include "VRSticks.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
@@ -143,7 +144,7 @@ static double Curve(double X, double Dead, double E) { const double A = FMath::A
 void AVRJet::Input(double Dt)
 {
 	APlayerController* C = Cast<APlayerController>(GetController()); FPlayInput I;
-	if (Scripted) { I = In; In.Gear = In.SBrake = In.View = In.Restart = In.Ahead = In.Next = false; }
+	FVRSticks& Hw = FVRSticks::Get(); if (Scripted && !Hw.Fake) { I = In; In.Gear = In.SBrake = In.View = In.Restart = In.Ahead = In.Next = false; }
 	else if (C)
 	{
 		auto Ax = [&](const FKey& K) { return double(C->GetInputAnalogKeyState(K)); }; auto On = [&](const FKey& K) { return C->IsInputKeyDown(K); }; auto Hit = [&](const FKey& A, const FKey& B) { return C->WasInputKeyJustPressed(A) || C->WasInputKeyJustPressed(B); };
@@ -152,13 +153,17 @@ void AVRJet::Input(double Dt)
 		I.Yaw = double(On(EKeys::Gamepad_RightShoulder) || On(EKeys::E))-double(On(EKeys::Gamepad_LeftShoulder) || On(EKeys::Q)); I.Up = FMath::Max(Ax(EKeys::Gamepad_RightTriggerAxis), double(On(EKeys::LeftShift))); I.Down = FMath::Max(Ax(EKeys::Gamepad_LeftTriggerAxis), double(On(EKeys::LeftControl)));
 		I.LookX = Curve(Ax(EKeys::Gamepad_RightX), .12, 1.4); I.LookY = Curve(Ax(EKeys::Gamepad_RightY), .12, 1.4); I.Brake = On(EKeys::Gamepad_FaceButton_Right) || On(EKeys::B); I.Gear = Hit(EKeys::Gamepad_FaceButton_Bottom, EKeys::G); I.SBrake = Hit(EKeys::Gamepad_FaceButton_Left, EKeys::X); I.View = Hit(EKeys::Gamepad_FaceButton_Top, EKeys::V);
 		I.Restart = Hit(EKeys::Gamepad_Special_Left, EKeys::R); I.Ahead = Hit(EKeys::Gamepad_RightThumbstick, EKeys::C); I.Next = Hit(EKeys::Gamepad_DPad_Right, EKeys::N); float Mx, My; C->GetInputMouseDelta(Mx, My); LookAz = FMath::Clamp(LookAz+Mx*2.2, -165., 165.); LookEl = FMath::Clamp(LookEl+My*1.8, -60., 85.);
+		// flight stick, throttle and pedals. They add to pad and keys; a throttle lever leads once it has been moved, until trigger or key are used again
+		I.Pitch = FMath::Clamp(I.Pitch+Hw.Axis(EStick::Pitch), -1., 1.); I.Roll = FMath::Clamp(I.Roll+Hw.Axis(EStick::Roll), -1., 1.); I.Yaw = FMath::Clamp(I.Yaw+Hw.Axis(EStick::Yaw), -1., 1.); I.ToeL = Hw.Axis(EStick::ToeL); I.ToeR = Hw.Axis(EStick::ToeR); const FVector2D Hat = Hw.Hat(); I.LookX = FMath::Clamp(I.LookX+Hat.X, -1., 1.); I.LookY = FMath::Clamp(I.LookY+Hat.Y, -1., 1.);
+		I.Gear |= Hw.Hit(EStick::Gear); I.View |= Hw.Hit(EStick::View); I.Ahead |= Hw.Hit(EStick::Ahead); I.Restart |= Hw.Hit(EStick::Restart); I.SBrakeTo = int(Hw.Hit(EStick::BrakeOut))-int(Hw.Hit(EStick::BrakeIn));
+		static double Was = -1; static bool Leads = false; const double Hand = Hw.Lever(); if (Hand < 0) { Was = -1; Leads = false; } else { if (Was < 0 || I.Up > .15 || I.Down > .15) { Was = Hand; Leads = false; } if (FMath::Abs(Hand-Was) > .02) Leads = true; } if (Leads) I.Hand = Hand;
 		In = I;
 	}
 	if (Task == ETask::Route && !Crashed) Pilot(I); else if (Task == ETask::Join && !Crashed) Join(I, Dt); else if (Task == ETask::Climb && !Crashed) Climb(I, Dt); else if (Task != ETask::None && !Crashed) Runway(I);
 	if (I.View) Outside(!Outer);  if (I.Restart) { StartAt(StartNow); return; } if (Crashed) return;
 	// throttle: stays where it is left. At full power without afterburner (.77) is a step: let the trigger go and pull it again to tip the grip and slide across
 	const bool Right = I.Up > .15; auto Buzz = [&](float Str, float Sec) { if (C) C->PlayDynamicForceFeedback(Str, Sec, true, true, true, true); };
-	if (Scripted && ScriptThrottle >= 0) { const double W = ScriptThrottle, V = FMath::Clamp(W-Lever, -.8*Dt, .8*Dt); if (Lever < .77 && Lever+V > .77 && W > .78) { Tipped = FMath::Min(1., Tipped+Dt/.12); Lever = Tipped >= 1 ? .786 : .77; } else Lever += V; InBurner = Lever > .78; }
+	const bool Real = I.Hand >= 0 && Task == ETask::None; if ((Scripted && ScriptThrottle >= 0) || Real) { const double W = Real ? I.Hand : ScriptThrottle, Q = Real ? 4 : .8, V = FMath::Clamp(W-Lever, -Q*Dt, Q*Dt); if (Lever < .77 && Lever+V > .77 && W > .78) { Tipped = FMath::Min(1., Tipped+Dt/(Real ? .05 : .12)); Lever = Tipped >= 1 ? .786 : .77; } else Lever += V; InBurner = Lever > .78; }
 	else
 	{
 		if (!InBurner)
@@ -171,7 +176,7 @@ void AVRJet::Input(double Dt)
 	}
 	if (Loose == 0) Tipped = FMath::Max(0., Tipped-Dt/.15); WasRight = Right;
 	if (I.Gear) { if (OnGround) Say(TEXT("The jet stands on its wheels: gear stays down")); else { Jet.G.Lever = Jet.G.Lever > .5 ? 0 : 1; Say(Jet.G.Lever > .5 ? (Jet.Speed()*KT > 300 ? TEXT("Gear down - too fast, slow down below 300 knots") : TEXT("Gear down")) : TEXT("Gear up"), 2); } }
-	if (I.SBrake) SBrakeOut = !SBrakeOut; Jet.G.BrakeLever = SBrakeOut || (I.Brake && Jet.Speed() > 25) ? 1 : 0; /* rolling out, the air brakes help; standing or taxiing, only the wheels brake */ const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = Jet.G.Toe[1] = Toe;
+	if (I.SBrake) SBrakeOut = !SBrakeOut; if (I.SBrakeTo) SBrakeOut = I.SBrakeTo > 0; Jet.G.BrakeLever = SBrakeOut || (I.Brake && Jet.Speed() > 25) ? 1 : 0; /* rolling out, the air brakes help; standing or taxiing, only the wheels brake */ const double Toe = I.Brake ? FMath::Min(1., Jet.G.Toe[0]+Dt/.35) : 0; Jet.G.Toe[0] = FMath::Max(Toe, I.ToeL); Jet.G.Toe[1] = FMath::Max(Toe, I.ToeR);
 	Jet.C.Pitch = I.Pitch; Jet.C.Roll = I.Roll; Jet.C.Yaw = I.Yaw*(OnGround ? 1 : .7); Jet.C.Throttle = FuelLb > 0 ? Lever : 0;
 	if (FMath::Abs(I.LookX)+FMath::Abs(I.LookY) > 0) { LookAz = FMath::Clamp(LookAz+I.LookX*150*Dt, -165., 165.); LookEl = FMath::Clamp(LookEl+I.LookY*110*Dt, -60., 85.); } if (I.Ahead) LookAz = LookEl = 0;
 }
@@ -476,7 +481,7 @@ void AVRJet::Gear()
 // ------------------------------------------------------------------ eyes and cameras
 void AVRJet::Look(double Dt)
 {
-	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted) { LookAz = CamAz; LookEl = CamEl; }
+	const FJetOut& O = Jet.O; const double N = OnGround ? 1 : O.G; HeadG += (N-HeadG)*(1-FMath::Exp(-Dt/.09)); if (Scripted && !FVRSticks::Get().Fake) { LookAz = CamAz; LookEl = CamEl; }
 	ViewTime += Dt; Shake = FMath::Max(0., Shake-Dt*1.5); const double Bf = OnGround ? 0 : FMath::Clamp((O.Alpha-8.5)/6.5, 0., 1.), Road = OnGround ? FMath::Min(1., Jet.Speed()/70)*(Jet.G.Grip < .9 ? 3 : 1) : 0, Am = .0016*Bf+.0010*Road+.012*FMath::Min(1., Shake)+.0004*O.Burner; auto Ns = [&](double F, double S) { return FMath::PerlinNoise1D(float(ViewTime*F+S))*2; };
 	// the head sinks with the load, leans against the roll and tips a little towards the horizon (film/rig.py, fly_shots.py)
 	const double Lean = -FMath::Clamp(O.P*.0016, -1.4, 1.4); const FVector H(FMath::FInterpTo(Head.X, .006*Lean, Dt, 8), .004*(HeadG-1)/6, -.0018*(HeadG-1)); Head = H;

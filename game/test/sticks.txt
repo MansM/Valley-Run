@@ -1,0 +1,141 @@
+# flight sticks, throttles and pedals with pretend devices (no hardware needed). Read by game/test/read_sticks.py
+# 1: Warthog and Slaw pedals work without setup
+0 hud 1
+0 stick add 044F0402 Joystick - HOTAS Warthog
+0 stick axis 044F0402 1 .5
+0 stick axis 044F0402 2 .5
+0 stick add 044F0404 Throttle - HOTAS Warthog
+0 stick axis 044F0404 3 1
+0 stick axis 044F0404 6 1
+0 stick add 0483A11C RX Viper Rudder Pedals
+# the toe brakes say "half" until they are touched, and the speed brake switch already stands at "out": neither may count
+0 stick axis 0483A11C 1 .5
+0 stick axis 0483A11C 2 .5
+0 stick axis 0483A11C 3 .5
+0 stick button 044F0404 8 1
+0 stick find -
+0 start 0
+.5 stick note rest
+.6 stick axis 044F0402 2 1
+.6 stick axis 044F0402 1 0
+.6 stick axis 0483A11C 3 1
+.9 stick note back, left, right pedal
+1 stick axis 044F0402 2 .5
+1 stick axis 044F0402 1 .5
+1 stick axis 0483A11C 3 .5
+1 stick axis 0483A11C 1 1
+1.1 stick axis 0483A11C 2 0
+1.1 stick button 044F0404 8 0
+1.3 stick note left toe
+1.4 stick axis 0483A11C 1 0
+1.4 stick axis 0483A11C 2 .5
+1.7 stick note half right toe
+1.8 stick axis 0483A11C 2 1
+1.8 stick axis 0483A11C 1 1
+1.8 stick axis 044F0404 3 .5
+2.3 stick note half throttle
+2.4 stick axis 044F0404 3 .23
+2.9 stick note full without afterburner
+3 stick axis 044F0404 3 0
+3.8 stick note afterburner
+3.9 stick axis 044F0404 3 1
+4.6 stick note idle
+4.7 stick button 044F0404 8 1
+4.9 stick note speed brakes out
+5 stick button 044F0404 8 0
+5 stick button 044F0404 7 1
+5.2 stick note speed brakes in
+5.3 stick button 044F0404 7 0
+5.4 stick hat 044F0402 90
+5.9 stick note looks right
+6 stick hat 044F0402 -1
+# 2: a WinWing with its setup; the stick without a hat of its own, forward on the throttle is a large number
+6.1 stick none -
+6.1 stick add 40980001 WINWING Orion Joystick Base 2 + JGRIP-F16
+6.1 stick axis 40980001 1 .51
+6.1 stick axis 40980001 2 .49
+6.1 stick add 4098BE68 WINWING Orion Throttle Base II + TGRIP-16EX
+6.1 stick axis 4098BE68 4 .02
+6.1 stick axis 4098BE68 5 .02
+6.1 stick axis 4098BE68 7 .5
+6.1 stick add 0483A11C RX Viper Rudder Pedals
+6.1 stick axis 0483A11C 1 0
+6.1 stick axis 0483A11C 2 0
+6.1 stick axis 0483A11C 3 .5
+6.1 stick find -
+6.2 menu 1
+6.5 shot menu
+7 stick setup -
+7.5 shot setup
+8 stick button 40980001 1 1
+8.1 stick button 40980001 1 0
+8.6 stick axis 40980001 2 .8
+8.6 stick axis 40980001 1 .6
+8.8 stick axis 40980001 2 1
+9 stick axis 40980001 2 .49
+9 stick axis 40980001 1 .51
+9.6 stick axis 40980001 1 1
+9.8 stick axis 40980001 1 .51
+# the right pedal; a foot also leans on the brake
+10.4 stick axis 0483A11C 1 .25
+10.5 stick axis 0483A11C 3 1
+10.8 stick axis 0483A11C 3 .5
+10.8 stick axis 0483A11C 1 0
+11.4 stick axis 0483A11C 1 .97
+11.7 stick axis 0483A11C 1 0
+12.3 stick axis 0483A11C 2 .97
+12.6 stick axis 0483A11C 2 0
+# throttle: trigger at idle, forward (its own button presses itself on the way, which must not count), trigger
+13.2 stick button 40980001 1 1
+13.3 stick button 40980001 1 0
+13.6 stick axis 4098BE68 5 .5
+13.6 stick axis 4098BE68 4 .5
+13.7 stick button 4098BE68 30 1
+13.8 stick button 4098BE68 30 0
+14 stick axis 4098BE68 5 .97
+14 stick axis 4098BE68 4 .99
+14.2 shot throttle
+14.5 stick button 40980001 1 1
+14.6 stick button 40980001 1 0
+# the stop at 80 % of the way
+15 stick axis 4098BE68 4 .796
+15 stick axis 4098BE68 5 .78
+15.5 stick button 40980001 1 1
+15.6 stick button 40980001 1 0
+# landing gear, speed brakes out and in, view, ahead, restart left out, hat by four buttons
+16.2 stick button 4098BE68 40 1
+16.3 stick button 4098BE68 40 0
+16.8 stick button 4098BE68 12 1
+16.9 stick button 4098BE68 12 0
+17.4 stick button 4098BE68 13 1
+17.5 stick button 4098BE68 13 0
+18 stick button 40980001 5 1
+18.1 stick button 40980001 5 0
+18.6 stick button 40980001 4 1
+18.7 stick button 40980001 4 0
+19.2 stick skip -
+19.8 stick button 40980001 21 1
+19.9 stick button 40980001 21 0
+20.4 stick button 40980001 22 1
+20.5 stick button 40980001 22 0
+21 stick button 40980001 23 1
+21.1 stick button 40980001 23 0
+21.6 stick button 40980001 24 1
+21.7 stick button 40980001 24 0
+22.2 shot saved
+# read again from the file, as after a new start of the game
+22.4 stick find -
+22.5 stick fly -
+22.6 start 0
+22.9 stick axis 40980001 2 0
+23.1 stick axis 4098BE68 4 .6
+23.9 stick note forward, throttle half-way
+24 stick axis 40980001 2 .49
+24 stick axis 4098BE68 4 .99
+24.8 stick note afterburner
+24.9 stick axis 4098BE68 4 .796
+25.5 stick note at the stop
+25.6 stick button 4098BE68 12 1
+25.8 stick button 40980001 24 1
+26 stick note speed brakes out, looks left
+26.2 quit -

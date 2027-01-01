@@ -19,6 +19,7 @@ def write(name, film, rows):
     for t, _, S, _ in rows:
         for a, b in S: F.append(f"[0:v]trim={a}:{b},setpts=PTS-STARTPTS,drawtext=fontfile='{FONT}':text='{t}':x=40:y=30:fontsize={64 if t[:1] in 'ABCD' and t[1:2] == ' ' else 46}:fontcolor=white:box=1:boxcolor=black@.65:boxborderw=14[v{n}]"); n += 1
     f = os.path.join(OUT, name+'.mp4'); subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', film, '-i', wav, '-filter_complex', ';'.join(F)+';'+''.join(f'[v{k}]' for k in range(n))+f'concat=n={n}:v=1:a=0[v]', '-map', '[v]', '-map', '1:a', '-c:v', 'libx264', '-crf', '21', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-metadata:s:a:0', 'title=Stereo', '-movflags', '+faststart', f]); print(f'{name}: {sum(b-a for _, _, S, _ in rows for a, b in S):.0f} s, {os.path.getsize(f)/1048576:.0f} MiB', flush=True)
+# the times below are those of rough cut 12; later cuts are 5.2 s shorter (no slow motion at take-off, boom and bridge)
 BURN = [(5.9, 12.5), (16.3, 19.7), (95.9, 98.1)]
 if __name__ == '__main__' and '--burner' in sys.argv:
     n, a, b, ta, tb = sys.argv[sys.argv.index('--burner')+1:][:5]; film = os.path.join(OUT, 'whole film, rough cut 12, smoke and spray, small.mp4'); M = []
